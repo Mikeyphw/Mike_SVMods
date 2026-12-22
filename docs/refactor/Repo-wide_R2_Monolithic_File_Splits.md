@@ -20,9 +20,9 @@ contract in `scripts/verify_r2.py`.
   lexical check for the existing C# declarations, not a full C# parser or
   configuration evaluator. The existing `--build` gate remains necessary.
 - All selected phases are reported; any failed source check exits nonzero and
-  prevents the build gate. Current B03 baseline: five source-placement passes
-  (EIW-R2-1/2/3/4 and RC-R2-1), three unfinished moves
-  (LMH-R2-1/2 and RC-R2-2). Do not treat source placement as build qualification.
+  prevents the build gate. Current B04 baseline: seven source-placement passes
+  (EIW-R2-1/2/3/4, LMH-R2-1/2 and RC-R2-1), one unfinished move
+  (RC-R2-2). Do not treat source placement as build qualification.
 - CI exercises the verifier's positive/negative fixtures plus the completed
   phase checks via existing Python unittest discovery; unfinished phases are
   deliberately not required to pass until their refactors are implemented.
@@ -439,7 +439,8 @@ bash scripts/verify_r2.sh . --phase EIW-R2-4
 
 ## Target Files
 
-- `LetMeHatch/Cloning/ItemManager.cs` (1362 LOC) with explicit regions `#region Items` and `#region Eggs`
+- `LetMeHatch/Cloning/ItemManager.cs`: original Items and Eggs method groups.
+- B04: all 44 methods moved unchanged into the intended partial files in one commit; both source-placement gates pass. Full game-dependent build qualification is pending.
 
 ---
 

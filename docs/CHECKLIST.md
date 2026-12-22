@@ -19,10 +19,12 @@ All four source-placement checks pass (B03). Fresh full build qualification rema
 
 ### LetMeHatch
 
+Both source-placement checks pass (B04). Fresh full build qualification remains pending.
+
 | Phase | Status |
 |-------|--------|
-| LMH-R2-1: Move #region Eggs | [ ] |
-| LMH-R2-2: Move #region Items | [ ] |
+| LMH-R2-1: Move #region Eggs | Source placement passed |
+| LMH-R2-2: Move #region Items | Source placement passed |
 
 ### RoosterControl
 

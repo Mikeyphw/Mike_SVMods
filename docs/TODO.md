@@ -25,8 +25,10 @@ All four source-placement checks pass (B03). Fresh full build qualification rema
 
 ### LetMeHatch
 
-- [ ] LMH-R2-1: Move #region Eggs into partial file
-- [ ] LMH-R2-2: Move #region Items into partial file
+Both source-placement checks pass (B04). Fresh full build qualification remains pending.
+
+- [x] LMH-R2-1: Move #region Eggs into partial file
+- [x] LMH-R2-2: Move #region Items into partial file
 
 ### RoosterControl
 

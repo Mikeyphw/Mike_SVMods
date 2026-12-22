@@ -237,21 +237,25 @@ public interface IBreedingPlanExecutor
 
 ## R2 — Monolithic file splits
 
+B04: both LetMeHatch source-placement phases pass. All 17 Eggs and 27 Items methods were moved unchanged; the existing base fields, property and constructor remain in `ItemManager.cs`. Full game-dependent build qualification remains pending.
+
 This section documents the R2 refactoring effort to split monolithic files into smaller, more maintainable files.
 
 ### Phase LMH-R2-1 — Move #region Eggs into partial file
 
-- [ ] Convert `ItemManager` to `partial class`
-- [ ] Create `ItemManager.Eggs.cs`
-- [ ] Move `#region Eggs` block to new file
-- [ ] Run build gate
-- [ ] Commit: `r2-lmh-01: split ItemManager eggs region into partial file`
+- [x] Convert `ItemManager` to `partial class`
+- [x] Create `ItemManager.Eggs.cs`
+- [x] Move `#region Eggs` block to new file
+- [x] Pass strengthened R2 source-placement gate
+- [ ] Run full build gate
+- [x] Source split included in combined B04 commit
 
 ### Phase LMH-R2-2 — Move #region Items into partial file
 
-- [ ] Create `ItemManager.Items.cs`
-- [ ] Move `#region Items` block to new file
-- [ ] Run build gate
-- [ ] Commit: `r2-lmh-02: split ItemManager items region into partial file`
+- [x] Create `ItemManager.Items.cs`
+- [x] Move `#region Items` block to new file
+- [x] Pass strengthened R2 source-placement gate
+- [ ] Run full build gate
+- [x] Source split included in combined B04 commit
 
 **Reference**: [Repo-wide R2 Documentation](../refactor/Repo-wide_R2_Monolithic_File_Splits.md)
