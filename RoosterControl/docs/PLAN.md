@@ -378,22 +378,26 @@ No further extraction planned unless runtime coupling is removed in a future ref
 
 ## R2 — Monolithic file splits
 
+B05: both RoosterControl source-placement phases pass. The four planned debug methods were moved unchanged, preserving the original `RCTRL_DEV` guards and non-Dev logging availability. Full game-dependent build qualification remains pending.
+
 This section documents the R2 refactoring effort to split monolithic files into smaller, more maintainable files.
 
 ### Phase RC-R2-1 — Extract debug record models
 
-- [ ] Create `RoosterControl/Helpers/RoosterDebugModels.cs`
-- [ ] Move 5 debug record types to new file
-- [ ] Run build gate
-- [ ] Commit: `r2-rc-01: extract RoosterHelper debug record models into file`
+- [x] Create `RoosterControl/Helpers/RoosterDebugModels.cs`
+- [x] Move 5 debug record types to new file
+- [x] Pass strengthened R2 source-placement gate
+- [ ] Run full build gate
+- [x] Debug record extraction implemented before B05 (source placement verified)
 
 ### Phase RC-R2-2 — Split debug methods into partial file
 
-- [ ] Convert `RoosterHelper` to `partial class`
-- [ ] Create `RoosterHelper.Debug.cs`
-- [ ] Move 4 debug methods to new file
-- [ ] Run build gate
-- [ ] Commit: `r2-rc-02: split RoosterHelper debug methods into partial file`
+- [x] Convert `RoosterHelper` to `partial class`
+- [x] Create `RoosterHelper.Debug.cs`
+- [x] Move 4 debug methods to new file
+- [x] Pass strengthened R2 source-placement gate
+- [ ] Run full build gate
+- [x] Commit: `r2-rc-02: split RoosterHelper debug methods into partial file`
 
 **Reference**: [Repo-wide R2 Documentation](../refactor/Repo-wide_R2_Monolithic_File_Splits.md)
 

@@ -20,12 +20,12 @@ contract in `scripts/verify_r2.py`.
   lexical check for the existing C# declarations, not a full C# parser or
   configuration evaluator. The existing `--build` gate remains necessary.
 - All selected phases are reported; any failed source check exits nonzero and
-  prevents the build gate. Current B04 baseline: seven source-placement passes
-  (EIW-R2-1/2/3/4, LMH-R2-1/2 and RC-R2-1), one unfinished move
-  (RC-R2-2). Do not treat source placement as build qualification.
+  prevents the build gate. Current B05 baseline: all eight source-placement checks pass
+  (EIW-R2-1/2/3/4, LMH-R2-1/2 and RC-R2-1/2). The full game-dependent
+  build gate remains pending. Do not treat source placement as build qualification.
 - CI exercises the verifier's positive/negative fixtures plus the completed
-  phase checks via existing Python unittest discovery; unfinished phases are
-  deliberately not required to pass until their refactors are implemented.
+  phase checks via existing Python unittest discovery; all eight phases are
+  now required to pass.
 
 ```bash
 # All phases, source-placement checks only
@@ -546,7 +546,8 @@ bash scripts/verify_r2.sh . --phase LMH-R2-2
 
 ## Target Files
 
-- `RoosterControl/Helpers/RoosterControl.cs` (1026 LOC, `RoosterHelper` + debug records)
+- `RoosterControl/Helpers/RoosterControl.cs`: original helper and debug records.
+- B05: all four planned debug methods moved unchanged into `RoosterHelper.Debug.cs`, preserving Dev-only guards. Both RoosterControl source-placement gates pass; full build qualification remains pending.
 
 ---
 

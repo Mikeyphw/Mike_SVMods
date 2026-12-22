@@ -28,10 +28,12 @@ Both source-placement checks pass (B04). Fresh full build qualification remains 
 
 ### RoosterControl
 
+Both source-placement checks pass (B05). Fresh full build qualification remains pending.
+
 | Phase | Status |
 |-------|--------|
-| RC-R2-1: Extract debug record models | [ ] |
-| RC-R2-2: Split debug methods | [ ] |
+| RC-R2-1: Extract debug record models | Source placement passed |
+| RC-R2-2: Split debug methods | Source placement passed |
 
 **Reference**: [Repo-wide R2 Documentation](refactor/Repo-wide_R2_Monolithic_File_Splits.md)
 

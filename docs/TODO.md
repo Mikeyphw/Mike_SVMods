@@ -32,7 +32,9 @@ Both source-placement checks pass (B04). Fresh full build qualification remains 
 
 ### RoosterControl
 
-- [ ] RC-R2-1: Extract debug record models into file
-- [ ] RC-R2-2: Split debug methods into partial file
+Both source-placement checks pass (B05). Fresh full build qualification remains pending.
+
+- [x] RC-R2-1: Extract debug record models into file
+- [x] RC-R2-2: Split debug methods into partial file
 
 **Reference**: [Repo-wide R2 Documentation](refactor/Repo-wide_R2_Monolithic_File_Splits.md)
