@@ -148,9 +148,9 @@ class PlacementTests(unittest.TestCase):
 
 class ExistingCompletedPhases(unittest.TestCase):
     def test_real_completed_source_placement(self):
-        # CI must not gate on incomplete phases; these four are already
+        # CI must not gate on incomplete phases; these five are already
         # structurally complete. Future refactoring can extend this list.
-        for phase in ("EIW-R2-1", "EIW-R2-2", "EIW-R2-3", "RC-R2-1"):
+        for phase in ("EIW-R2-1", "EIW-R2-2", "EIW-R2-3", "EIW-R2-4", "RC-R2-1"):
             with self.subTest(phase=phase):
                 r2.verify(ROOT, phase)
 

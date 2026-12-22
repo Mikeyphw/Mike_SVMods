@@ -8,12 +8,14 @@ See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1
 
 ### EggsInWild
 
+All four source-placement checks pass (B03). Fresh full build qualification remains pending.
+
 | Phase | Status |
 |-------|--------|
-| EIW-R2-1: Split DebugKnobs config types | [ ] |
-| EIW-R2-2: Split WeggVerifier helper types | [ ] |
-| EIW-R2-3: Extract Dump* models | [ ] |
-| EIW-R2-4: Split AnimalNotesOrchestrator | [ ] |
+| EIW-R2-1: Split DebugKnobs config types | Source placement passed |
+| EIW-R2-2: Split WeggVerifier helper types | Source placement passed |
+| EIW-R2-3: Extract Dump* models | Source placement passed |
+| EIW-R2-4: Split AnimalNotesOrchestrator | Source placement passed |
 
 ### LetMeHatch
 

@@ -16,10 +16,12 @@ See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1
 
 ### EggsInWild
 
-- [ ] EIW-R2-1: Split DebugKnobs config types into files
-- [ ] EIW-R2-2: Split WeggVerifier helper types into files
-- [ ] EIW-R2-3: Extract Dump* models from AnimalNotesOrchestrator
-- [ ] EIW-R2-4: Split AnimalNotesOrchestrator into partial files
+All four source-placement checks pass (B03). Fresh full build qualification remains pending.
+
+- [x] EIW-R2-1: Split DebugKnobs config types into files
+- [x] EIW-R2-2: Split WeggVerifier helper types into files
+- [x] EIW-R2-3: Extract Dump* models from AnimalNotesOrchestrator
+- [x] EIW-R2-4: Split AnimalNotesOrchestrator into partial files
 
 ### LetMeHatch
 

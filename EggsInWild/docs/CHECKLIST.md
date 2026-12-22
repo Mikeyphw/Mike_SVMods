@@ -161,6 +161,13 @@ This checklist tracks the phased work defined in `docs/PLAN.md`.
 
 ## R2 — Monolithic file splits
 
+B03: all four EggsInWild source-placement phases pass the strengthened
+R2 verifier. EIW-R2-1/2/3 were implemented before B03; EIW-R2-4 moves all 54
+methods (including peer synchronization) into seven partials byte-for-byte.
+The original fields, constructor, constants and import scope are preserved.
+Fresh full Stardew Valley/SMAPI-dependent build qualification remains pending;
+source placement and the portable AnimalNotes tests do not establish that build.
+
 ### Phase EIW-R2-1 — Split DebugKnobs.cs config types
 - [x] Create folder `EggsInWild/Infrastructure/Config/DebugKnobs/`
 - [x] Create 15 new files for config POCO classes
@@ -169,21 +176,21 @@ This checklist tracks the phased work defined in `docs/PLAN.md`.
 - [x] Commit: `r2-eiw-01: split DebugKnobs config types into files`
 
 ### Phase EIW-R2-2 — Split WeggVerifier.cs helper types
-- [ ] Create folder `EggsInWild/Infrastructure/Diagnostics/WeggVerify/`
-- [ ] Create 8 new files for helper types
-- [ ] Move types from WeggVerifier.cs to new files
+- [x] Create folder `EggsInWild/Infrastructure/Diagnostics/WeggVerify/`
+- [x] Create 8 new files for helper types
+- [x] Move types from WeggVerifier.cs to new files
 - [ ] Run build gate
 - [ ] Commit: `r2-eiw-02: split WeggVerifier helper types into files`
 
 ### Phase EIW-R2-3 — Extract Dump* models from AnimalNotesOrchestrator
-- [ ] Create `EggsInWild/Application/AnimalNotes/DumpModels.cs`
-- [ ] Move 5 Dump* classes to new file
+- [x] Create `EggsInWild/Application/AnimalNotes/DumpModels.cs`
+- [x] Move 5 Dump* classes to new file
 - [ ] Run build gate
 - [ ] Commit: `r2-eiw-03: extract AnimalNotes dump models into file`
 
 ### Phase EIW-R2-4 — Split AnimalNotesOrchestrator into partials
-- [ ] Convert to `partial class`
-- [ ] Create 7 partial files by method group
-- [ ] Move methods to respective partial files
+- [x] Convert to `partial class`
+- [x] Create 7 partial files by method group
+- [x] Move methods to respective partial files
 - [ ] Run build gate
-- [ ] Commit: `r2-eiw-04: split AnimalNotesOrchestrator into partial files`
+- [x] Commit: `r2-eiw-04: split AnimalNotesOrchestrator into partial files`
