@@ -19,6 +19,8 @@ production compile inputs (and RoosterControl.Pure's linked inputs) as the
 source inventory. It counts unique executable source lines per file from
 Cobertura class-level line records, takes the maximum hit count for duplicate
 lines, and excludes test/generated/external files regardless of report totals.
+VSTest may retain two byte-identical copies of a coverage attachment; the
+verifier treats those as one report and rejects conflicting digests.
 It rejects missing, ambiguous, malformed or zero-production-hit reports,
 requires a known production anchor in each suite, and verifies the native TRX
 minimums. The JSON summary records line counts, percentages, file details,

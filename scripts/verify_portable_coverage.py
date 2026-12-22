@@ -105,6 +105,21 @@ def inspect_coverage(path: Path, allowed: set[str], anchor: str) -> dict:
             "sha256": sha256(path)}
 
 
+def select_report(folder: Path) -> Path:
+    # VSTest retains the original attachment and may copy it into the TRX
+    # attachment tree. Accept only byte-identical copies of one report.
+    reports = sorted(folder.rglob("*.cobertura.xml"))
+    if not reports:
+        raise CoverageError("No Cobertura report was produced")
+    for report in reports:
+        if not report.is_file() or report.is_symlink() or not 32 <= report.stat().st_size <= 64 * 1024 * 1024:
+            raise CoverageError(f"Missing or unsafe coverage report: {report}")
+    hashes = {sha256(report) for report in reports}
+    if len(hashes) != 1:
+        raise CoverageError(f"Conflicting Cobertura reports: {len(hashes)} different digests")
+    return reports[0]
+
+
 def verify_suite(repo: Path, results: Path, suite: str) -> dict:
     minimum, anchor = SUITES[suite]
     lock = repo / "Tests" / suite / "packages.lock.json"
@@ -113,15 +128,13 @@ def verify_suite(repo: Path, results: Path, suite: str) -> dict:
     if collector["resolved"] != COLLECTOR or not collector.get("contentHash"):
         raise CoverageError("Collector is not the expected committed locked version")
     folder = results / suite
-    reports = list(folder.rglob("*.cobertura.xml"))
-    if len(reports) != 1:
-        raise CoverageError(f"{suite}: expected exactly one Cobertura report, got {len(reports)}")
+    report = select_report(folder)
     trx = folder / "tests.trx"
     return {
         "tests": inspect_trx(trx, minimum),
         "trx_sha256": sha256(trx),
         "lock_sha256": sha256(lock),
-        "coverage": inspect_coverage(reports[0], production_files(repo, suite), anchor),
+        "coverage": inspect_coverage(report, production_files(repo, suite), anchor),
     }
 
 

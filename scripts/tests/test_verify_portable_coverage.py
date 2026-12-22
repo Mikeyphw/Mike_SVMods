@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from verify_portable_coverage import (COLLECTOR, SUITES, CoverageError,
-                                      inspect_coverage, map_filename, verify_suite)
+                                      inspect_coverage, map_filename, select_report, verify_suite)
 
 ANCHOR = "LetMeHatch/Core/Cloning/CloneIdService.cs"
 OTHER = "LetMeHatch/Core/Cloning/CloneIdParts.cs"
@@ -57,7 +57,15 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(CoverageError):
             self.inspect("<TestRun>" + " " * 32 + "</TestRun>")
 
-    def test_reject_duplicate_coverage_reports(self):
+    def test_identical_attachment_copies_are_one_report(self):
+        root = Path(self.tmp.name)
+        a = root / "a.cobertura.xml"
+        b = root / "b.cobertura.xml"
+        a.write_text(report(cls(ANCHOR, [(1, 1)])))
+        b.write_bytes(a.read_bytes())
+        self.assertEqual(select_report(root), a)
+
+    def test_reject_conflicting_coverage_reports(self):
         repo = Path(self.tmp.name)
         suite = "LetMeHatch.Portable.Tests"
         folder = repo / "Tests" / suite
@@ -65,9 +73,9 @@ class EvidenceTests(unittest.TestCase):
         (folder / "packages.lock.json").write_text(json.dumps({"dependencies":{"net6.0":{"Microsoft.CodeCoverage":{"resolved":COLLECTOR,"contentHash":"hash"}}}}))
         results = repo / "results" / suite
         results.mkdir(parents=True)
-        for f in ("a", "b"):
-            (results / (f + ".cobertura.xml")).write_text(report(cls(ANCHOR, [(1, 1)])))
-        with self.assertRaisesRegex(CoverageError, "exactly one"):
+        for i, f in enumerate(("a", "b"), 1):
+            (results / (f + ".cobertura.xml")).write_text(report(cls(ANCHOR, [(1, i)])))
+        with self.assertRaisesRegex(CoverageError, "Conflicting"):
             verify_suite(repo, results.parent, suite)
 
 
