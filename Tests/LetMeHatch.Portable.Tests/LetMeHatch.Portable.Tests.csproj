@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.10.0" />
+    <PackageReference Include="xunit" Version="2.8.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../LetMeHatch/Enums.cs" Link="LetMeHatch/Enums.cs" />
+    <Compile Include="../../LetMeHatch/Core/Breeding/BreedingPlan.cs" Link="LetMeHatch/Core/Breeding/BreedingPlan.cs" />
+    <Compile Include="../../LetMeHatch/Core/Breeding/BreedingPlanValidator.cs" Link="LetMeHatch/Core/Breeding/BreedingPlanValidator.cs" />
+    <Compile Include="../../LetMeHatch/Core/Breeding/CoopBreedingIndex.cs" Link="LetMeHatch/Core/Breeding/CoopBreedingIndex.cs" />
+    <Compile Include="../../LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpDtos.cs" Link="LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpDtos.cs" />
+    <Compile Include="../../LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpJson.cs" Link="LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpJson.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/CloneIdParts.cs" Link="LetMeHatch/Core/Cloning/CloneIdParts.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/CloneIdService.cs" Link="LetMeHatch/Core/Cloning/CloneIdService.cs" />
+    <Compile Include="../../LetMeHatch/Application/UseCases/CloneIdUseCase.cs" Link="LetMeHatch/Application/UseCases/CloneIdUseCase.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/ClonePlan.cs" Link="LetMeHatch/Core/ClonePipeline/ClonePlan.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/ClonePlanBuildRequest.cs" Link="LetMeHatch/Core/ClonePipeline/ClonePlanBuildRequest.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/ClonePlanBuilder.cs" Link="LetMeHatch/Core/ClonePipeline/ClonePlanBuilder.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/CloneSpec.cs" Link="LetMeHatch/Core/ClonePipeline/CloneSpec.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/FarmAnimalProduceLists.cs" Link="LetMeHatch/Core/ClonePipeline/FarmAnimalProduceLists.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/IClonePlanBuilder.cs" Link="LetMeHatch/Core/ClonePipeline/IClonePlanBuilder.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/BreedingPlanValidatorTests.cs" Link="Tests/LetMeHatch.Tests/BreedingPlanValidatorTests.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/CoopBreedingIndexTests.cs" Link="Tests/LetMeHatch.Tests/CoopBreedingIndexTests.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/BreedingDumpDtosTests.cs" Link="Tests/LetMeHatch.Tests/BreedingDumpDtosTests.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/CloneIdServiceTests.cs" Link="Tests/LetMeHatch.Tests/CloneIdServiceTests.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs" Link="Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs" Link="Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs" />
+  </ItemGroup>
+</Project>

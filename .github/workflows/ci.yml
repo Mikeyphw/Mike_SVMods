@@ -108,3 +108,65 @@ jobs:
         run: python3 scripts/devtool_actions_contract.py
       - name: Verify DN03 final cross-platform source contract
         run: python3 scripts/dn03_final_source_contract.py
+
+  portable-expanded:
+    name: Portable expanded / ${{ matrix.project.name }} / ${{ matrix.host }}
+    runs-on: ${{ matrix.host }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [ubuntu-24.04, windows-2022]
+        project:
+          - name: LetMeHatch.Portable.Tests
+            min_executed: 19
+          - name: EggsInWild.Portable.Tests
+            min_executed: 3
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: .github/r05-sdk10
+    env:
+      TEST_PROJECT: ${{ matrix.project.name }}
+      MIN_EXECUTED: ${{ matrix.project.min_executed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install .NET SDK 10 and net6 runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.428
+            10.0.100
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Confirm SDK and runtime
+        run: |
+          $sdk = (dotnet --version).Trim()
+          if ($LASTEXITCODE -ne 0 -or $sdk -notmatch '^10\.0\.') { throw "SDK 10 required: $sdk" }
+          $runtimes = dotnet --list-runtimes
+          if ($LASTEXITCODE -ne 0 -or -not ($runtimes -match '^Microsoft\.NETCore\.App 6\.')) { throw 'net6 runtime required' }
+      - name: Restore committed lock and run existing unit tests
+        run: |
+          $project = Join-Path $env:GITHUB_WORKSPACE "Tests/$env:TEST_PROJECT/$env:TEST_PROJECT.csproj"
+          $results = Join-Path $env:GITHUB_WORKSPACE ".ci-results/b06/$env:TEST_PROJECT"
+          New-Item -ItemType Directory -Path $results -ErrorAction Stop | Out-Null
+          dotnet restore $project --locked-mode --no-http-cache
+          if ($LASTEXITCODE -ne 0) { throw 'Locked restore failed' }
+          dotnet test $project -c Release --no-restore --logger 'trx;LogFileName=portable.trx' --results-directory $results
+          if ($LASTEXITCODE -ne 0) { throw 'Portable tests failed' }
+          python ../../scripts/verify_dotnet_trx.py --file (Join-Path $results 'portable.trx') --min-executed $env:MIN_EXECUTED
+          if ($LASTEXITCODE -ne 0) { throw 'Portable test evidence rejected' }
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b06-${{ matrix.project.name }}-${{ matrix.host }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-results/b06/${{ matrix.project.name }}/portable.trx
+          if-no-files-found: warn
+          retention-days: 14

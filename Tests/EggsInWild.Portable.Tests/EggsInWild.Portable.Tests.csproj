@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.10.0" />
+    <PackageReference Include="xunit" Version="2.8.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../EggsInWild/Application/Spawning/TileSearchStats.cs" Link="EggsInWild/Application/Spawning/TileSearchStats.cs" />
+    <Compile Include="../../EggsInWild/Application/Spawning/Diagnostics/ITileSearchHistogram.cs" Link="EggsInWild/Application/Spawning/Diagnostics/ITileSearchHistogram.cs" />
+    <Compile Include="../../EggsInWild/Application/Spawning/Diagnostics/TileSearchHistogram.cs" Link="EggsInWild/Application/Spawning/Diagnostics/TileSearchHistogram.cs" />
+    <Compile Include="../../Tests/EggsInWild.Tests/TileSearchHistogramTests.cs" Link="Tests/EggsInWild.Tests/TileSearchHistogramTests.cs" />
+  </ItemGroup>
+</Project>
