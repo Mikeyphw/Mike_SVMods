@@ -1,0 +1,37 @@
+# B07 — Portable code coverage qualification
+
+B07 adds a separate non-release workflow for all four portable test projects on
+Ubuntu 24.04 and Windows 2022. No existing CI job, lockfile, Devtool graph or
+release qualification is changed.
+
+The collector is **Microsoft.CodeCoverage 17.10.0**, already present with the
+same resolved package version and content hash in the four committed NuGet
+locks through Microsoft.NET.Test.Sdk. No new dependency or lock generation is
+needed. Each job runs the four original test projects using the existing SDK
+10 policy, net6 runtime, locked restore and no-restore test execution with
+VSTest `Code Coverage;Format=Cobertura`. The expected minimum is 51 passing
+tests on each host (102 across both).
+
+The three source-linked test assemblies also contain production code, so the
+runsettings includes those assemblies but excludes test and generated source
+paths. The verifier independently uses each project's explicit linked
+production compile inputs (and RoosterControl.Pure's linked inputs) as the
+source inventory. It counts unique executable source lines per file from
+Cobertura class-level line records, takes the maximum hit count for duplicate
+lines, and excludes test/generated/external files regardless of report totals.
+It rejects missing, ambiguous, malformed or zero-production-hit reports,
+requires a known production anchor in each suite, and verifies the native TRX
+minimums. The JSON summary records line counts, percentages, file details,
+unreported source files and raw TRX/coverage/lock SHA-256 hashes. Raw report
+and receipt artifacts are uploaded separately per host/run/attempt.
+
+There is deliberately no arbitrary percentage threshold yet: this phase
+establishes a measured baseline. It does not count uninstrumented files as
+covered, does not claim coverage of the entire mod or game-dependent tests,
+and does not substitute coverage for the existing build and test gates.
+Reported percentages use only instrumented production lines in that suite.
+Do not sum percentages across hosts; they are independent executions of the
+same suite. Branch coverage is not independently qualified by this verifier.
+
+See the B07 workflow run for exact hosted results. The workflow succeeds only
+when both hosts actually collect and validate all four suites.
