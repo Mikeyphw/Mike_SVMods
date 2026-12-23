@@ -1,4 +1,10 @@
 {
+  "gmcm.widget.catalogUnavailable": "Opções de imagem indisponíveis; reabra o menu.",
+  "gmcm.widget.empty": "Nenhuma opção de imagem disponível; reabra o menu.",
+  "gmcm.widget.keep": "Manter seleção atual",
+  "gmcm.widget.stale": "As opções de imagem mudaram; reabra o menu. A seleção anterior foi mantida.",
+  "gmcm.widget.previewUnavailable": "Prévia indisponível.",
+  "gmcm.widget.textUnavailable": "Texto indisponível; reabra o menu.",
   "gmcm.fallback.empty": "Nenhuma opção disponível. Reabra o menu após alterações no catálogo.",
   "gmcm.fallback.invalidColor": "Cor hexadecimal inválida; valor anterior mantido.",
   "gmcm.fallback.rgba": "Digite #RRGGBBAA (oito dígitos hexadecimais). Entradas inválidas são ignoradas.",

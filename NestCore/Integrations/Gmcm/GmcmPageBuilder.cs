@@ -127,6 +127,31 @@ public sealed class GmcmPageBuilder<TConfig>
         ));
     }
 
+    /// <summary>Semantic IDs remain stable across catalog reorder, unlike positional image indexes.</summary>
+    public void ImageChoicesById(string elementId, Func<string> name, Func<string>? tooltip,
+        Func<string> getValue, Action<string> setValue, Func<IReadOnlyList<GmcmImageChoice>> choices,
+        IGMCMOptionsAPI.ImageOptionArrowLocation arrowLocation = IGMCMOptionsAPI.ImageOptionArrowLocation.Top,
+        IGMCMOptionsAPI.ImageOptionLabelLocation labelLocation = IGMCMOptionsAPI.ImageOptionLabelLocation.Bottom,
+        string? fieldId = null, StringComparer? comparer = null)
+        => Emit(() => _menu.AddImageChoicesById(getValue, setValue, name, tooltip, choices,
+            arrowLocation, labelLocation, fieldId ?? AutoFieldId(elementId), comparer));
+
+    public void Separator(double widthFraction, int height = 3, int padAbove = 0, int padBelow = 0,
+        IGMCMOptionsAPI.HorizontalAlignment alignment = IGMCMOptionsAPI.HorizontalAlignment.Center,
+        Color? color = null, Color? shadow = null)
+        => Emit(() => _menu.AddSimpleHorizontalSeparator(widthFraction, height, padAbove, padBelow, alignment, color, shadow));
+
+    public void Separator(Func<double> widthFraction, int height = 3, int padAbove = 0, int padBelow = 0,
+        IGMCMOptionsAPI.HorizontalAlignment alignment = IGMCMOptionsAPI.HorizontalAlignment.Center,
+        Func<Color>? color = null, Func<Color>? shadow = null)
+        => Emit(() => _menu.AddHorizontalSeparator(widthFraction, height, padAbove, padBelow, alignment, color, shadow));
+
+    public void ColorLabel(string elementId, Func<string> name, Func<string>? tooltip,
+        Func<Color> getValue, Action<Color> setValue, IGMCMOptionsAPI.ColorPickerStyle style,
+        bool showAlpha = true, string? fieldId = null, Action<SpriteBatch, int, int, Color>? drawSample = null)
+        => Emit(() => _menu.AddColorOption(getValue, setValue, name, style, tooltip, showAlpha,
+            fieldId ?? AutoFieldId(elementId), drawSample));
+
     public void StableChoice(string elementId, Func<string> name, Func<string>? tooltip,
         Func<string> getValue, Action<string> setValue, IEnumerable<string> ids,
         Func<string, string> formatValue, string? fieldId = null, StringComparer? comparer = null,

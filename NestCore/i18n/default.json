@@ -1,4 +1,10 @@
 {
+  "gmcm.widget.catalogUnavailable": "Image choices unavailable; reopen the menu.",
+  "gmcm.widget.empty": "No image choices available; reopen the menu.",
+  "gmcm.widget.keep": "Keep current selection",
+  "gmcm.widget.stale": "Image choices changed; reopen the menu. Previous selection retained.",
+  "gmcm.widget.previewUnavailable": "Preview unavailable.",
+  "gmcm.widget.textUnavailable": "Text unavailable; reopen the menu.",
   "gmcm.fallback.empty": "No choices available. Reopen the menu after the catalog changes.",
   "gmcm.fallback.invalidColor": "Invalid hexadecimal color; previous value retained.",
   "gmcm.fallback.rgba": "Enter #RRGGBBAA (eight hexadecimal digits). Invalid input is ignored.",

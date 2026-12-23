@@ -18,6 +18,10 @@ internal sealed class GmcmOptionsBindings
             string? fieldId = null,
             Action<SpriteBatch, int, int, Color>? drawSample = null);
     public ColorCall? Color { get; init; }
+    internal delegate Action<SpriteBatch, int, int, Color> SwatchCall(
+        Action<SpriteBatch, Rectangle>? drawBackground = null,
+        Action<SpriteBatch, Rectangle, Color>? drawForeground = null);
+    public SwatchCall? Swatch { get; init; }
 
     internal delegate void ImageIndexCall(IManifest mod,
                             Func<uint> getValue,
@@ -92,6 +96,7 @@ internal sealed class GmcmOptionsBindings
     public static GmcmOptionsBindings FromFull(IGMCMOptionsAPI? api) => api is null ? new() : new()
     {
         Color = api.AddColorOption,
+        Swatch = api.MakeColorSwatchDrawer,
         ImageIndex = api.AddImageOption,
         ImageChoices = api.AddImageOption,
         Horizontal = api.AddHorizontalSeparator,
@@ -103,6 +108,7 @@ internal sealed class GmcmOptionsBindings
         Integrations.Compatibility.OptionalApiDiscovery discovery)
     {
         var color = discovery.Get(() => registry.GetApi<IGmcmOptionsColorApi>(modId));
+        var swatch = discovery.Get(() => registry.GetApi<IGmcmOptionsSwatchApi>(modId));
         var imageindex = discovery.Get(() => registry.GetApi<IGmcmOptionsImageIndexApi>(modId));
         var imagechoices = discovery.Get(() => registry.GetApi<IGmcmOptionsImageChoicesApi>(modId));
         var horizontal = discovery.Get(() => registry.GetApi<IGmcmOptionsHorizontalApi>(modId));
@@ -112,6 +118,7 @@ internal sealed class GmcmOptionsBindings
         return new()
         {
             Color = color is null ? null : color.AddColorOption,
+            Swatch = swatch is null ? null : swatch.MakeColorSwatchDrawer,
             ImageIndex = imageindex is null ? null : imageindex.AddImageOption,
             ImageChoices = imagechoices is null ? null : imagechoices.AddImageOption,
             Horizontal = horizontal is null ? null : horizontal.AddHorizontalSeparator,

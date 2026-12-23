@@ -19,6 +19,7 @@ PROJECTS = {
         "Tests/LetMeHatch.Portable.Tests/SafeRebuildTests.cs",
         "Tests/LetMeHatch.Portable.Tests/OptionalApiTests.cs",
         "Tests/LetMeHatch.Portable.Tests/NativeGmcmFallbackTests.cs",
+        "Tests/LetMeHatch.Portable.Tests/GmcmWidgetSafetyTests.cs",
         "Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleDoubles.cs",
         "Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs",
         "Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs",
@@ -34,7 +35,7 @@ PROJECTS = {
         "Tests/EggsInWild.Tests/TileSearchHistogramTests.cs",
     },
 }
-MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 133, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 27}
+MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 150, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 27}
 
 
 def packages(root):
@@ -66,6 +67,10 @@ class PortableCoverageContract(unittest.TestCase):
                     self.assertNotIn("*", relative)
                     source = target.read_text(encoding="utf-8-sig")
                     if relative not in {
+                        "NestCore/Integrations/Gmcm/GmcmImageChoiceSession.cs",
+                        "NestCore/Integrations/Gmcm/GmcmWidgetOptions.cs",
+                        "NestCore/Integrations/Gmcm/GmcmParagraphText.cs",
+                        "NestCore/Integrations/Gmcm/GmcmLiveParagraph.cs",
                         "NestCore/Integrations/Gmcm/NativeGmcmFallback.cs",
                         "NestCore/Framework/GmcmApiBindings.cs",
                         "NestCore/Framework/GmcmCapabilities.cs",

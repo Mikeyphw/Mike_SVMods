@@ -75,5 +75,10 @@
     <Compile Include="OptionalApiTests.cs" Link="Tests/LetMeHatch.Portable.Tests/OptionalApiTests.cs" />
     <Compile Include="../../NestCore/Integrations/Gmcm/NativeGmcmFallback.cs" Link="NestCore/Integrations/Gmcm/NativeGmcmFallback.cs" />
     <Compile Include="NativeGmcmFallbackTests.cs" Link="Tests/LetMeHatch.Portable.Tests/NativeGmcmFallbackTests.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmImageChoiceSession.cs" Link="NestCore/Integrations/Gmcm/GmcmImageChoiceSession.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmWidgetOptions.cs" Link="NestCore/Integrations/Gmcm/GmcmWidgetOptions.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmParagraphText.cs" Link="NestCore/Integrations/Gmcm/GmcmParagraphText.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmLiveParagraph.cs" Link="NestCore/Integrations/Gmcm/GmcmLiveParagraph.cs" />
+    <Compile Include="GmcmWidgetSafetyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/GmcmWidgetSafetyTests.cs" />
   </ItemGroup>
 </Project>

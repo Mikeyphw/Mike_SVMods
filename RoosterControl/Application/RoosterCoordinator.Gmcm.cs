@@ -276,7 +276,6 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
         }
 
         var original = GetSelectedEggSourceId(kind, allowed[0]);
-        var originalIndex = Array.FindIndex(allowed, v => string.Equals(v, original, StringComparison.OrdinalIgnoreCase));
         void StageEgg(string value)
         {
             if (!ReferenceEquals(baseline, _gmcmCompatBaseline))
@@ -289,32 +288,16 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
                 (_gmcmCompatDraft.EggSelections ??= new())[kind] = value;
         }
 
-        if (b.SupportsImageChoices && originalIndex >= 0 && TryBuildEggSourceChoices(kind, allowed, data, out var eggChoices))
-        {
-            b.ImagePicker(
-                elementId: $"compat_sources_egg_{kind}",
-                name: () => _i18n.GetString($"config.compatSources.egg.{kind}.name"),
-                tooltip: () => _i18n.GetString($"config.compatSources.egg.{kind}.description"),
-                getValue: () => (uint)originalIndex,
-                setValue: v => StageEgg(v < (uint)allowed.Length ? allowed[(int)v] : ""),
-                choices: () => eggChoices,
-                fieldId: $"{ModManifest.UniqueID}.compat.sources.egg.{kind}"
-            );
-        }
-        else
-        {
-            b.StableChoice(
-                elementId: $"compat_sources_egg_{kind}",
-                name: () => _i18n.GetString($"config.compatSources.egg.{kind}.name"),
-                tooltip: () => _i18n.GetString($"config.compatSources.egg.{kind}.description"),
-                getValue: () => original,
-                setValue: StageEgg,
-                ids: allowed,
-                formatValue: FormatEggSourceValue,
-                fieldId: $"{ModManifest.UniqueID}.compat.sources.egg.{kind}",
-                comparer: StringComparer.OrdinalIgnoreCase
-            );
-        }
+        b.ImageChoicesById(
+            elementId: $"compat_sources_egg_{kind}",
+            name: () => _i18n.GetString($"config.compatSources.egg.{kind}.name"),
+            tooltip: () => _i18n.GetString($"config.compatSources.egg.{kind}.description"),
+            getValue: () => original,
+            setValue: StageEgg,
+            choices: () => BuildEggSourceChoices(kind, allowed, data, b.SupportsImageChoices),
+            fieldId: $"{ModManifest.UniqueID}.compat.sources.egg.{kind}",
+            comparer: StringComparer.OrdinalIgnoreCase
+        );
 
         b.ParagraphDynamic(
             text: () => BuildEggSelectionValidationNote(kind, data),
@@ -363,31 +346,18 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
             _gmcmCompatDraft.ProviderChoice = value == original ? null : value;
         }
 
-        if (b.SupportsImageChoices && TryBuildRoosterProviderChoices(roosterAllowedArray, out var roosterChoices))
-        {
-            b.ImagePicker(
-                elementId: "compat_sources_roosters",
-                name: () => _i18n.GetString("config.compatSources.roosters.name"),
-                tooltip: () => _i18n.GetString("config.compatSources.roosters.description"),
-                getValue: () => (uint)Array.IndexOf(roosterAllowedArray, original),
-                setValue: v => StageProvider(v < (uint)roosterAllowedArray.Length ? roosterAllowedArray[(int)v] : ""),
-                choices: () => roosterChoices,
-                fieldId: $"{ModManifest.UniqueID}.compat.sources.roosters"
-            );
-        }
-        else
-        {
-            b.StableChoice(
-                elementId: "compat_sources_roosters",
-                name: () => _i18n.GetString("config.compatSources.roosters.name"),
-                tooltip: () => _i18n.GetString("config.compatSources.roosters.description"),
-                getValue: () => original,
-                setValue: StageProvider,
-                ids: roosterAllowedArray,
-                formatValue: FormatRoosterProviderValue,
-                fieldId: $"{ModManifest.UniqueID}.compat.sources.roosters"
-            );
-        }
+        // Provider previews are not yet real textures (B31); use semantic text choices
+        // rather than the previous indistinguishable one-pixel placeholders.
+        b.StableChoice(
+            elementId: "compat_sources_roosters",
+            name: () => _i18n.GetString("config.compatSources.roosters.name"),
+            tooltip: () => _i18n.GetString("config.compatSources.roosters.description"),
+            getValue: () => original,
+            setValue: StageProvider,
+            ids: roosterAllowedArray,
+            formatValue: FormatRoosterProviderValue,
+            fieldId: $"{ModManifest.UniqueID}.compat.sources.roosters"
+        );
     }
 
     b.ParagraphDynamic(
@@ -421,38 +391,35 @@ private string BuildRoosterProvidersValidationNote(IDictionary<string, FarmAnima
     return GetCompatEditorService().BuildRoosterProvidersValidationNote(_saveState.Compat, data);
 }
 
-private bool TryBuildEggSourceChoices(
-    EggKind kind,
-    string[] allowed,
-    IDictionary<string, FarmAnimalData> data,
-    out (Func<string?> label, Texture2D sheet, Rectangle? sourceRect)[] choices)
+private IReadOnlyList<GmcmImageChoice> BuildEggSourceChoices(
+    EggKind kind, string[] allowed, IDictionary<string, FarmAnimalData> data, bool usePreviews)
 {
-    var list = new List<(Func<string?> label, Texture2D sheet, Rectangle? sourceRect)>();
-
+    var list = new List<GmcmImageChoice>(allowed.Length);
     foreach (var sid in allowed)
     {
+        Texture2D? texture = null;
+        Rectangle? region = null;
         var src = _compatSelection.EggCatalog.Sources
             .FirstOrDefault(s => s.EggKind == kind && s.SourceId.Equals(sid, StringComparison.OrdinalIgnoreCase));
-
-        if (src is null || !_compatSelection.TryResolveEggSourceItemId(src, data, out var itemId, out _))
-        {
-            list.Add((() => FormatEggSourceValue(sid), Game1.mouseCursors, new Rectangle(0, 0, 1, 1)));
+        // Revalidate the live catalog when opening/saving; an unavailable removed ID is not selectable.
+        if (src is null)
             continue;
-        }
-
-        try
+        if (usePreviews && _compatSelection.TryResolveEggSourceItemId(src, data, out var itemId, out _))
         {
-            var itemData = ItemRegistry.GetDataOrErrorItem(itemId);
-            list.Add((() => FormatEggSourceValue(sid), itemData.GetTexture(), itemData.GetSourceRect()));
+            try
+            {
+                var itemData = ItemRegistry.GetDataOrErrorItem(itemId);
+                texture = itemData.GetTexture();
+                region = itemData.GetSourceRect();
+            }
+            catch (Exception)
+            {
+                // Retain semantic text choice when only the preview is unavailable.
+            }
         }
-        catch
-        {
-            list.Add((() => FormatEggSourceValue(sid), Game1.mouseCursors, new Rectangle(0, 0, 1, 1)));
-        }
+        list.Add(new GmcmImageChoice(sid, () => FormatEggSourceValue(sid), texture, region));
     }
-
-    choices = list.ToArray();
-    return choices.Length > 0;
+    return list;
 }
 
 private string GetSelectedEggSourceId(EggKind kind, string fallback)
@@ -476,22 +443,6 @@ private string FormatEggSourceValue(string sourceId)
     return isAmbiguous ? $"{src.DisplayName} ({src.SourceId})" : src.DisplayName;
 }
 
-
-private bool TryBuildRoosterProviderChoices(
-    string[] allowed,
-    out (Func<string?> label, Texture2D sheet, Rectangle? sourceRect)[] choices)
-{
-    var list = new List<(Func<string?> label, Texture2D sheet, Rectangle? sourceRect)>();
-
-    foreach (var value in allowed)
-    { 
-        var captured = value;
-        list.Add((() => FormatRoosterProviderValue(captured), Game1.mouseCursors, new Rectangle(0, 0, 1, 1)));
-    }
-
-    choices = list.ToArray();
-    return choices.Length > 0;
-}
 
 private string FormatRoosterProviderValue(string value)
 {

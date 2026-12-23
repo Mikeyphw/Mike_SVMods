@@ -99,3 +99,10 @@ public interface IGmcmOptionsLegacyColorApi
             uint colorPickerStyle = 0,
             string? fieldId = null);
 }
+
+public interface IGmcmOptionsSwatchApi
+{
+    Action<SpriteBatch, int, int, Color> MakeColorSwatchDrawer(
+        Action<SpriteBatch, Rectangle>? drawBackground = null,
+        Action<SpriteBatch, Rectangle, Color>? drawForeground = null);
+}

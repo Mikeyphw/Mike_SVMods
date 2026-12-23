@@ -11,9 +11,38 @@ namespace Microsoft.Xna.Framework
     }
     public record struct Point(int X, int Y);
     public record struct Rectangle(int X, int Y, int Width, int Height);
-    public record struct Color(byte R, byte G, byte B, byte A = 255);
+    public record struct Color(byte R, byte G, byte B, byte A = 255)
+    {
+        public static Color White => new(255, 255, 255);
+        public static Color Red => new(255, 0, 0);
+    }
 }
-namespace Microsoft.Xna.Framework.Graphics { public class SpriteBatch { } public class Texture2D { } }
+namespace Microsoft.Xna.Framework.Graphics
+{
+    public class SpriteBatch
+    {
+        public int ImageDraws { get; private set; }
+        public void Draw(Texture2D texture, Microsoft.Xna.Framework.Vector2 position,
+            Microsoft.Xna.Framework.Rectangle? region, Microsoft.Xna.Framework.Color color)
+        {
+            if (texture.IsDisposed) throw new ObjectDisposedException(nameof(texture));
+            ImageDraws++;
+        }
+        public void DrawString(SpriteFont font, string text, Microsoft.Xna.Framework.Vector2 position,
+            Microsoft.Xna.Framework.Color color) { }
+    }
+    public class Texture2D
+    {
+        public int Width { get; set; } = 32;
+        public int Height { get; set; } = 32;
+        public bool IsDisposed { get; set; }
+    }
+    public class SpriteFont
+    {
+        public int LineSpacing => 20;
+        public Microsoft.Xna.Framework.Vector2 MeasureString(string text) => new(text.Length * 8, 20);
+    }
+}
 namespace StardewValley.Menus
 {
     public class ClickableComponent { }
@@ -28,6 +57,8 @@ namespace StardewValley
     public static class Game1
     {
         public const int pixelZoom = 4;
+        public static Microsoft.Xna.Framework.Graphics.SpriteFont smallFont = new();
+        public static Microsoft.Xna.Framework.Color textColor = new(0, 0, 0);
         public static Menus.IClickableMenu? activeClickableMenu;
         public static bool displayHUD = true;
         public static (int Width, int Height) uiViewport = (800, 600);

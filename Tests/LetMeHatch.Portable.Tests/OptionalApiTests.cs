@@ -157,4 +157,20 @@ public sealed class OptionalApiTests
         discovery.Get(() => registry.GetApi<Ui.IStardewUiCoreApi>("ui"))!.RegisterViews("Mods/Test/Views", "assets/views");
         Assert.Single(core.Calls);
     }
+
+    [Fact]
+    public void SwatchFactoryBindsIndependentlyAndReceivesCustomDelegates()
+    {
+        var registry = new Registry();
+        var swatch = registry.Add<IGmcmOptionsSwatchApi>();
+        var bindings = GmcmOptionsBindings.Discover(registry, "options", Discovery());
+        Assert.Null(bindings.Color);
+        Assert.NotNull(bindings.Swatch);
+        Action<Microsoft.Xna.Framework.Graphics.SpriteBatch, Xna.Rectangle> background = (_, _) => { };
+        Action<Microsoft.Xna.Framework.Graphics.SpriteBatch, Xna.Rectangle, Xna.Color> foreground = (_, _, _) => { };
+        // This proxy records the calls (does not render or supply an actual drawer).
+        bindings.Swatch!(background, foreground);
+        Assert.Same(background, swatch.LastArguments![0]);
+        Assert.Same(foreground, swatch.LastArguments[1]);
+    }
 }

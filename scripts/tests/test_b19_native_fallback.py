@@ -13,7 +13,7 @@ class NativeFallbackContracts(unittest.TestCase):
         helper = self.read("NestCore/Helpers/IGMCMOptionsHelper.cs")
         self.assertIn("AddColorOption(getValue, setValue, GetName(optionName)", helper)
         self.assertIn("NativeFallback?.Color(edit, name, tooltip, showAlpha, fieldId)", helper)
-        self.assertIn("NativeFallback?.Choices(getValue, setValue, name, tooltip, choices, fieldId)", helper)
+        self.assertIn("NativeFallback?.StableChoice(getValue, setValue, name, tooltip, offered.Select", helper)
         self.assertIn("AddImageOption(getValue, setValue, GetName(optionName)", helper)
         self.assertIn("NativeFallback?.Index(getValue, setValue, name, tooltip, getMaxValue, label, fieldId, hasChoices)", helper)
         builder = self.read("NestCore/Integrations/Gmcm/GmcmPageBuilder.cs")
@@ -22,8 +22,9 @@ class NativeFallbackContracts(unittest.TestCase):
 
     def test_consumer_preserves_original_and_domain_transaction(self):
         rc = self.read("RoosterControl/Application/RoosterCoordinator.Gmcm.cs")
-        self.assertEqual(rc.count("b.StableChoice("), 2)
-        self.assertIn("b.SupportsImageChoices && originalIndex >= 0", rc)
+        self.assertEqual(rc.count("b.StableChoice("), 1)
+        self.assertIn("b.ImageChoicesById(", rc)
+        self.assertIn("getValue: () => original", rc)
         self.assertNotIn("original = allowed[0]", rc)
         self.assertIn("ReferenceEquals(baseline, _gmcmCompatBaseline)", rc)
         self.assertIn("TryPrepareDraft(owner, draft, out var candidate", rc)
