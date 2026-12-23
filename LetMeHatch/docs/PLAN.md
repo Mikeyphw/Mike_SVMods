@@ -1,5 +1,7 @@
 # LetMeHatch Plan
 
+**B12 current status:** B04 source split verified (2/2). B09 dynamic **object** textures delivered; male content-pack texture loader and Release materialization remain B23. B10 active menu is `lmh.editorHub` (breeding, colors, mappings, settings, Dev debug); independent-editor phases below are history. B24–B26 track texture ownership/parity/invalidation; B28–B30 track localization. Full game builds and rendered texture checks remain open. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+
 ## Phase 0 — Dev-only gating + docs hygiene
 - Gate LetMeHatch dev-only code behind `LMH_DEV` (built via `dotnet build -c Dev`).
 - Keep `docs/PLAN.md`, `docs/CHECKLIST.md`, `docs/TODO.md` in sync.
@@ -260,4 +262,4 @@ This section documents the R2 refactoring effort to split monolithic files into 
 - [ ] Run full build gate
 - [x] Source split included in combined B04 commit
 
-**Reference**: [Repo-wide R2 Documentation](../refactor/Repo-wide_R2_Monolithic_File_Splits.md)
+**Reference**: [Repo-wide R2 Documentation](../../docs/refactor/Repo-wide_R2_Monolithic_File_Splits.md)

@@ -1,5 +1,7 @@
 # LetMeHatch TODO
 
+**B12 current status:** B04 source split verified (2/2). B09 dynamic **object** textures delivered; male content-pack texture loader and Release materialization remain B23. B10 active menu is `lmh.editorHub` (breeding, colors, mappings, settings, Dev debug); independent-editor phases below are history. B24–B26 track texture ownership/parity/invalidation; B28–B30 track localization. Full game builds and rendered texture checks remain open. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+
 - [x] Phase 8: finalize dynamic textures migration (B09 implementation)
 - [x] Phase 9: legacy cleanup + tint parity + cache invalidation (B09 implementation)
 - [ ] Phase 8–9: game-dependent build and in-game qualification ([B09 audit](TEXTURE_MIGRATION.md))
@@ -48,7 +50,7 @@
 - [x] Phase SUI-SML-1: add inert `LmhBreedingEditor.sml`
 - [x] Phase SUI-SML-2: add inert `LmhColorsEditor.sml`
 - [x] Phase SUI-SML-3: add inert `LmhAdvancedMappingsEditor.sml`
-- [ ] Wire LetMeHatch duplicate StardewUI shells in a later code phase
+- [x] Shared editors wired into consolidated B10 hub; individual menu registration is superseded.
 
 ## StardewUI breeding migration
 - [x] Phase SUI-1: extract shared breeding editor service/catalog and route GMCM breeding snapshots through it

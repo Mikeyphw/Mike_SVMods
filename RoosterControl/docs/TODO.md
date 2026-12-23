@@ -1,5 +1,7 @@
 # RoosterControl TODO
 
+**B12 current status:** B05 source split verified (2/2); B08 compatibility catalog and fertilized mapping source/portable qualification delivered. B10 active menu is `rooster.editorHub` (compat, produce, settings, Dev debug); independent-editor phases below are history. Preserve current GMCM fallback; B21 fixes all-provider selection and transactional saving. B20/B31 visual controls and B28–B30 localization remain open. Full game build and runtime compat matrix remain open. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+
 ## Next: Phase 15 — Compat test matrix + content-pack examples
 - [x] Compat matrix doc
 - [x] Example templates/content packs + schema notes
@@ -62,7 +64,7 @@ B05: both RoosterControl source-placement phases pass. The four planned debug me
 ## Duplicate StardewUI shells
 - [x] Phase SUI-SML-1: add inert `RoosterCompatEditor.sml`
 - [x] Phase SUI-SML-2: add inert `RoosterFemalesEditor.sml`
-- [ ] Wire duplicate RoosterControl StardewUI shells in a later code phase
+- [x] Shared editors wired into consolidated B10 hub; individual menu registration is superseded.
 
 ## StardewUI compat migration
 - [x] Phase SUI-1: extract shared compat editor service/catalog and route GMCM compat reads through it

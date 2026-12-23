@@ -1,10 +1,12 @@
 # TODO — NestCore
 
+**B12 current status:** B11 shipped static GMCM localization, read-only observed-key diagnostics and next-tick dispatch; hosted portable regressions passed at the baseline. R3 DSL exists in source, not full runtime parity: B13 action activation, B15 controller/HUD disposal, B14 handoff, B16 rebuild, B17/B19/B20 optional capabilities, B27 locale service and B18 screen ownership remain open. Full game and consumer-example builds remain pending. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+
 - [x] Ensure GMCM option IDs are stable and documented.
 - [x] NestCore logging controls are grouped under `debug` (B11); downstream runtime audit remains pending.
 - [x] Verify shipped locale parity, placeholders and static GMCM keys (B11 source admission; dynamic runtime labels pending).
 - [x] Add docs/examples for dynamic dictionary editors with default-vs-override removal.
-- [x] Add portable unit tests for ID normalization and determinism (B11; hosted execution pending).
+- [x] Add portable unit tests for ID normalization and determinism (B11; hosted baseline execution passed).
 
 - [x] Add GMCM Options section to GMCM_BUILDER.md (Color/Image/Separator/DynamicParagraph).
 
@@ -38,7 +40,7 @@
 
 ---
 
-# R3 — StardewUI DSL (Complete)
+# R3 — StardewUI DSL (source implemented; runtime qualification pending)
 
 ## Phase NC-SUI-R3-1 — Sync vendored StardewUI framework API (full surface)
 - [x] Replace minimal vendored `IViewEngine.cs` with full StardewUI framework API surface

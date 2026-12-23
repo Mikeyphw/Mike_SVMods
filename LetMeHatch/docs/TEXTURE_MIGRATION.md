@@ -9,11 +9,11 @@
 - Original texture: use the vanilla sheet only when the source has no texture name. A missing explicit custom texture yields a transparent fallback rather than an unrelated vanilla sprite. Invalid sprite indices clamp to complete 16×16 tiles; undersized images yield transparent pixels.
 - Tint order: explicit nontransparent original-object config override → valid saved per-animal color → valid `ClonedColor` → tag or deterministic fallback palette. Newly generated saved colors no longer store transient explicit overrides. Previously saved colors are retained (their provenance is unavailable). Disabled dynamic tint or `None` returns the original pixels; milk also respects `ColorClonedMilk`.
 - SMAPI owns returned GPU textures; the loader tracks asset names, not a second texture cache. Clear/rebuild invalidates tracked assets via SMAPI, deduplicates names, and retains failed invalidations for retry. Config updates, GMCM save/reset, StardewUI saves, day start, full content invalidation and the existing dev clear-cache command use this path. Preview logs report the actual texture candidate and crop.
-- External animal texture routing and old save IDs are not redesigned in this overlay.
+- External animal texture routing and old save IDs are not redesigned in this overlay. Male clone texture loading and Release materialization are explicitly pending [B23](../../docs/ROADMAP.md).
 
 ## Verification
 
-19 new source-linked xUnit cases run in the existing locked LetMeHatch portable project on Linux and Windows (minimum 38 total cases). They exercise modded and vanilla IDs, asset routing, tint settings/order, hex parsing, crop bounds, texture fallback candidates and invalidation retry/reload behavior. The coverage workflow includes the same linked production files. These tests do not instantiate XNA textures or a live SMAPI game.
+19 new source-linked xUnit cases run in the existing locked LetMeHatch portable project on Linux and Windows (minimum 38 total cases at B09; B11 raises the suite minimum to 50). They exercise modded and vanilla IDs, asset routing, tint settings/order, hex parsing, crop bounds, texture fallback candidates and invalidation retry/reload behavior. The coverage workflow includes the same linked production files. These tests do not instantiate XNA textures or a live SMAPI game.
 
 ## Manual game QA (pending)
 

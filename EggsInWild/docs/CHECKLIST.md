@@ -1,5 +1,7 @@
 # CHECKLIST — EggsInWild (WildAnimals JSON Editing)
 
+**B12 current status:** B03 source split verified (4/4). B10 active menu is `editorsHub` (wild animals, progression, selection, authoring); old independent editor phases below are history. B11/debug recovery restored the Dev-only hub and four child pages. Preserve existing GMCM pages/IDs; B13/B14 repair launch/navigation, B26 refreshes incubator textures, and B28–B30 cover localization. Dev build, Release exclusion and runtime smoke remain open. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+
 This checklist tracks the phased work defined in `docs/PLAN.md`.
 
 ## Phase 0 — Docs + tracking
@@ -180,13 +182,13 @@ source placement and the portable AnimalNotes tests do not establish that build.
 - [x] Create 8 new files for helper types
 - [x] Move types from WeggVerifier.cs to new files
 - [ ] Run build gate
-- [ ] Commit: `r2-eiw-02: split WeggVerifier helper types into files`
+- [x] Source move already present before B03 (verified at B12).
 
 ### Phase EIW-R2-3 — Extract Dump* models from AnimalNotesOrchestrator
 - [x] Create `EggsInWild/Application/AnimalNotes/DumpModels.cs`
 - [x] Move 5 Dump* classes to new file
 - [ ] Run build gate
-- [ ] Commit: `r2-eiw-03: extract AnimalNotes dump models into file`
+- [x] Source move already present before B03 (verified at B12).
 
 ### Phase EIW-R2-4 — Split AnimalNotesOrchestrator into partials
 - [x] Convert to `partial class`

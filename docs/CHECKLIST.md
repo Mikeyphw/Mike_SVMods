@@ -1,8 +1,10 @@
-# CHECKLIST — LetMeHatch
+# CHECKLIST — Repository
+
+**Current status (B12):** [ordered roadmap](ROADMAP.md) · [detailed implementation plan](IMPLEMENTATION_PLAN.md) · [qualification ledger](ci/B12_BASELINE.md) · [build and runtime QA](BUILD_AND_QA.md). B01–B11 and Dev debug recovery exist in PR #9; B13 is next. The original LMH-specific phases below are historical. R1 normalization source changes exist, but the legacy R1 count check fails on the current layout; full game builds remain pending.
 
 ## Repo Phase R1 — GMCM id/i18n Normalization
 
-See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1D.md) for full checklist.
+See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1E.md) for full checklist.
 
 ## Repo Phase R2 — Monolithic File Splits
 
@@ -40,7 +42,7 @@ Both source-placement checks pass (B05). Fresh full build qualification remains 
 ## Scope
 ## Phase 0 — Keep docs in sync
 - [ ] Update `docs/PLAN.md`, `docs/CHECKLIST.md`, `docs/TODO.md` as phases/steps complete.
-- [ ] Keep all debug/diagnostics options on GMCM page id `debug` only.
+- [x] Group debug controls under the debug hub (including Dev-only child pages); live validation pending.
 - [x] Keep option IDs stable forever (translation keys and field IDs depend on this).
 ## Phase 3 — Baseline GMCM menu via NestCore host + DSL
 - [x] Remove/retire legacy GMCM UI plumbing in favor of NestCore host + DSL.
@@ -70,6 +72,6 @@ Both source-placement checks pass (B05). Fresh full build qualification remains 
 - [x] Keep config clean: remove overrides when equal to computed defaults.
 
 ### Phase 6 — Dynamic per-clone texture loader (flagged)
-- [ ] Add `DynamicCloneObjectTextureLoader`.
-- [ ] Register loader in content pipeline.
-- [ ] `dotnet build` remains green.
+- [x] Add `DynamicCloneObjectTextureLoader` (B09 object-texture source).
+- [x] Register loader in content pipeline (B09).
+- [ ] Qualify full game-dependent builds; male pack texture routing remains B23.

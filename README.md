@@ -1,5 +1,7 @@
 # Mike's Stardew Valley Mods
 
+Development: [implementation roadmap](docs/ROADMAP.md) · [qualification ledger](docs/ci/B12_BASELINE.md) · [build and runtime QA](docs/BUILD_AND_QA.md).
+
 A collection of Stardew Valley mods focused on bird-related gameplay improvements, including hatching mechanics, rooster controls, and wild egg spawning.
 
 ## Mods Overview

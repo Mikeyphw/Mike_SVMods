@@ -1,5 +1,7 @@
 # RoosterControl Checklist
 
+**B12 current status:** B05 source split verified (2/2); B08 compatibility catalog and fertilized mapping source/portable qualification delivered. B10 active menu is `rooster.editorHub` (compat, produce, settings, Dev debug); independent-editor phases below are history. Preserve current GMCM fallback; B21 fixes all-provider selection and transactional saving. B20/B31 visual controls and B28–B30 localization remain open. Full game build and runtime compat matrix remain open. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+
 ## Phase 8 — Compat catalogs + CP-patchable assets
 - [x] Catalog models for egg sources + rooster sources
 - [x] In-code defaults

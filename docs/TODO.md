@@ -1,4 +1,6 @@
-# TODO — LetMeHatch
+# TODO — Repository
+
+**Current status (B12):** [ordered roadmap](ROADMAP.md) · [detailed implementation plan](IMPLEMENTATION_PLAN.md) · [qualification ledger](ci/B12_BASELINE.md) · [build and runtime QA](BUILD_AND_QA.md). B01–B11 and Dev debug recovery exist in PR #9; B13 is next. The original LMH-specific phases below are historical. R1 normalization source changes exist, but the legacy R1 count check fails on the current layout; full game builds remain pending.
 
 ## Repo Phase R1 — GMCM id/i18n Normalization
 
@@ -8,7 +10,7 @@
 - [x] Phase R1D: Verify EggsInWild GMCM ids already normalized
 - [x] Phase R1E: Finalize repo GMCM id/i18n normalization
 
-See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1D.md) for full details.
+See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1E.md) for full details.
 
 ---
 
