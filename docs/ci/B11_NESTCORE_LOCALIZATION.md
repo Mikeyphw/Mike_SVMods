@@ -35,10 +35,26 @@ NestCore now links from root to `debug`, then to the existing
 `logging.nestcore`, `logging.roostercontrol`, `logging.we`, and
 `logging.lthte` pages; field/page IDs are preserved. LetMeHatch's GMCM
 debug options are registered by BuildDebugPage. RoosterControl has a separate
-RoosterDebugPage. EggsInWild's root only links to the debug page in WEGG_DEV;
-the referenced DebugPages implementation is absent from the current tracked
-tree, so its Dev-only controls cannot be fully audited from source. This is
-an existing qualification limitation, not a newly validated Dev build.
+RoosterDebugPage. EggsInWild's root only links to the debug page in WEGG_DEV.
+The missing DebugPages implementation was recovered from
+`ba790dee09866785b5e3f9fcc7896aa9374d6f6b` (the parent of the Phase 18C
+deletion). All five debug pages are registered again under
+`Infrastructure/Integrations/Gmcm/Pages/Debug/DebugPages.cs`.
+
+The restored class consumes the existing injected dev tuning service,
+monster dictionary, immediate-write callback and key normalizer. Eighty
+historical unique config registrations retain their IDs and ranges;
+two retired Hurricane knobs (SwirlSegmentMs and ChargeMs) are replaced by
+the current SpinAnimIntervalMs and SuckLoopIntervalMs controls, with new
+localized IDs. The eight dynamic monster JSON controls retain their field
+IDs and immediate persistence contract. Registration and getters do not
+initialize or rewrite missing stats/flags; writes occur through the injected
+callback. Missing optional dev dependencies produce a localized notice.
+
+The regression tests in `scripts/tests/test_eiw_dev_debug_pages.py` check the
+Dev compilation guard, source inclusion, dependency wiring, all five pages,
+typed config property paths, stable JSON field IDs and static locale coverage.
+A Dev build and runtime check remain pending.
 
 ## Game acceptance (pending)
 
@@ -49,6 +65,7 @@ an existing qualification limitation, not a newly validated Dev build.
   titles/tooltips render. Verify no untranslated keys in active static options.
 - Verify missing keys return caller fallback consistently on repeated lookups;
   run `lmh debug i18n-check` and confirm locale file hashes are unchanged.
+- In EggsInWild Dev, open all four debug subpages from the hub; save a config edit and check persistence. On a disposable copy, edit a monster JSON field and confirm only the intended value changes. Reopen the menu, check defaults for missing Stats/Flags, and verify the Release configuration does not expose dev controls.
 - Build/run the optional consumer example, start refresh, close/reopen, return
   to title during background work, enter a new save, and verify no worker-thread
   UI updates or stale callbacks.
