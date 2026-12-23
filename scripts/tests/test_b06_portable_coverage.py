@@ -17,6 +17,7 @@ PROJECTS = {
         "Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleTests.cs",
         "Tests/LetMeHatch.Portable.Tests/TextureOwnershipTests.cs",
         "Tests/LetMeHatch.Portable.Tests/SafeRebuildTests.cs",
+        "Tests/LetMeHatch.Portable.Tests/OptionalApiTests.cs",
         "Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleDoubles.cs",
         "Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs",
         "Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs",
@@ -32,7 +33,7 @@ PROJECTS = {
         "Tests/EggsInWild.Tests/TileSearchHistogramTests.cs",
     },
 }
-MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 112, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 27}
+MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 120, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 27}
 
 
 def packages(root):
@@ -64,6 +65,16 @@ class PortableCoverageContract(unittest.TestCase):
                     self.assertNotIn("*", relative)
                     source = target.read_text(encoding="utf-8-sig")
                     if relative not in {
+                        "NestCore/Framework/GmcmApiBindings.cs",
+                        "NestCore/Framework/GmcmCapabilities.cs",
+                        "NestCore/Framework/GmcmOptionsBindings.cs",
+                        "NestCore/Framework/GmcmOptionsCapabilities.cs",
+                        "NestCore/Framework/IGMCMOptionsAPI.cs",
+                        "NestCore/Framework/IGenericModConfigMenuApi.cs",
+                        "NestCore/Framework/IGmcmGamepadActionApi.cs",
+                        "NestCore/Integrations/Compatibility/OptionalApiDiscovery.cs",
+                        "NestCore/Integrations/StardewUI/Framework/IViewEngine.cs",
+                    } | {
                         f"NestCore/Integrations/StardewUI/Dsl/StardewUi{name}.cs"
                         for name in ("Host", "HudHost", "HudHandle", "HudBuilder", "MenuHost",
                                      "MenuHandle", "MenuBuilder", "Layout", "Cleanup")

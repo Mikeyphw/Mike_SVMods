@@ -1,4 +1,5 @@
 using Mikew.NestCore.Framework;
+using Mikew.NestCore.Integrations.Compatibility;
 using Mikew.NestCore.Helpers;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
@@ -45,9 +46,8 @@ public sealed class GmcmIntegration : IDisposable
         IModHelper helper,
         IManifest manifest,
         I18TranslationHelper i18n,
-        IGenericModConfigMenuApi gmcmApi,
-        IGMCMOptionsAPI? gmcmOptionsApi,
-        IGmcmGamepadActionApi? gamepadActions)
+        GmcmApiBindings gmcmApi,
+        GmcmOptionsBindings gmcmOptionsApi)
     {
         _helper = helper;
         _manifest = manifest;
@@ -60,8 +60,7 @@ public sealed class GmcmIntegration : IDisposable
             configMenuAPI: gmcmApi,
             translationHelper: i18n,
             manifest: manifest,
-            actionHelper: helper,
-            gamepadActions: gamepadActions
+            actionHelper: helper
         );
     }
 
@@ -75,21 +74,15 @@ public sealed class GmcmIntegration : IDisposable
         string gmcmModId = "spacechase0.GenericModConfigMenu",
         string gmcmOptionsModId = "jltaylor-us.GMCMOptions")
     {
-        var gmcm = helper.ModRegistry.GetApi<IGenericModConfigMenuApi>(gmcmModId);
-        if (gmcm is null)
+        var gmcmDiscovery = new OptionalApiDiscovery($"{manifest.UniqueID}/{gmcmModId}",
+            message => ModEntry.MonitorInstance?.Log(message, LogLevel.Debug));
+        var gmcm = GmcmApiBindings.Discover(helper.ModRegistry, gmcmModId, gmcmDiscovery);
+        if (gmcm.Core is null)
             return null;
-
-        var extra = helper.ModRegistry.GetApi<IGMCMOptionsAPI>(gmcmOptionsModId);
-        var i18n = translation ?? new I18TranslationHelper(helper);
-
-        IGmcmGamepadActionApi? gamepadActions = null;
-        try { gamepadActions = helper.ModRegistry.GetApi<IGmcmGamepadActionApi>(gmcmModId); }
-        catch (Exception ex)
-        {
-            ModEntry.MonitorInstance?.Log($"Optional GMCM gamepad API unavailable: {ex.Message}", LogLevel.Debug);
-        }
-
-        return new GmcmIntegration(helper, manifest, i18n, gmcm, extra, gamepadActions);
+        var optionsDiscovery = new OptionalApiDiscovery($"{manifest.UniqueID}/{gmcmOptionsModId}",
+            message => ModEntry.MonitorInstance?.Log(message, LogLevel.Debug));
+        var extra = GmcmOptionsBindings.Discover(helper.ModRegistry, gmcmOptionsModId, optionsDiscovery);
+        return new GmcmIntegration(helper, manifest, translation ?? new I18TranslationHelper(helper), gmcm, extra);
     }
 
     /// <summary>Read-only capture of the publicly reported GMCM page and actual root/leaf.
@@ -115,7 +108,7 @@ public sealed class GmcmIntegration : IDisposable
         return null;
     }
 
-    internal static bool TryCapturePage(IGenericModConfigMenuApi api, out PageContext? context)
+    internal static bool TryCapturePage(GmcmApiBindings api, out PageContext? context)
     {
         context = null;
         var root = Game1.activeClickableMenu;

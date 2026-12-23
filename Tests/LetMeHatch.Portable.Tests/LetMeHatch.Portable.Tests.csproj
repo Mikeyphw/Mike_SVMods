@@ -63,5 +63,15 @@
     <Compile Include="../../NestCore/Integrations/Gmcm/GmcmRegistration.cs" Link="NestCore/Integrations/Gmcm/GmcmRegistration.cs" />
     <Compile Include="../../NestCore/Integrations/StardewUI/AssetRegistrationLedger.cs" Link="NestCore/Integrations/StardewUI/AssetRegistrationLedger.cs" />
     <Compile Include="SafeRebuildTests.cs" Link="Tests/LetMeHatch.Portable.Tests/SafeRebuildTests.cs" />
+    <Compile Include="../../NestCore/Integrations/Compatibility/OptionalApiDiscovery.cs" Link="NestCore/Integrations/Compatibility/OptionalApiDiscovery.cs" />
+    <Compile Include="../../NestCore/Framework/GmcmCapabilities.cs" Link="NestCore/Framework/GmcmCapabilities.cs" />
+    <Compile Include="../../NestCore/Framework/GmcmApiBindings.cs" Link="NestCore/Framework/GmcmApiBindings.cs" />
+    <Compile Include="../../NestCore/Framework/GmcmOptionsCapabilities.cs" Link="NestCore/Framework/GmcmOptionsCapabilities.cs" />
+    <Compile Include="../../NestCore/Framework/GmcmOptionsBindings.cs" Link="NestCore/Framework/GmcmOptionsBindings.cs" />
+    <Compile Include="../../NestCore/Framework/IGenericModConfigMenuApi.cs" Link="NestCore/Framework/IGenericModConfigMenuApi.cs" />
+    <Compile Include="../../NestCore/Framework/IGmcmGamepadActionApi.cs" Link="NestCore/Framework/IGmcmGamepadActionApi.cs" />
+    <Compile Include="../../NestCore/Framework/IGMCMOptionsAPI.cs" Link="NestCore/Framework/IGMCMOptionsAPI.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Framework/IViewEngine.cs" Link="NestCore/Integrations/StardewUI/Framework/IViewEngine.cs" />
+    <Compile Include="OptionalApiTests.cs" Link="Tests/LetMeHatch.Portable.Tests/OptionalApiTests.cs" />
   </ItemGroup>
 </Project>

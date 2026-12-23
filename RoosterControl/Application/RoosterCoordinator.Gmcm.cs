@@ -194,7 +194,7 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
     b.Paragraph("compat.sources.help");
 
     b.ParagraphGmcmOptionsStatus();
-    if (!b.SupportsExtraOptions)
+    if (!b.SupportsImageChoices)
     {
         b.Paragraph("compat.sources.fallback_help");
         b.Separator(id: "compat_sources_fallback_sep", simple: true);
@@ -288,7 +288,7 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
                 (_gmcmCompatDraft.EggSelections ??= new())[kind] = value;
         }
 
-        if (b.SupportsExtraOptions && TryBuildEggSourceChoices(kind, allowed, data, out var eggChoices))
+        if (b.SupportsImageChoices && TryBuildEggSourceChoices(kind, allowed, data, out var eggChoices))
         {
             b.ImagePicker(
                 elementId: $"compat_sources_egg_{kind}",
@@ -360,7 +360,7 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
             _gmcmCompatDraft.ProviderChoice = value == original ? null : value;
         }
 
-        if (b.SupportsExtraOptions && TryBuildRoosterProviderChoices(roosterAllowedArray, out var roosterChoices))
+        if (b.SupportsImageChoices && TryBuildRoosterProviderChoices(roosterAllowedArray, out var roosterChoices))
         {
             b.ImagePicker(
                 elementId: "compat_sources_roosters",

@@ -16,7 +16,7 @@ internal sealed class GmcmActionControl : IDisposable
     private const int Height = 52;
     private readonly IModHelper _helper;
     private readonly IManifest _manifest;
-    private readonly IGenericModConfigMenuApi _gmcm;
+    private readonly GmcmApiBindings _gmcm;
     private readonly string _page;
     private readonly string _field;
     private readonly Func<string> _label;
@@ -43,7 +43,7 @@ internal sealed class GmcmActionControl : IDisposable
     private bool _snapDirty;
     private SButton? _releasedButton;
 
-    public GmcmActionControl(IModHelper helper, IManifest manifest, IGenericModConfigMenuApi gmcm,
+    public GmcmActionControl(IModHelper helper, IManifest manifest, GmcmApiBindings gmcm,
         string page, string field, Func<string> label, Func<bool>? enabled, Action activate)
     {
         _helper = helper;
@@ -56,29 +56,13 @@ internal sealed class GmcmActionControl : IDisposable
         _activate = activate;
     }
 
-    public void Register(IGmcmGamepadActionApi? modern, Func<string>? tooltip)
+    public void Register(Func<string>? tooltip)
     {
-        if (modern is not null)
-        {
-            try
-            {
-                modern.AddComplexOptionWithGamepadSupport(_manifest, _label, Draw, tooltip,
-                    beforeMenuOpened: Detach, beforeSave: Cancel, beforeReset: Cancel,
-                    beforeMenuClosed: Detach, snapRegionsOverride: SnapRegions,
-                    snapRegionsNeedRefreshing: SnapRegionsNeedRefreshing,
-                    height: () => Height, fieldId: _field);
-                _modern = true;
-                return;
-            }
-            catch (Exception ex) when (ex is MissingMethodException or NotImplementedException or NotSupportedException)
-            {
-                ModEntry.MonitorInstance?.Log($"GMCM gamepad action capability unavailable: {ex.Message}", LogLevel.Debug);
-            }
-        }
-
-        _gmcm.AddComplexOption(_manifest, _label, Draw, tooltip,
+        _modern = _gmcm.RegisterComplex(_manifest, _label, Draw, tooltip,
             beforeMenuOpened: Detach, beforeSave: Cancel, beforeReset: Cancel,
-            beforeMenuClosed: Detach, height: () => Height, fieldId: _field);
+            beforeMenuClosed: Detach, snapRegionsOverride: SnapRegions,
+            snapRegionsNeedRefreshing: SnapRegionsNeedRefreshing,
+            height: () => Height, fieldId: _field);
     }
 
     private static IClickableMenu? ActiveLeaf() => GmcmIntegration.ActiveLeaf();

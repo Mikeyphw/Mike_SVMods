@@ -52,6 +52,8 @@ public sealed class GmcmPageBuilder<TConfig>
     }
 
     public bool SupportsExtraOptions => _menu.SupportsExtraOptions;
+    public bool SupportsImageChoices => _menu.SupportsImageChoices;
+    public bool SupportsColorPicker => _menu.SupportsColorPicker;
 
     /// <summary>Direct access to GMCM's full upstream API surface (if installed).</summary>
     public IGenericModConfigMenuApi? Raw { get { RequireLiveApi(); return _menu.Raw; } }
@@ -111,7 +113,7 @@ public sealed class GmcmPageBuilder<TConfig>
         int labelLocation = (int)IGMCMOptionsAPI.ImageOptionLabelLocation.Bottom,
         string? fieldId = null)
     {
-        if (!_menu.SupportsExtraOptions)
+        if (!_menu.SupportsImageChoices)
             return;
 
         Emit(() => _menu.AddImageOption(

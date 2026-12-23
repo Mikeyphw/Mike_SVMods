@@ -3,7 +3,8 @@
 // without referencing StardewUI's assemblies directly.
 //
 // Source: focustense/StardewUI (MIT)
-// https://raw.githubusercontent.com/focustense/StardewUI/refs/heads/dev/Framework/IViewEngine.cs
+// https://github.com/focustense/StardewUI/blob/fc756e52ffb09f52e3ddd652d78952632e5a6109/Framework/IViewEngine.cs
+// Released v0.6.1; identical source blob to audited 7357664646a4d93bad533d92f66c859d2b94c2ac.
 
 using System;
 using System.Runtime.CompilerServices;
@@ -16,7 +17,11 @@ namespace StardewUI.Framework;
 /// <summary>
 /// Public API for StardewUI, abstracting away implementation details of views and trees.
 /// </summary>
-public interface IViewEngine
+public interface IViewEngine : IStardewUiCoreApi, IStardewUiMarkupApi, IStardewUiHotReloadApi, IStardewUiAssetPreloadApi, IStardewUiModelPreloadApi, IStardewUiCustomDataApi
+{
+}
+
+public interface IStardewUiCoreApi
 {
     /// <summary>
     /// Creates a drawable from a registered view asset.
@@ -24,53 +29,14 @@ public interface IViewEngine
     IViewDrawable CreateDrawableFromAsset(string assetName);
 
     /// <summary>
-    /// Creates a drawable from inline StarML markup.
-    /// </summary>
-    IViewDrawable CreateDrawableFromMarkup(string markup);
-
-    /// <summary>
     /// Creates a menu controller from a registered view asset.
     /// </summary>
     IMenuController CreateMenuControllerFromAsset(string assetName, object? context = null);
 
     /// <summary>
-    /// Creates a menu controller from inline StarML markup.
-    /// </summary>
-    IMenuController CreateMenuControllerFromMarkup(string markup, object? context = null);
-
-    /// <summary>
     /// Creates a clickable menu from a registered view asset.
     /// </summary>
     IClickableMenu CreateMenuFromAsset(string assetName, object? context = null);
-
-    /// <summary>
-    /// Creates a clickable menu from inline StarML markup.
-    /// </summary>
-    IClickableMenu CreateMenuFromMarkup(string markup, object? context = null);
-
-    /// <summary>
-    /// Enables hot reloading of views. Call once on mod initialization.
-    /// </summary>
-    /// <param name="sourceDirectory">Optional source directory to watch for changes. If null, only monitors compiled assets.</param>
-    void EnableHotReloading(string? sourceDirectory = null);
-
-    /// <summary>
-    /// Begins preloading assets in the background. Must not be called more than once.
-    /// </summary>
-    void PreloadAssets();
-
-    /// <summary>
-    /// Preloads reflection metadata for model types used as binding contexts.
-    /// </summary>
-    /// <param name="types">Model types to preload.</param>
-    void PreloadModels(params Type[] types);
-
-    /// <summary>
-    /// Registers a directory containing custom data JSON files.
-    /// </summary>
-    /// <param name="assetPrefix">The asset name prefix (e.g., Mods/MyMod).</param>
-    /// <param name="modDirectory">Path to the mod's directory containing the data files.</param>
-    void RegisterCustomData(string assetPrefix, string modDirectory);
 
     /// <summary>
     /// Registers a directory containing sprite images.
@@ -85,6 +51,65 @@ public interface IViewEngine
     /// <param name="assetPrefix">The asset name prefix (e.g., Mods/MyMod/Views).</param>
     /// <param name="modDirectory">Path to the mod's directory containing view files.</param>
     void RegisterViews(string assetPrefix, string modDirectory);
+}
+
+public interface IStardewUiMarkupApi
+{
+    /// <summary>
+    /// Creates a drawable from inline StarML markup.
+    /// </summary>
+    IViewDrawable CreateDrawableFromMarkup(string markup);
+
+    /// <summary>
+    /// Creates a menu controller from inline StarML markup.
+    /// </summary>
+    IMenuController CreateMenuControllerFromMarkup(string markup, object? context = null);
+
+    /// <summary>
+    /// Creates a clickable menu from inline StarML markup.
+    /// </summary>
+    IClickableMenu CreateMenuFromMarkup(string markup, object? context = null);
+
+}
+
+public interface IStardewUiHotReloadApi
+{
+    /// <summary>
+    /// Enables hot reloading of views. Call once on mod initialization.
+    /// </summary>
+    /// <param name="sourceDirectory">Optional source directory to watch for changes. If null, only monitors compiled assets.</param>
+    void EnableHotReloading(string? sourceDirectory = null);
+
+}
+
+public interface IStardewUiAssetPreloadApi
+{
+    /// <summary>
+    /// Begins preloading assets in the background. Must not be called more than once.
+    /// </summary>
+    void PreloadAssets();
+
+}
+
+public interface IStardewUiModelPreloadApi
+{
+    /// <summary>
+    /// Preloads reflection metadata for model types used as binding contexts.
+    /// </summary>
+    /// <param name="types">Model types to preload.</param>
+    void PreloadModels(params Type[] types);
+
+}
+
+public interface IStardewUiCustomDataApi
+{
+    /// <summary>
+    /// Registers a directory containing custom data JSON files.
+    /// </summary>
+    /// <param name="assetPrefix">The asset name prefix (e.g., Mods/MyMod).</param>
+    /// <param name="modDirectory">Path to the mod's directory containing the data files.</param>
+    void RegisterCustomData(string assetPrefix, string modDirectory);
+
 }
 
 /// <summary>

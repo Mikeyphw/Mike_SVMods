@@ -1,4 +1,5 @@
 {
+  "gmcm.action.unavailable": "Ação indisponível nesta versão do GMCM.",
   "gmcm.editor.closeFirst": "Defina o atalho do editor, salve ou cancele as alterações no GMCM, feche todos os menus e pressione o atalho em um jogo carregado.",
   "gmcm.action.activate": "Ativar",
     "config.TestingLogging.description": "Ativa mensagens de registro voltadas a testes.",

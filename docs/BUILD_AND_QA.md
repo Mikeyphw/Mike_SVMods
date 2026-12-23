@@ -88,7 +88,7 @@ Choose supported released versions, capture exact versions and logs. Install onl
 |---|---|
 | Required dependencies only (no GMCM, no StardewUI, no GMCM Options) | Gameplay/config data remain usable, no discovery crash; no phantom launcher |
 | GMCM only | All supported ordinary options editable, correct fallback, worlds/title, save/cancel/reset |
-| GMCM + GMCM Options, no StardewUI | Visual vs fallback parity, provider save consistency, color/image/paragraph states |
+| GMCM + GMCM Options, no StardewUI | Visual vs fallback parity, provider save consistency, color/image/paragraph states. Prefer GMCM Options 2.1.0 for custom swatches; also test the verified older 1.6/2.0 signature on compatible releases. Record actual provider versions and capability results. |
 | StardewUI without GMCM | Editors via available keybinds/commands, hardcoded translations resolved even with GMCM absent |
 | GMCM + StardewUI, no GMCM Options | Launcher and valid parent/child or explicit fallback; preserve both draft sets |
 | GMCM + GMCM Options + StardewUI | Complete hub paths, per-tab save, texture previews, navigation with all integrations |

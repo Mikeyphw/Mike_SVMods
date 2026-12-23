@@ -10,10 +10,13 @@ namespace Microsoft.Xna.Framework
         public static Vector2 operator +(Vector2 a, Vector2 b) => new(a.X + b.X, a.Y + b.Y);
     }
     public record struct Point(int X, int Y);
+    public record struct Rectangle(int X, int Y, int Width, int Height);
+    public record struct Color(byte R, byte G, byte B, byte A = 255);
 }
-namespace Microsoft.Xna.Framework.Graphics { public class SpriteBatch { } }
+namespace Microsoft.Xna.Framework.Graphics { public class SpriteBatch { } public class Texture2D { } }
 namespace StardewValley.Menus
 {
+    public class ClickableComponent { }
     public class IClickableMenu
     {
         public IClickableMenu? Child { get; set; }
@@ -24,6 +27,7 @@ namespace StardewValley
 {
     public static class Game1
     {
+        public const int pixelZoom = 4;
         public static Menus.IClickableMenu? activeClickableMenu;
         public static bool displayHUD = true;
         public static (int Width, int Height) uiViewport = (800, 600);
@@ -65,6 +69,9 @@ namespace StardewModdingAPI.Events
 namespace StardewModdingAPI
 {
     public interface IManifest { }
+    public enum SButton { None }
+    public enum LogLevel { Debug }
+    public interface IModRegistry { T? GetApi<T>(string modId) where T : class; }
     public interface IModHelper { Events.FakeEvents Events { get; } }
     public static class Context
     {
@@ -79,24 +86,11 @@ namespace StardewModdingAPI
 }
 namespace StardewUI.Framework
 {
-    public interface IViewDrawable : IDisposable
-    {
-        Microsoft.Xna.Framework.Vector2 ActualSize { get; }
-        void Draw(Microsoft.Xna.Framework.Graphics.SpriteBatch batch, Microsoft.Xna.Framework.Vector2 position);
-    }
-    public interface IMenuController : IDisposable
-    {
-        event Action? Closing;
-        event Action? Closed;
-        Func<bool>? CanClose { get; set; }
-        Action? CloseAction { get; set; }
-        Func<Microsoft.Xna.Framework.Point>? PositionSelector { get; set; }
-        StardewValley.Menus.IClickableMenu Menu { get; }
-        void Close();
-    }
     public sealed class FakeDrawable : IViewDrawable
     {
         public Microsoft.Xna.Framework.Vector2 ActualSize { get; set; } = new(100, 50);
+        public object? Context { get; set; }
+        public Microsoft.Xna.Framework.Vector2? MaxSize { get; set; }
         public Microsoft.Xna.Framework.Vector2 LastPosition;
         public int DrawCount, DisposeCount;
         public Action? OnDispose;
@@ -111,6 +105,17 @@ namespace StardewUI.Framework
         public Func<bool>? CanClose { get; set; }
         public Action? CloseAction { get; set; }
         public Func<Microsoft.Xna.Framework.Point>? PositionSelector { get; set; }
+        public Microsoft.Xna.Framework.Vector2 CloseButtonOffset { get; set; }
+        public bool CloseOnOutsideClick { get; set; }
+        public string? CloseSound { get; set; }
+        public float DimmingAmount { get; set; }
+        public void ClearCursorAttachment() { }
+        public void EnableCloseButton(Microsoft.Xna.Framework.Graphics.Texture2D? texture = null,
+            Microsoft.Xna.Framework.Rectangle? sourceRect = null, float scale = 4f) { }
+        public void SetCursorAttachment(Microsoft.Xna.Framework.Graphics.Texture2D texture,
+            Microsoft.Xna.Framework.Rectangle? sourceRect = null, Microsoft.Xna.Framework.Point? size = null,
+            Microsoft.Xna.Framework.Point? offset = null, Microsoft.Xna.Framework.Color? tint = null) { }
+        public void SetGutters(int left, int top, int right = -1, int bottom = -1) { }
         public StardewValley.Menus.IClickableMenu Menu { get; } = new();
         private readonly bool _hudBefore = StardewValley.Game1.displayHUD;
         public FakeController() => StardewValley.Game1.displayHUD = false;
@@ -165,6 +170,19 @@ namespace Mikew.NestCore.Integrations.StardewUI
             var drawable = new global::StardewUI.Framework.FakeDrawable();
             Drawables.Add(drawable);
             return drawable;
+        }
+    }
+}
+
+namespace StardewModdingAPI.Utilities { public class KeybindList { } }
+namespace Mikew.NestCore
+{
+    internal static class ModEntry
+    {
+        public static FakeMonitor? MonitorInstance => null;
+        public sealed class FakeMonitor
+        {
+            public void Log(string message, StardewModdingAPI.LogLevel level) { }
         }
     }
 }
