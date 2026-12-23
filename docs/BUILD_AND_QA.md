@@ -26,20 +26,20 @@ python3 scripts/devtool_actions_contract.py
 python3 scripts/dn03_final_source_contract.py
 ```
 
-Focused baseline tests (actually passed 2+6+5 cases locally during audit): `test_b09_texture_migration.py`, `test_b11_nestcore_localization.py`, `test_eiw_dev_debug_pages.py`. Existing R2 type/ownership checks remain required. Future source tests should lint StarML translation references, protected option IDs, content asset inventories and optional dependency handling; pure policy tests should demonstrate behavioral failures rather than only matching strings. Source contract success does not qualify runtime.
+Focused baseline tests (actually passed 2+6+5 cases locally during audit): `test_b09_texture_migration.py`, `test_b11_nestcore_localization.py`, `test_eiw_dev_debug_pages.py`. Existing R2 type/ownership checks remain required. B22 source tests lint StarML structure and translation references, stable launcher IDs, and named source links alongside existing Dev-only page, optional-capability and asset contracts; pure policy tests should demonstrate behavioral failures rather than only matching strings. Source contract success does not qualify runtime.
 
 ## 2. Portable .NET tests and code coverage
 
 Preserve repository global.json, isolated SDK policy and lock provenance. Read exact current workflow before running; the baseline B07/expanded job uses .NET 10.0.100 plus net6 runtime via SDK 6.0.428 on Ubuntu 24.04 and Windows 2022 with `working-directory: .github/r05-sdk10`. M02 independently uses native 12-node graph; do not substitute a generic dotnet command for the hosted receipt validation.
 
-| Suite | Minimum executed per B13 host |
+| Suite | Minimum executed per B22 host |
 |---|---:|
 | RoosterControl.PureTests | 21 |
 | EggsInWild.AnimalNotes.Tests | 8 |
-| LetMeHatch.Portable.Tests | 58 |
-| RoosterControl.Compat.Portable.Tests | 17 |
-| EggsInWild.Portable.Tests | 3 |
-| Total minimum per host | 107 |
+| LetMeHatch.Portable.Tests | 208 |
+| RoosterControl.Compat.Portable.Tests | 31 |
+| EggsInWild.Portable.Tests | 6 |
+| Total minimum per host | 274 |
 
 For each suite, from approved policy directory, run locked restore and no-restore test:
 
@@ -49,7 +49,7 @@ dotnet --version
 dotnet --list-runtimes
 dotnet restore ../../Tests/LetMeHatch.Portable.Tests/LetMeHatch.Portable.Tests.csproj --locked-mode --no-http-cache
 dotnet test ../../Tests/LetMeHatch.Portable.Tests/LetMeHatch.Portable.Tests.csproj -c Release --no-restore --logger 'trx;LogFileName=tests.trx' --results-directory /PRIVATE/RESULTS/LetMeHatch.Portable.Tests
-python3 ../../scripts/verify_dotnet_trx.py --file /PRIVATE/RESULTS/LetMeHatch.Portable.Tests/tests.trx --min-executed 58
+python3 ../../scripts/verify_dotnet_trx.py --file /PRIVATE/RESULTS/LetMeHatch.Portable.Tests/tests.trx --min-executed 208
 ```
 
 Replace /PRIVATE paths and suite/count appropriately; all five packages use committed locks. CI workflow records actual host/run identity. Coverage workflow uses Microsoft.CodeCoverage 17.10.0, `--settings .github/coverage/portable.runsettings`, `--collect 'Code Coverage;Format=Cobertura'` and `scripts/verify_portable_coverage.py --repo <root> --results <results> --host <host> --source <actual SHA>` per current workflow. Keep production linked-file evidence anchors; distinguish instrumented line coverage from global code/test completeness. No arbitrary percentage threshold or claimed branch coverage. Extend test counts when adding tests; never decrease to make a failure green.
@@ -97,6 +97,8 @@ Choose supported released versions, capture exact versions and logs. Install onl
 | Supported splitscreen host/client & multiplayer authority | Screen-specific UI only, no unauthorized writes or leaked session state |
 
 ## 5. Manual, game-dependent acceptance checklist
+
+Use [B22 regression and smoke instructions](ci/B22_UI_REGRESSION.md) to generate the 80-row UI matrix and validate logged evidence. This supplements the checklist below; it does not replace game-dependent compilation, actual gameplay/texture checks or B32 release qualification.
 
 Mark PASS/FAIL/BLOCKED/NOT RUN individually with version, configuration, save, actual output, relevant commit and evidence. Do not mark general pass from one scenario.
 

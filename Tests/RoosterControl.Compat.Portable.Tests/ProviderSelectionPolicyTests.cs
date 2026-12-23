@@ -121,4 +121,26 @@ public sealed class ProviderSelectionPolicyTests
         Assert.False(ProviderSelectionPolicy.Commit(State("alpha"), State("ALPHA"), _ => throw new Exception()));
         Assert.False(ProviderSelectionPolicy.Commit(State("beta", "alpha"), State("ALPHA", "BETA"), _ => throw new Exception()));
     }
+
+    [Fact]
+    public void ReopenedDraftUsesLiveProviderCatalogAndPreservesEggChoice()
+    {
+        var owner = State(Catalog);
+        var original = ProviderSelectionPolicy.Copy(owner);
+        owner.SelectedEggSources[EggKind.BrownEgg] = "updated";
+        Assert.False(ProviderSelectionPolicy.SameState(original, owner));
+        var changed = new[] { "alpha", "gamma" };
+        Assert.False(ProviderSelectionPolicy.TryResolve(ProviderSelectionPolicy.Single("beta"),
+            Catalog, changed, owner.EnabledRoosterSources, out _));
+        var reopened = ProviderSelectionPolicy.Copy(owner);
+        Assert.True(ProviderSelectionPolicy.TryResolve(ProviderSelectionPolicy.All, changed, changed,
+            reopened.EnabledRoosterSources, out var ids));
+        reopened.EnabledRoosterSources = ids.ToList();
+        int writes = 0;
+        Assert.True(ProviderSelectionPolicy.Commit(owner, reopened, _ => writes++));
+        Assert.False(ProviderSelectionPolicy.Commit(owner, reopened, _ => writes++));
+        Assert.Equal(1, writes);
+        Assert.Equal(changed, owner.EnabledRoosterSources);
+        Assert.Equal("updated", owner.SelectedEggSources[EggKind.BrownEgg]);
+    }
 }

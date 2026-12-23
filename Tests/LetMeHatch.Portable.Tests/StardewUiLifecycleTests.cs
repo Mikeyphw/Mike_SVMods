@@ -463,4 +463,37 @@ public sealed class StardewUiLifecycleTests
         Assert.True(command.WasCancelled);
         Assert.Null(command.LastError);
     }
+
+    [Fact]
+    public void LauncherRefusesForeignParentThenProtectsDraftOnReopen()
+    {
+        var gesture = new Mikew.NestCore.Integrations.Gmcm.GmcmActionGesture();
+        bool dirty = true;
+        int guards = 0;
+        _host.RebuildLayout(l => l.Menu("editor", b => b.View("editor")
+            .ConfigureController((c, _) => c.CanClose = () => { guards++; return !dirty; })));
+        using var host = _host.CreateMenuHost();
+        var parent = new StardewValley.Menus.IClickableMenu();
+        Game.activeClickableMenu = parent;
+        gesture.Press(1, true);
+        gesture.Release(1, true);
+        Assert.False(gesture.TakePending(host.CanOpenAsActiveMenu("editor")));
+        Assert.Same(parent, Game.activeClickableMenu);
+        Assert.Empty(_host.Integration.Controllers);
+        Game.activeClickableMenu = null;
+        gesture.Press(1, true);
+        gesture.Press(1, true);
+        gesture.Release(1, true);
+        Assert.True(gesture.TakePending(host.CanOpenAsActiveMenu("editor")));
+        var first = host.OpenAsActiveMenu("editor")!;
+        Assert.False(gesture.TakePending(true));
+        host.CloseActiveIfOwned();
+        Assert.Equal(1, guards);
+        Assert.Same(first.Menu, Game.activeClickableMenu);
+        dirty = false;
+        host.CloseActiveIfOwned();
+        Assert.Equal(2, guards);
+        Assert.True(first.IsDisposed);
+        Assert.NotSame(first, host.OpenAsActiveMenu("editor"));
+    }
 }

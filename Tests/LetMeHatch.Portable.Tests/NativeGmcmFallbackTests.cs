@@ -163,4 +163,42 @@ public sealed class NativeGmcmFallbackTests
         edit.Write(0);
         Assert.Equal(0u, value);
     }
+
+    [Fact]
+    public void VisualAndNativeChoicesAgreeAcrossCatalogReorderAndRemoval()
+    {
+        string visual = "a", native = "a";
+        var ids = new[] { "a", "b", "c" };
+        var session = new GmcmImageChoiceSession(
+            () => ids.Select(id => new GmcmImageChoice(id, () => "Same label", null, null)).ToArray(),
+            () => visual, id => visual = id, StringComparer.Ordinal, false, (_, fallback) => fallback, _ => { });
+        Fallback.StableChoice(() => native, id => native = id, () => "Provider", null,
+            ids, _ => "Same label", "provider", stillValid: id => ids.Contains(id));
+        Assert.Equal(0u, session.Read());
+        Assert.Equal("a", Read());
+        ids = new[] { "c", "a" };
+        session.Write(1);
+        Write("b");
+        Assert.Equal("a", visual);
+        Assert.Equal(visual, native);
+        session.Write(2);
+        Write("c");
+        Assert.Equal("c", visual);
+        Assert.Equal(visual, native);
+    }
+
+    [Fact]
+    public void NativeFallbackCannotOverwriteAnExternallyChangedDraft()
+    {
+        string value = "a";
+        Fallback.StableChoice(() => value, id => value = id, () => "Provider", null,
+            new[] { "a", "b", "c" }, id => id, "provider");
+        Assert.Equal("a", Read());
+        value = "c";
+        Write("b");
+        Assert.Equal("c", value);
+        Assert.Equal("c", Read());
+        Write("b");
+        Assert.Equal("b", value);
+    }
 }

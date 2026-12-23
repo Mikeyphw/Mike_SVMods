@@ -120,11 +120,11 @@ jobs:
         host: [ubuntu-24.04, windows-2022]
         project:
           - name: LetMeHatch.Portable.Tests
-            min_executed: 205
+            min_executed: 208
           - name: EggsInWild.Portable.Tests
             min_executed: 6
           - name: RoosterControl.Compat.Portable.Tests
-            min_executed: 30
+            min_executed: 31
     defaults:
       run:
         shell: pwsh
@@ -164,11 +164,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Portable tests failed' }
           python ../../scripts/verify_dotnet_trx.py --file (Join-Path $results 'portable.trx') --min-executed $env:MIN_EXECUTED
           if ($LASTEXITCODE -ne 0) { throw 'Portable test evidence rejected' }
+      - name: Verify named integrated UI regressions
+        if: matrix.project.name != 'EggsInWild.Portable.Tests'
+        env:
+          B22_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $results = Join-Path $env:GITHUB_WORKSPACE ".ci-results/b06/$env:TEST_PROJECT"
+          $sdk = (dotnet --version).Trim()
+          $runtime = (dotnet --list-runtimes | Select-String '^Microsoft\.NETCore\.App 6\.') -join '; '
+          python ../../scripts/verify_ui_regression.py --project $env:TEST_PROJECT --file (Join-Path $results 'portable.trx') --receipt (Join-Path $results 'b22.json') --host '${{ matrix.host }}' --sdk $sdk --runtime $runtime
+          if ($LASTEXITCODE -ne 0) { throw 'B22 named UI regression evidence rejected' }
       - name: Upload test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: b06-${{ matrix.project.name }}-${{ matrix.host }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-results/b06/${{ matrix.project.name }}/portable.trx
+          path: |
+            .ci-results/b06/${{ matrix.project.name }}/portable.trx
+            .ci-results/b06/${{ matrix.project.name }}/b22.json
           if-no-files-found: warn
           retention-days: 14

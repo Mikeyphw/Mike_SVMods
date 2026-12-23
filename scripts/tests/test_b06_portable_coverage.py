@@ -42,7 +42,7 @@ PROJECTS = {
         "Tests/EggsInWild.Portable.Tests/IncubatorRefreshTests.cs",
     },
 }
-MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 205, "EggsInWild.Portable.Tests": 6, "RoosterControl.Compat.Portable.Tests": 30}
+MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 208, "EggsInWild.Portable.Tests": 6, "RoosterControl.Compat.Portable.Tests": 31}
 
 
 def packages(root):

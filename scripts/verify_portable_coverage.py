@@ -19,11 +19,33 @@ from verify_dotnet_trx import inspect_trx, TrxError
 SUITES = {
     "RoosterControl.PureTests": (21, "RoosterControl/Application/Produces/RandomGroupProduceResolver.cs"),
     "EggsInWild.AnimalNotes.Tests": (8, "EggsInWild/Application/AnimalNotes/AnimalNoteIds.cs"),
-    "LetMeHatch.Portable.Tests": (205, "LetMeHatch/Core/Cloning/CloneIdService.cs"),
-    "RoosterControl.Compat.Portable.Tests": (30, "RoosterControl/Application/Compat/CompatCatalogPolicy.cs"),
+    "LetMeHatch.Portable.Tests": (208, "LetMeHatch/Core/Cloning/CloneIdService.cs"),
+    "RoosterControl.Compat.Portable.Tests": (31, "RoosterControl/Application/Compat/CompatCatalogPolicy.cs"),
     "EggsInWild.Portable.Tests": (6, "EggsInWild/Application/Spawning/Diagnostics/TileSearchHistogram.cs"),
 }
 COLLECTOR = "17.10.0"
+# B22 production policy must be executed, not merely linked into the test DLL.
+UI_ANCHORS = {
+    "LetMeHatch.Portable.Tests": (
+        "NestCore/Integrations/Gmcm/GmcmActionGesture.cs",
+        "NestCore/Integrations/Gmcm/GmcmRegistration.cs",
+        "NestCore/Integrations/Gmcm/NativeGmcmFallback.cs",
+        "NestCore/Integrations/Gmcm/GmcmImageChoiceSession.cs",
+        "NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHost.cs",
+        "NestCore/Helpers/UI/UiDispatchSession.cs",
+    ),
+    "RoosterControl.Compat.Portable.Tests": (
+        "RoosterControl/Application/Compat/ProviderSelectionPolicy.cs",
+        "RoosterControl/Application/Compat/ProviderPreviewPolicy.cs",
+    ),
+}
+
+
+def require_ui_coverage(coverage, suite):
+    for anchor in UI_ANCHORS.get(suite, ()):
+        if coverage["files"].get(anchor, {}).get("covered", 0) < 1:
+            raise CoverageError(f"Missing measured UI policy coverage: {anchor}")
+
 
 
 class CoverageError(ValueError):
@@ -131,11 +153,13 @@ def verify_suite(repo: Path, results: Path, suite: str) -> dict:
     folder = results / suite
     report = select_report(folder)
     trx = folder / "tests.trx"
+    coverage = inspect_coverage(report, production_files(repo, suite), anchor)
+    require_ui_coverage(coverage, suite)
     return {
         "tests": inspect_trx(trx, minimum),
         "trx_sha256": sha256(trx),
         "lock_sha256": sha256(lock),
-        "coverage": inspect_coverage(report, production_files(repo, suite), anchor),
+        "coverage": coverage,
     }
 
 
