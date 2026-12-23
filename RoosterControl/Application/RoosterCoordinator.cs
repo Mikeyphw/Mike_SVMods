@@ -264,6 +264,7 @@ private NextTickScheduler _nextTick;
     public void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
         DisposeStardewUiEditor();
+        if (Context.ScreenId != 0) return;
         ClearGmcmCompatDraft();
         _saveState = _saveData.Read<State.RoosterControlSaveState>(SaveStateKey) ?? new State.RoosterControlSaveState();
 
@@ -299,6 +300,7 @@ private NextTickScheduler _nextTick;
 
     public void OnSaving(object? sender, SavingEventArgs e)
     {
+        if (Context.ScreenId != 0 || !Context.IsMainPlayer) return;
         if (_femaleAssignmentsDirty)
         {
             ConfigManager.Save(Helper, Config);
@@ -318,8 +320,9 @@ private NextTickScheduler _nextTick;
 
     public void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
     {
-        ClearGmcmCompatDraft();
         DisposeStardewUiEditor();
+        if (Context.ScreenId != 0) return;
+        ClearGmcmCompatDraft();
         HasDayStarted = false;
         InvalidateDailyPlanCache("returned to title");
 

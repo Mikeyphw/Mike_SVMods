@@ -1,6 +1,5 @@
 using System.Threading.Tasks;
 using Mikew.NestCore.Framework;
-using Mikew.NestCore.Helpers.Timing;
 using Mikew.NestCore.Helpers.UI;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
 using StardewModdingAPI;
@@ -11,7 +10,6 @@ namespace NestCoreConsumerExample;
 public sealed class ModEntry : Mod
 {
     private StardewUiMenuHost? _menus;
-    private NextTickScheduler? _scheduler;
 
     public override void Entry(IModHelper helper)
     {
@@ -26,8 +24,8 @@ public sealed class ModEntry : Mod
                 layout.Menu("example", menu =>
                 {
                     menu.View("example");
-                    menu.Context(() => new ExampleViewModel(_scheduler!));
-                    menu.ConfigureController(controller => controller.EnableCloseButton());
+                    menu.Context(launch => new ExampleViewModel(launch.Session));
+                    menu.ConfigureController((controller, _) => controller.EnableCloseButton());
                 }));
             _menus = host.CreateMenuHost();
         };
@@ -37,37 +35,35 @@ public sealed class ModEntry : Mod
             if (e.Button != SButton.F8 || !Context.IsWorldReady || Game1.activeClickableMenu is not null || _menus is null)
                 return;
 
-            _scheduler ??= new NextTickScheduler(helper, Monitor);
             _menus.OpenAsActiveMenu("example");
         };
 
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
-            _menus?.DisposeAll();
-            _scheduler?.Dispose();
-            _scheduler = null;
+            _menus?.DisposeCurrentScreen();
         };
     }
 }
 
 public sealed class ExampleViewModel : ObservableObject
 {
-    private readonly NextTickScheduler _scheduler;
     private string _message = "Ready";
     public string Message { get => _message; private set => SetProperty(ref _message, value); }
+    public AsyncRelayCommand<object?, string> RefreshCommand { get; }
 
-    public ExampleViewModel(NextTickScheduler scheduler) => _scheduler = scheduler;
+    public ExampleViewModel(UiDispatchSession session)
+    {
+        RefreshCommand = new(session, async (_, token) =>
+        {
+            await Task.Delay(200, token).ConfigureAwait(false);
+            return "Updated on the game thread.";
+        }, result => Message = result, onError: error => Message = error.Message);
+    }
 
     public void Refresh()
     {
+        if (!RefreshCommand.CanExecute(null)) return;
         Message = "Working...";
-        _ = RefreshAsync();
-    }
-
-    private async Task RefreshAsync()
-    {
-        // Stand-in for background work. Never write a bound property on this continuation.
-        await Task.Delay(200).ConfigureAwait(false);
-        _scheduler.TryEnqueue(() => Message = "Updated on the game thread.");
+        RefreshCommand.Execute(null);
     }
 }

@@ -12,7 +12,7 @@ namespace Mikew.NestCore.Integrations.StardewUI.Dsl;
 public sealed class StardewUiHudBuilder
 {
     private string? _viewName;
-    private Func<object?>? _contextProvider;
+    private Func<StardewUiLaunch, object?>? _contextProvider;
     private Func<Vector2?>? _maxSizeProvider;
 
     /// <summary>
@@ -35,7 +35,7 @@ public sealed class StardewUiHudBuilder
     /// </summary>
     /// <param name="getContext">Function that returns the binding context.</param>
     /// <returns>This builder for chaining.</returns>
-    public StardewUiHudBuilder Context(Func<object?> getContext)
+    public StardewUiHudBuilder Context(Func<StardewUiLaunch, object?> getContext)
     {
         _contextProvider = getContext ?? throw new ArgumentNullException(nameof(getContext));
         return this;
@@ -60,7 +60,7 @@ public sealed class StardewUiHudBuilder
     /// <summary>
     /// Gets the context provider.
     /// </summary>
-    internal Func<object?>? ContextProvider => _contextProvider;
+    internal Func<StardewUiLaunch, object?>? ContextProvider => _contextProvider;
 
     /// <summary>
     /// Gets the max size provider.

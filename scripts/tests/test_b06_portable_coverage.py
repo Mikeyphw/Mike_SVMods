@@ -42,7 +42,7 @@ PROJECTS = {
         "Tests/EggsInWild.Portable.Tests/IncubatorRefreshTests.cs",
     },
 }
-MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 198, "EggsInWild.Portable.Tests": 6, "RoosterControl.Compat.Portable.Tests": 30}
+MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 205, "EggsInWild.Portable.Tests": 6, "RoosterControl.Compat.Portable.Tests": 30}
 
 
 def packages(root):
@@ -77,6 +77,9 @@ class PortableCoverageContract(unittest.TestCase):
                         "LetMeHatch/Infrastructure/Content/Loaders/CloneObjectSpriteSource.cs",
                         "Tests/LetMeHatch.Portable.Tests/CloneSpriteParityTests.cs",
                         "NestCore/Integrations/Gmcm/GmcmImageChoiceSession.cs",
+                        "NestCore/Helpers/UI/UiDispatchSession.cs",
+                        "NestCore/Integrations/StardewUI/Dsl/ScreenUiSlots.cs",
+                        "NestCore/Integrations/StardewUI/Dsl/ScreenHudDrawable.cs",
                         "NestCore/Integrations/Gmcm/GmcmWidgetOptions.cs",
                         "NestCore/Integrations/Gmcm/GmcmParagraphText.cs",
                         "NestCore/Integrations/Gmcm/GmcmLiveParagraph.cs",

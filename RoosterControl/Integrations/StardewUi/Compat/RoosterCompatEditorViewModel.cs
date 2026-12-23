@@ -20,6 +20,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
     internal void RefreshEditorLocale()
     {
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(ReadOnlyReason));
         OnPropertyChanged(nameof(SummaryText));
         OnPropertyChanged(nameof(SelectedEggGroupName));
         OnPropertyChanged(nameof(SelectedProviderName));
@@ -30,6 +31,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
     private readonly CompatSelectionState _state;
     private readonly Func<IDictionary<string, FarmAnimalData>> _getAnimalData;
     private readonly Func<CompatSelectionState, bool> _saveChanges;
+    private readonly bool _canCommit;
     private readonly Func<string, Tuple<Texture2D, Rectangle>?> _loadProviderPreview;
     private RoosterCompatEditorDraft _draft;
     private RoosterCompatEditorSnapshot? _snapshot;
@@ -42,12 +44,13 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
         CompatSelectionState state,
         Func<IDictionary<string, FarmAnimalData>> getAnimalData,
         Func<string, Tuple<Texture2D, Rectangle>?> loadProviderPreview,
-        Func<CompatSelectionState, bool> saveChanges)
+        Func<CompatSelectionState, bool> saveChanges, bool canCommit)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _state = state ?? throw new ArgumentNullException(nameof(state));
         _getAnimalData = getAnimalData ?? throw new ArgumentNullException(nameof(getAnimalData));
         _loadProviderPreview = loadProviderPreview ?? throw new ArgumentNullException(nameof(loadProviderPreview));
+        _canCommit = canCommit;
         _saveChanges = saveChanges ?? throw new ArgumentNullException(nameof(saveChanges));
         _draft = new RoosterCompatEditorDraft();
         _baseline = ProviderSelectionPolicy.Copy(_state);
@@ -79,7 +82,9 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
             ProviderOptions.Select(p => p.ProviderId))) == ProviderSelectionPolicy.All
             ? UiText("ui.label.all-providers", "All providers") : UiText("ui.label.current-provider-selection-custom-or-unavailable", "Current provider selection (custom or unavailable)"));
 
-    public bool CanSave => HasChanges;
+    public bool CanSave => HasChanges && _canCommit;
+    public bool IsReadOnly => !_canCommit;
+    public string ReadOnlyReason => UiText("ui.label.host-only-compat", "Only the host can save compatibility changes.");
 
     public bool CanDiscard => HasChanges;
 
@@ -207,6 +212,13 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
     {
         if (!HasChanges)
             return;
+        if (!_canCommit)
+        {
+            ValidationText = ReadOnlyReason;
+            OnPropertyChanged(nameof(ValidationText));
+            OnPropertyChanged(nameof(HasValidation));
+            return;
+        }
 
         if (!ProviderSelectionPolicy.SameState(_state, _baseline))
         {

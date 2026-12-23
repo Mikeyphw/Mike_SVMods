@@ -57,7 +57,7 @@ class EditorLocalizationTests(unittest.TestCase):
 
     def test_locale_watch_is_screen_bound_and_menu_owned(self):
         watch = (ROOT / "NestCore/Helpers/Localization/EditorLocaleWatch.cs").read_text()
-        self.assertIn("Context.ScreenId != _screen", watch)
+        self.assertIn("!_session.IsOwner", watch)
         self.assertIn("_events.UpdateTicking += OnTick", watch)
         self.assertIn("_events.UpdateTicking -= OnTick", watch)
         for path in ("EggsInWild/ModEntry.StardewUi.cs", "RoosterControl/Application/RoosterCoordinator.StardewUi.cs"):

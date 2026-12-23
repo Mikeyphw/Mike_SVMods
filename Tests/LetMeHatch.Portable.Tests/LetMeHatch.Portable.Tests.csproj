@@ -11,6 +11,11 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../NestCore/Helpers/UI/RelayCommand.cs" Link="NestCore/Helpers/UI/RelayCommand.cs" />
+    <Compile Include="../../NestCore/Helpers/UI/UiDispatchSession.cs" Link="NestCore/Helpers/UI/UiDispatchSession.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/ScreenUiSlots.cs" Link="NestCore/Integrations/StardewUI/Dsl/ScreenUiSlots.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/ScreenHudDrawable.cs" Link="NestCore/Integrations/StardewUI/Dsl/ScreenHudDrawable.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiLaunch.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiLaunch.cs" />
     <Compile Include="../../NestCore/Helpers/Content/AssetPathPolicy.cs" Link="NestCore/Helpers/Content/AssetPathPolicy.cs" />
     <Compile Include="../../NestCore/Helpers/Content/ModAssetRegistry.cs" Link="NestCore/Helpers/Content/ModAssetRegistry.cs" />
     <Compile Include="../../NestCore/Helpers/Content/SpriteRegionPolicy.cs" Link="NestCore/Helpers/Content/SpriteRegionPolicy.cs" />

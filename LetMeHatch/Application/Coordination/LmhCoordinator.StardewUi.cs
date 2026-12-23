@@ -32,7 +32,6 @@ public sealed partial class LmhCoordinator
     private StardewUiHost? _stardewUiHost;
     private StardewUiMenuHost? _editorHubMenuHost;
     private bool _stardewUiLayoutReady;
-    private LmhEditorHubTab _requestedHubTab = LmhEditorHubTab.Breeding;
 
     public void OnButtonPressed(object? sender, ButtonPressedEventArgs e)
     {
@@ -79,15 +78,15 @@ public sealed partial class LmhCoordinator
                     menu =>
                     {
                         menu.View(EditorHubViewFile);
-                        LmhEditorHubViewModel? viewModel = null;
-                        menu.Context(() => viewModel = CreateEditorHubViewModel());
-                        menu.OwnResources(context => (context as LmhEditorHubViewModel)?.AttachPreviewRefresh(_core.Helper.Events.GameLoop, () => _textureRefresh.Revision, () => _core.Helper.Translation.Locale));
-                        menu.ConfigureController(controller =>
+                        menu.Context(launch => CreateEditorHubViewModel(launch.Request is LmhEditorHubTab tab ? tab : LmhEditorHubTab.Breeding));
+                        menu.OwnResources((launch, context) => (context as LmhEditorHubViewModel)?.AttachPreviewRefresh(_core.Helper.Events.GameLoop, launch.Session, () => _textureRefresh.Revision, () => _core.Helper.Translation.Locale));
+                        menu.ConfigureController((controller, context) =>
                         {
                             controller.DimmingAmount = 0.45f;
                             controller.CloseOnOutsideClick = true;
                             controller.EnableCloseButton();
-                            controller.CanClose = () => viewModel?.CanCloseMenu() ?? true;
+                            controller.SetGutters(8, 8);
+                            controller.CanClose = () => (context as LmhEditorHubViewModel)?.CanCloseMenu() ?? true;
                         });
                     });
             },
@@ -157,11 +156,10 @@ public sealed partial class LmhCoordinator
         if (!_stardewUiLayoutReady)
             RebuildStardewUiLayout();
 
-        _requestedHubTab = tab;
         _editorHubMenuHost ??= _stardewUiHost.CreateMenuHost();
         try
         {
-            if (_editorHubMenuHost.OpenAsActiveMenu(EditorHubMenuId) is null)
+            if (_editorHubMenuHost.OpenAsActiveMenu(EditorHubMenuId, tab) is null)
                 _log.Log("Failed to open LetMeHatch StardewUI editor hub.", LogLevel.Error);
         }
         catch (Exception ex)
@@ -172,11 +170,10 @@ public sealed partial class LmhCoordinator
 
     internal void DisposeStardewUiEditor()
     {
-        _editorHubMenuHost?.Dispose();
-        _editorHubMenuHost = null;
+        _editorHubMenuHost?.DisposeCurrentScreen();
     }
 
-    private LmhEditorHubViewModel CreateEditorHubViewModel()
+    private LmhEditorHubViewModel CreateEditorHubViewModel(LmhEditorHubTab tab)
         => new(
             new LmhBreedingEditorViewModel(
                 new LmhBreedingEditorService(),
@@ -207,7 +204,7 @@ public sealed partial class LmhCoordinator
             new LmhDebugEditorViewModel(
                 _config.Get,
                 SaveDebugDraft),
-            _requestedHubTab);
+            tab);
 
     private IReadOnlyList<LmhBreedingPackRecord> LoadBreedingPacksSnapshot()
     {

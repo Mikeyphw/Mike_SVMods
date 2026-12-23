@@ -1,4 +1,5 @@
 using System;
+using Mikew.NestCore.Helpers.UI;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewUI.Framework;
@@ -17,6 +18,7 @@ public sealed class StardewUiMenuHandle : IDisposable
     private IDisposable? _owner;
     private readonly Action<Action> _afterViewDisposed;
     private IGameLoopEvents? _session;
+    private readonly UiDispatchSession _dispatch;
     private readonly int _screen = Context.ScreenId;
     private bool _closing;
     private bool _closingNotified;
@@ -26,7 +28,7 @@ public sealed class StardewUiMenuHandle : IDisposable
     public IClickableMenu Menu { get; }
 
     internal StardewUiMenuHandle(IMenuController controller, Action? onClosing,
-        Action? onClosed, IDisposable? owner, Action<Action> afterViewDisposed,
+        Action? onClosed, IDisposable? owner, UiDispatchSession dispatch, Action<Action> afterViewDisposed,
         Action<StardewUiMenuHandle>? onDisposed = null)
     {
         Controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -34,6 +36,7 @@ public sealed class StardewUiMenuHandle : IDisposable
         _onClosing = onClosing;
         _onClosed = onClosed;
         _owner = owner;
+        _dispatch = dispatch;
         _afterViewDisposed = afterViewDisposed;
         _onDisposed = onDisposed;
         try
@@ -78,7 +81,7 @@ public sealed class StardewUiMenuHandle : IDisposable
 
     private void OnClosing()
     {
-        if (IsDisposed || _closingNotified)
+        if (IsDisposed || _closingNotified || !_dispatch.IsOwner)
             return;
         _closingNotified = true;
         StardewUiCleanup.Run(_onClosing);
@@ -99,6 +102,7 @@ public sealed class StardewUiMenuHandle : IDisposable
     private IDisposable? Finish()
     {
         IsDisposed = true;
+        _dispatch.Dispose();
         Detach();
         // These may capture the session's view model; do not leave them on a retained controller.
         StardewUiCleanup.Run(() => Controller.CanClose = null);
@@ -118,7 +122,7 @@ public sealed class StardewUiMenuHandle : IDisposable
     {
         if (IsDisposed)
             return;
-        var closed = _onClosed;
+        var closed = _dispatch.IsOwner ? _onClosed : null;
         var owner = Finish();
         if (owner is not null)
             StardewUiCleanup.Run(() => _afterViewDisposed(owner.Dispose));

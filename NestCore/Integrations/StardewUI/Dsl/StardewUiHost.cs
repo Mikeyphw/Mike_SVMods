@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using Mikew.NestCore.Helpers.UI;
 using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI;
@@ -109,7 +110,7 @@ public sealed class StardewUiHost
         => CreateManagedMenu(menuId)?.Controller;
 
     internal StardewUiMenuHandle? CreateManagedMenu(string menuId,
-        Action<StardewUiMenuHandle>? onDisposed = null)
+        Action<StardewUiMenuHandle>? onDisposed = null, object? request = null)
     {
         if (!_layout.TryGetMenu(menuId, out var builderAction) || builderAction is null)
             return null;
@@ -122,17 +123,26 @@ public sealed class StardewUiHost
         IDisposable? owner = null;
         IMenuController? controller = null;
         StardewUiMenuHandle? handle = null;
+        var session = new UiDispatchSession(_helper.Events.GameLoop);
         try
         {
-            var context = builder.ContextProvider?.Invoke();
-            owner = builder.ResourceOwner?.Invoke(context);
+            var launch = new StardewUiLaunch(request, session);
+            var context = builder.ContextProvider?.Invoke(launch);
+            if (!session.IsOwner) { session.Dispose(); return null; }
+            owner = builder.ResourceOwner?.Invoke(launch, context);
+            if (!session.IsOwner) { session.Dispose(); StardewUiCleanup.Run(() => owner?.Dispose()); return null; }
             controller = _integration.CreateMenuController(builder.ViewName, context);
             handle = new StardewUiMenuHandle(controller, builder.OnClosingCallback,
-                builder.OnClosedCallback, owner, AfterViewDisposed, onDisposed);
+                builder.OnClosedCallback, owner, session, AfterViewDisposed, onDisposed);
             owner = null; // ownership transferred to handle
-            builder.ControllerConfig?.Invoke(controller);
-            if (!handle.IsDisposed)
-                handle.BindSession(_helper.Events.GameLoop);
+            handle.BindSession(_helper.Events.GameLoop);
+            if (session.IsOwner)
+            {
+                builder.ControllerConfig?.Invoke(controller, context);
+                var canClose = controller.CanClose;
+                controller.CanClose = () => session.IsOwner && (canClose?.Invoke() ?? true);
+            }
+            if (!session.IsOwner) handle.Dispose();
             return handle.IsDisposed ? null : handle;
         }
         catch
@@ -141,6 +151,7 @@ public sealed class StardewUiHost
                 StardewUiCleanup.Run(handle.Dispose);
             else
             {
+                session.Dispose();
                 StardewUiCleanup.Run(() => controller?.Dispose());
                 StardewUiCleanup.Run(() => owner?.Dispose());
             }
@@ -165,7 +176,7 @@ public sealed class StardewUiHost
     /// </summary>
     /// <param name="hudId">The HUD ID as defined in the layout.</param>
     /// <returns>The created drawable, or null if not found.</returns>
-    public IViewDrawable? CreateHud(string hudId)
+    public IViewDrawable? CreateHud(string hudId, object? request = null)
     {
         if (!_layout.TryGetHud(hudId, out var builderAction))
             return null;
@@ -178,13 +189,22 @@ public sealed class StardewUiHost
         if (builder.ViewName is null)
             throw new InvalidOperationException($"HUD '{hudId}' must have a view specified.");
 
-        var drawable = _integration.CreateHudDrawable(
-            builder.ViewName,
-            builder.ContextProvider?.Invoke(),
-            builder.MaxSizeProvider?.Invoke()
-        );
-
-        return drawable;
+        var session = new UiDispatchSession(_helper.Events.GameLoop);
+        IViewDrawable? drawable = null;
+        try
+        {
+            var context = builder.ContextProvider?.Invoke(new(request, session));
+            if (!session.IsOwner) { session.Dispose(); return null; }
+            drawable = _integration.CreateHudDrawable(builder.ViewName, context, builder.MaxSizeProvider?.Invoke());
+            if (!session.IsOwner) { session.Dispose(); drawable.Dispose(); return null; }
+            return new ScreenHudDrawable(drawable, session);
+        }
+        catch
+        {
+            session.Dispose();
+            StardewUiCleanup.Run(() => drawable?.Dispose());
+            throw;
+        }
     }
 
     /// <summary>
@@ -221,7 +241,7 @@ public sealed class StardewUiHost
     /// </remarks>
     public StardewUiMenuHost CreateMenuHost()
     {
-        return new StardewUiMenuHost(this);
+        return new StardewUiMenuHost(this, _helper.Events.GameLoop);
     }
 
 #if NEST_DEV

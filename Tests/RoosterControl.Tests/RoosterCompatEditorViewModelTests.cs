@@ -18,7 +18,7 @@ public sealed class RoosterCompatEditorViewModelTests
         var saved = 0;
         var state = new CompatSelectionState();
         var service = CreateEditorService(state);
-        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, _ => null, candidate => { ProviderSelectionPolicy.Commit(state, candidate, _ => saved++); return true; });
+        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, _ => null, candidate => { ProviderSelectionPolicy.Commit(state, candidate, _ => saved++); return true; }, true);
 
         var provider = viewModel.ProviderOptions.Single(p => p.ProviderId == "alpha");
         viewModel.SelectProvider(provider);
@@ -34,7 +34,7 @@ public sealed class RoosterCompatEditorViewModelTests
         var saved = 0;
         var state = new CompatSelectionState();
         var service = CreateEditorService(state);
-        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, _ => null, candidate => { ProviderSelectionPolicy.Commit(state, candidate, _ => saved++); return true; });
+        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, _ => null, candidate => { ProviderSelectionPolicy.Commit(state, candidate, _ => saved++); return true; }, true);
 
         viewModel.SetEggSource(EggKind.BrownEgg, "a");
         var provider = viewModel.ProviderOptions.Single(p => p.ProviderId == "alpha");
@@ -53,7 +53,7 @@ public sealed class RoosterCompatEditorViewModelTests
     {
         var state = new CompatSelectionState();
         var service = CreateEditorService(state);
-        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, _ => null, _ => true);
+        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, _ => null, _ => true, true);
 
         var provider = viewModel.ProviderOptions.Single(p => p.ProviderId == "alpha");
         viewModel.SelectProvider(provider);
@@ -73,10 +73,28 @@ public sealed class RoosterCompatEditorViewModelTests
     {
         var state = new CompatSelectionState();
         var service = CreateEditorService(state);
-        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, _ => null, _ => true);
+        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, _ => null, _ => true, true);
 
         Assert.True(viewModel.HasValidation);
         Assert.Contains("Roosters:", viewModel.ValidationText);
+    }
+
+    [Fact]
+    public void FarmhandCannotCommitButCanDiscardDraft()
+    {
+        var state = new CompatSelectionState();
+        var saved = 0;
+        var viewModel = new RoosterCompatEditorViewModel(CreateEditorService(state), state, CreateAnimalData,
+            _ => null, _ => { saved++; return true; }, false);
+        viewModel.SelectProvider(viewModel.ProviderOptions.Single(p => p.ProviderId == "alpha"));
+        Assert.True(viewModel.IsReadOnly);
+        Assert.False(viewModel.CanSave);
+        Assert.True(viewModel.CanDiscard);
+        viewModel.Save();
+        Assert.Equal(0, saved);
+        Assert.Equal(viewModel.ReadOnlyReason, viewModel.ValidationText);
+        viewModel.Discard();
+        Assert.False(viewModel.CanDiscard);
     }
 
     private static RoosterCompatEditorService CreateEditorService(CompatSelectionState state)

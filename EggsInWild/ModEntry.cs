@@ -88,6 +88,7 @@ public sealed partial class ModEntry : Mod
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
             DisposeWildAnimalsEditor();
+            if (Context.ScreenId != 0) return;
             _contentPipeline?.ResetPendingInvalidations();
             _incubatorRefresh.Reset();
         };
@@ -148,6 +149,7 @@ public sealed partial class ModEntry : Mod
     private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
         DisposeWildAnimalsEditor();
+        if (Context.ScreenId != 0) return;
         _contentProgression?.OnSaveLoaded();
         RefreshIncubatorAssets(force: true);
         _animalNotes?.OnSaveLoaded();

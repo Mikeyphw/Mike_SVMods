@@ -136,7 +136,9 @@ namespace StardewModdingAPI
     }
     public static class Context
     {
-        public static int ScreenId { get; set; }
+        private static int _screen;
+        public static HashSet<int> ActiveScreens { get; } = new() { 0 };
+        public static int ScreenId { get => _screen; set { _screen = value; ActiveScreens.Add(value); } }
         public static bool IsWorldReady { get; set; } = true;
         public static bool IsPlayerFree { get; set; } = true;
     }
@@ -235,7 +237,28 @@ namespace Mikew.NestCore.Integrations.StardewUI
     }
 }
 
-namespace StardewModdingAPI.Utilities { public class KeybindList { } }
+namespace StardewModdingAPI.Utilities
+{
+    public class KeybindList { }
+    public sealed class PerScreen<T>
+    {
+        private readonly Func<T> _create;
+        private readonly Dictionary<int, T> _values = new();
+        public PerScreen(Func<T> create) => _create = create;
+        public T Value
+        {
+            get
+            {
+                if (!_values.TryGetValue(StardewModdingAPI.Context.ScreenId, out var value))
+                    _values.Add(StardewModdingAPI.Context.ScreenId, value = _create());
+                return value;
+            }
+        }
+        public IEnumerable<KeyValuePair<int, T>> GetActiveValues()
+            => _values.Where(p => StardewModdingAPI.Context.ActiveScreens.Contains(p.Key));
+        public void ResetAllScreens() => _values.Clear();
+    }
+}
 namespace Mikew.NestCore
 {
     internal static class ModEntry

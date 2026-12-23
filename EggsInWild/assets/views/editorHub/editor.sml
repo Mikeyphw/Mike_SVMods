@@ -1,4 +1,4 @@
-<frame layout="1280px 840px"
+<frame layout="stretch stretch"
        background={@Mods/StardewUI/Sprites/MenuBackground}
        border={@Mods/StardewUI/Sprites/MenuBorder}
        border-thickness="36, 36, 40, 36"
@@ -103,7 +103,7 @@
                                 </lane>
                             </frame>
 
-                            <grid layout="stretch content" item-layout="length: 150" margin="0,16,0,0">
+                            <lane layout="stretch content" orientation="vertical" margin="0,16,0,0">
                                 <frame *repeat={:PickerItems}
                                        *if={:IsVisible}
                                        layout="stretch content"
@@ -112,11 +112,11 @@
                                        padding="12,10,12,12">
                                     <lane orientation="vertical" horizontal-content-alignment="middle">
                                         <image *if={:HasPreviewSprite} layout="56px 56px" sprite={:PreviewSprite} margin="0,0,0,8" />
-                                        <button layout="stretch 40px" text="" tooltip={:TooltipText} click=|ToggleSelection()| />
+                                        <button layout="stretch content" text={:DisplayName} tooltip={:TooltipText} click=|ToggleSelection()| />
                                         <label text={:SelectionText} margin="0,8,0,0" />
                                     </lane>
                                 </frame>
-                            </grid>
+                            </lane>
 
                             <lane layout="stretch content" orientation="horizontal" margin="0,20,0,0">
                                 <button text={#ui.label.confirm} click=|ConfirmAuthoring()| />
@@ -131,24 +131,18 @@
                         <lane layout="stretch content" orientation="vertical">
                             <label *if={ShowEmptyState} text={#ui.label.no-animals-match-the-current-search-and-filters} />
                             <label *if={HasHiddenSelection} text={#ui.label.selected-animal-is-hidden-by-the-current-filters} />
-                            <grid layout="stretch content" item-layout="length: 108">
-                                <lane *repeat={:VisibleAnimals}
+                            <lane layout="stretch content" orientation="vertical">
+                                <lane orientation="vertical" *repeat={:VisibleAnimals}
                                       layout="stretch content"
                                       horizontal-content-alignment="middle"
                                       margin="0,0,18,18">
                                     <image *if={:HasPreviewSprite}
                                            layout="84px 84px"
                                            sprite={:PreviewSprite}
-                                           focusable="true"
-                                           tooltip={:DisplayTooltip}
-                                           click=|OpenAnimal()| />
-                                    <button *if={:MissingPreviewSprite}
-                                            layout="84px 84px"
-                                            text=""
-                                            tooltip={:DisplayTooltip}
-                                            click=|OpenAnimal()| />
+                                           tooltip={:DisplayTooltip} />
+                                    <button layout="stretch content" text={:DisplayName} tooltip={:DisplayTooltip} click=|OpenAnimal()| />
                                 </lane>
-                            </grid>
+                            </lane>
                         </lane>
                     </scrollable>
                 </lane>

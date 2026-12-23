@@ -2,6 +2,7 @@
 #if NEST_DEV
 using System;
 using System.Threading.Tasks;
+using System.Threading;
 using Mikew.NestCore.Helpers.UI;
 
 namespace Mikew.NestCore.Examples.StardewUi;
@@ -19,20 +20,21 @@ public sealed class HudOverlayViewModelExample : ObservableObject
         set => SetProperty(ref _message, value);
     }
 
-    public AsyncRelayCommand Refresh { get; }
+    public AsyncRelayCommand<object?, string> Refresh { get; }
 
-    public HudOverlayViewModelExample()
+    public HudOverlayViewModelExample(UiDispatchSession session)
     {
-        Refresh = new AsyncRelayCommand(
-            executeAsync: RefreshAsync,
+        Refresh = new AsyncRelayCommand<object?, string>(session,
+            work: (_, token) => RefreshAsync(token),
+            apply: message => Message = message,
             onError: ex => Message = $"Error: {ex.Message}"
         );
     }
 
-    private async Task RefreshAsync()
+    private static async Task<string> RefreshAsync(CancellationToken token)
     {
-        await Task.Delay(200).ConfigureAwait(false);
-        Message = $"Updated at {DateTime.Now:T}";
+        await Task.Delay(200, token).ConfigureAwait(false);
+        return $"Updated at {DateTime.Now:T}";
     }
 }
 #endif

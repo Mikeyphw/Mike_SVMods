@@ -15,16 +15,16 @@ class MenuHandoffContract(unittest.TestCase):
         open_body = host.split("public StardewUiMenuHandle? OpenAsActiveMenu", 1)[1].split("public void CloseActiveIfOwned", 1)[0]
         self.assertLess(open_body.index("admission != StardewUiMenuAdmission.OpenNew"), open_body.index("CreateManagedMenu"))
         self.assertNotIn(".Close()", open_body)
-        self.assertIn("Admission(menuId) != StardewUiMenuAdmission.OpenNew", open_body)
-        self.assertIn("Context.ScreenId != key.Screen", open_body)
+        self.assertIn("Admission(menuId) == StardewUiMenuAdmission.OpenNew", open_body)
+        self.assertIn("Context.ScreenId == screen", open_body)
         policy = self.read("NestCore/Integrations/Gmcm/GmcmEditorLaunchPolicy.cs")
         self.assertIn("Context.IsWorldReady && Context.IsPlayerFree && Game1.activeClickableMenu is null", policy)
 
     def test_all_launchers_check_admission_before_initialization_and_expose_instruction(self):
         files = (
-            ("EggsInWild/ModEntry.StardewUi.cs", "private void OpenWildAnimalsEditor", "_pendingEditorsHubTab =",
+            ("EggsInWild/ModEntry.StardewUi.cs", "private void OpenWildAnimalsEditor", "_wildAnimalsMenuHost ??=",
              "EggsInWild/Infrastructure/Integrations/Gmcm/EiwGmcmMenu.cs"),
-            ("LetMeHatch/Application/Coordination/LmhCoordinator.StardewUi.cs", "private void OpenEditorHub", "_requestedHubTab =",
+            ("LetMeHatch/Application/Coordination/LmhCoordinator.StardewUi.cs", "private void OpenEditorHub", "_editorHubMenuHost ??=",
              "LetMeHatch/Integrations/Gmcm/LmhGmcmMenu.cs"),
             ("RoosterControl/Application/RoosterCoordinator.StardewUi.cs", "private void TryOpenEditorHub", "EnsureCompatInitialized()",
              "RoosterControl/Integrations/Gmcm/Pages/RoosterRootPage.cs"),

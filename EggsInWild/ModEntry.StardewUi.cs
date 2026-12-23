@@ -19,7 +19,6 @@ public sealed partial class ModEntry
 
     private StardewUiHost? _wildAnimalsStardewUiHost;
     private StardewUiMenuHost? _wildAnimalsMenuHost;
-    private string _pendingEditorsHubTab = WildAnimalsTabKey;
     private bool _wildAnimalsLayoutReady;
 
     private void InitializeWildAnimalsStardewUi()
@@ -46,26 +45,23 @@ public sealed partial class ModEntry
                     menu =>
                     {
                         menu.View("editorHub/editor");
-                        EggsInWildEditorHubViewModel? viewModel = null;
-                        menu.Context(() =>
+                        menu.Context(_ =>
                         {
                             var wildAnimals = new WildAnimalsEditorViewModel(
                                 new WildAnimalsEditorService(Helper, Monitor, () => _config.Get()),
                                 () => _config.Get(),
                                 SaveWildAnimalsDraft);
-                            viewModel = new EggsInWildEditorHubViewModel(
-                                wildAnimals,
-                                _pendingEditorsHubTab);
-                            return viewModel;
+                            return new EggsInWildEditorHubViewModel(wildAnimals, WildAnimalsTabKey);
                         });
-                        menu.OwnResources(context => context is EggsInWildEditorHubViewModel hub
-                            ? new EditorLocaleWatch(Helper.Events.GameLoop, () => Helper.Translation.Locale, hub.RefreshEditorLocale) : null);
-                        menu.ConfigureController(controller =>
+                        menu.OwnResources((launch, context) => context is EggsInWildEditorHubViewModel hub
+                            ? new EditorLocaleWatch(Helper.Events.GameLoop, launch.Session, () => Helper.Translation.Locale, hub.RefreshEditorLocale) : null);
+                        menu.ConfigureController((controller, context) =>
                         {
                             controller.DimmingAmount = 0.45f;
                             controller.CloseOnOutsideClick = true;
                             controller.EnableCloseButton();
-                            controller.CanClose = () => viewModel?.CanCloseMenu() ?? true;
+                            controller.SetGutters(8, 8);
+                            controller.CanClose = () => (context as EggsInWildEditorHubViewModel)?.CanCloseMenu() ?? true;
                         });
                     });
             },
@@ -96,7 +92,6 @@ public sealed partial class ModEntry
             return;
         }
 
-        _pendingEditorsHubTab = WildAnimalsTabKey;
         _wildAnimalsMenuHost ??= _wildAnimalsStardewUiHost.CreateMenuHost();
         try
         {
@@ -116,8 +111,7 @@ public sealed partial class ModEntry
 
     private void DisposeWildAnimalsEditor()
     {
-        _wildAnimalsMenuHost?.Dispose();
-        _wildAnimalsMenuHost = null;
+        _wildAnimalsMenuHost?.DisposeCurrentScreen();
     }
 
     private void SaveWildAnimalsDraft(ModConfig cfg, WildAnimalDraft draft, WildAnimalProgressionOverride? progression)

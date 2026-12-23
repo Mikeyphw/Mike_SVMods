@@ -92,6 +92,7 @@ public sealed partial class LmhCoordinator
     public void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
         DisposeStardewUiEditor();
+        if (Context.ScreenId != 0) return;
         _textureRefresh.Attach();
         MaleCloneTextureLoader.ClearCache();
         RequestEarlyInit();
@@ -125,6 +126,7 @@ public sealed partial class LmhCoordinator
     internal void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
     {
         DisposeStardewUiEditor();
+        if (Context.ScreenId != 0) return;
         _textureRefresh.Detach();
         _invalidation.ResetPending();
         _assetPipeline?.ResetPendingInvalidations();

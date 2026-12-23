@@ -1,4 +1,4 @@
-<frame layout="1380px 860px"
+<frame layout="stretch stretch"
        background={@Mods/StardewUI/Sprites/MenuBackground}
        border={@Mods/StardewUI/Sprites/MenuBorder}
        border-thickness="36, 36, 40, 36"
@@ -43,24 +43,18 @@
                         <lane orientation="vertical">
                             <label text={#ui.label.females} />
                             <label text={SelectedPack} margin="0,0,0,8" />
-                            <grid layout="stretch content" item-layout="length: 92">
-                                <lane *repeat={:Females}
+                            <lane layout="stretch content" orientation="vertical">
+                                <lane orientation="vertical" *repeat={:Females}
                                       layout="stretch content"
                                       horizontal-content-alignment="middle"
                                       margin="0,0,14,14">
                                     <image *if={:HasPreviewSprite}
                                            layout="72px 72px"
                                            sprite={:PreviewSprite}
-                                           focusable="true"
-                                           tooltip={:TooltipText}
-                                           click=|OpenFemale()| />
-                                    <button *if={:MissingPreviewSprite}
-                                            layout="72px 72px"
-                                            text=""
-                                            tooltip={:TooltipText}
-                                            click=|OpenFemale()| />
+                                           tooltip={:TooltipText} />
+                                    <button layout="stretch content" text={:ButtonText} tooltip={:TooltipText} click=|OpenFemale()| />
                                 </lane>
-                            </grid>
+                            </lane>
                         </lane>
                     </scrollable>
 
@@ -139,24 +133,18 @@
                 </lane>
 
                 <scrollable *if={IsBrowsing} layout="stretch stretch" peeking="48">
-                    <grid layout="stretch content" item-layout="length: 92">
-                        <lane *repeat={OverrideRows}
+                    <lane layout="stretch content" orientation="vertical">
+                        <lane orientation="vertical" *repeat={OverrideRows}
                               layout="stretch content"
                               horizontal-content-alignment="middle"
                               margin="0,0,14,14">
                             <image *if={:HasPreviewSprite}
                                    layout="72px 72px"
                                    sprite={:PreviewSprite}
-                                   focusable="true"
-                                   tooltip={:TooltipText}
-                                   click=|SelectOverrideRow()| />
-                            <button *if={:MissingPreviewSprite}
-                                    layout="72px 72px"
-                                    text=""
-                                    tooltip={:TooltipText}
-                                    click=|SelectOverrideRow()| />
+                                   tooltip={:TooltipText} />
+                            <button layout="stretch content" text={:ButtonText} tooltip={:TooltipText} click=|SelectOverrideRow()| />
                         </lane>
-                    </grid>
+                    </lane>
                 </scrollable>
 
                 <scrollable *if={IsShowingDetail} layout="stretch stretch" peeking="48">
@@ -191,8 +179,8 @@
                                 <label text={#ui.label.palette-groups.4cb5dd57} />
                                 <label text={SelectedPaletteGroupSummaryText} margin="0,8,0,0" />
                                 <label text={EnabledPaletteGroupsText} tooltip={PreviewStatusText} margin="0,0,0,8" />
-                                <grid layout="stretch content" item-layout="length: 92">
-                                    <lane *repeat={PaletteGroups}
+                                <lane layout="stretch content" orientation="vertical">
+                                    <lane orientation="vertical" *repeat={PaletteGroups}
                                           layout="stretch content"
                                           horizontal-content-alignment="middle"
                                           margin="0,0,14,14">
@@ -200,16 +188,10 @@
                                                layout="56px 56px"
                                                sprite={:SwatchSprite}
                                                tint={:SwatchTint}
-                                               focusable="true"
-                                               tooltip={:MetaText}
-                                               click=|OpenPaletteGroup()| />
-                                        <button *if={:MissingSwatchSprite}
-                                                layout="56px 56px"
-                                                text=""
-                                                tooltip={:MetaText}
-                                                click=|OpenPaletteGroup()| />
+                                               tooltip={:MetaText} />
+                                        <button layout="stretch content" text={:ButtonText} tooltip={:MetaText} click=|OpenPaletteGroup()| />
                                     </lane>
-                                </grid>
+                                </lane>
                                 <button layout="260px content" text={#ui.label.toggle-selected-group} click=|ToggleSelectedPaletteGroup()| />
                             </lane>
                             <lane *if={IsClonedEggMode} orientation="vertical">
@@ -258,7 +240,7 @@
                 </lane>
 
                 <scrollable *if={IsBrowsing} layout="stretch stretch" peeking="48">
-                    <grid layout="stretch content" item-layout="length: 92">
+                    <lane layout="stretch content" orientation="vertical">
                         <frame *repeat={:CurrentMappings}
                                background={@Mods/StardewUI/Sprites/ControlBorder}
                                padding="8,8,8,8"
@@ -269,20 +251,12 @@
                                 <image *if={:HasAnimalPreviewSprite}
                                        layout="72px 72px"
                                        sprite={:AnimalPreviewSprite}
-                                       focusable="true"
-                                       tooltip={:TooltipText}
-                                       click=|OpenMapping()| />
+                                       tooltip={:TooltipText} />
                                 <image *if={:HasFallbackPreviewSprite}
                                        layout="72px 72px"
                                        sprite={:PreviewSprite}
-                                       focusable="true"
-                                       tooltip={:TooltipText}
-                                       click=|OpenMapping()| />
-                                <button *if={:MissingAllPreviewSprites}
-                                        layout="72px 72px"
-                                        text=""
-                                        tooltip={:TooltipText}
-                                        click=|OpenMapping()| />
+                                       tooltip={:TooltipText} />
+                                <button layout="stretch content" text={:ButtonText} tooltip={:TooltipText} click=|OpenMapping()| />
                                 <lane layout="stretch content"
                                       orientation="horizontal"
                                       horizontal-content-alignment="middle"
@@ -299,7 +273,7 @@
                                 </lane>
                             </lane>
                         </frame>
-                    </grid>
+                    </lane>
                 </scrollable>
 
                 <scrollable *if={IsShowingDetail} layout="stretch stretch" peeking="48">

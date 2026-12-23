@@ -31,9 +31,7 @@ internal sealed partial class RoosterCoordinator
     private StardewUiHost? _stardewUiHost;
     private StardewUiMenuHost? _editorHubMenuHost;
     private bool _stardewUiLayoutInitialized;
-    private RoosterEditorHubTab _requestedHubTab = RoosterEditorHubTab.Compat;
-    private RoosterType _requestedProduceRoosterType = RoosterType.White;
-    private RoosterProduceSection _requestedProduceSection = RoosterProduceSection.Normal;
+    private sealed record EditorRequest(RoosterEditorHubTab Tab, RoosterType Rooster, RoosterProduceSection Section);
 
     public void OnButtonPressed(object? sender, ButtonPressedEventArgs e)
     {
@@ -107,14 +105,11 @@ internal sealed partial class RoosterCoordinator
         EnsureRoostersSetup();
         EnsureStardewUiLayoutInitialized();
 
-        _requestedHubTab = tab;
-        _requestedProduceRoosterType = produceRoosterType;
-        _requestedProduceSection = produceSection;
 
         _editorHubMenuHost ??= _stardewUiHost.CreateMenuHost();
         try
         {
-            if (_editorHubMenuHost.OpenAsActiveMenu(EditorHubMenuId) is null)
+            if (_editorHubMenuHost.OpenAsActiveMenu(EditorHubMenuId, new EditorRequest(tab, produceRoosterType, produceSection)) is null)
                 Monitor.Log("Failed to open RoosterControl StardewUI editor hub.", LogLevel.Error);
         }
         catch (Exception ex)
@@ -137,17 +132,18 @@ internal sealed partial class RoosterCoordinator
                     {
                         var viewName = $"Mods/{ModManifest.UniqueID}/Views/{EditorHubViewFile}";
                         menu.View(viewName);
-                        RoosterEditorHubViewModel? viewModel = null;
-                        menu.Context(() => viewModel = CreateEditorHubViewModel());
-                        menu.OwnResources(context => context is RoosterEditorHubViewModel hub
-                            ? new EditorLocaleWatch(Helper.Events.GameLoop, () => Helper.Translation.Locale, hub.RefreshEditorLocale,
+                        menu.Context(launch => CreateEditorHubViewModel(launch.Request as EditorRequest ??
+                            new EditorRequest(RoosterEditorHubTab.Compat, RoosterType.White, RoosterProduceSection.Normal)));
+                        menu.OwnResources((launch, context) => context is RoosterEditorHubViewModel hub
+                            ? new EditorLocaleWatch(Helper.Events.GameLoop, launch.Session, () => Helper.Translation.Locale, hub.RefreshEditorLocale,
                                 Helper.Events.Content, hub.Compat.RefreshProviderPreviews) : null);
-                        menu.ConfigureController(controller =>
+                        menu.ConfigureController((controller, context) =>
                         {
                             controller.DimmingAmount = 0.6f;
                             controller.CloseOnOutsideClick = true;
                             controller.EnableCloseButton();
-                            controller.CanClose = () => viewModel?.CanCloseMenu() ?? true;
+                            controller.SetGutters(8, 8);
+                            controller.CanClose = () => (context as RoosterEditorHubViewModel)?.CanCloseMenu() ?? true;
                         });
                     });
             },
@@ -166,11 +162,10 @@ internal sealed partial class RoosterCoordinator
 
     internal void DisposeStardewUiEditor()
     {
-        _editorHubMenuHost?.Dispose();
-        _editorHubMenuHost = null;
+        _editorHubMenuHost?.DisposeCurrentScreen();
     }
 
-    private RoosterEditorHubViewModel CreateEditorHubViewModel()
+    private RoosterEditorHubViewModel CreateEditorHubViewModel(EditorRequest request)
     {
         var owner = _saveState.Compat;
         return new(
@@ -179,13 +174,13 @@ internal sealed partial class RoosterCoordinator
                 owner,
                 LoadFarmAnimalsForCompatEditor,
                 id => TryLoadProviderPreview(id, LoadFarmAnimalsForCompatEditor()),
-                candidate => CommitCompatDraft(owner, candidate, "stardewui compat editor save")),
+                candidate => CommitCompatDraft(owner, candidate, "stardewui compat editor save"), Context.IsMainPlayer),
             new RoosterProduceEditorViewModel(
                 new RoosterProduceEditorService(),
                 Config,
                 () => PersistAndApplyProduceChange("stardewui produce editor save"),
-                _requestedProduceRoosterType,
-                _requestedProduceSection,
+                request.Rooster,
+                request.Section,
                 TryLoadFarmAnimalPreviewSprite,
                 TryLoadObjectPreviewSprite),
             new RoosterSettingsEditorViewModel(
@@ -196,7 +191,7 @@ internal sealed partial class RoosterCoordinator
             new RoosterDebugEditorViewModel(
                 Config,
                 () => PersistAndApplyProduceChange("stardewui debug editor save")),
-            _requestedHubTab);
+            request.Tab);
     }
 
     private IDictionary<string, FarmAnimalData> LoadFarmAnimalsForCompatEditor()

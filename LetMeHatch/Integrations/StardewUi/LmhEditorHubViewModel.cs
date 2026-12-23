@@ -1,5 +1,6 @@
 using static LetMeHatch.Integrations.StardewUi.EditorStrings;
 using System;
+using Mikew.NestCore.Helpers.UI;
 using System.ComponentModel;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
@@ -15,7 +16,7 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
     private LmhEditorHubTab _selectedTab;
     private bool _disposed;
     private IGameLoopEvents? _previewEvents;
-    private int _previewScreen;
+    private UiDispatchSession? _previewSession;
     private Func<long>? _previewRevision;
     private long _observedRevision;
 
@@ -89,13 +90,13 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
 
     public bool CanCloseMenu() => !HasPendingChanges;
 
-    internal LmhEditorHubViewModel AttachPreviewRefresh(IGameLoopEvents events, Func<long>? revision = null, Func<string>? locale = null)
+    internal LmhEditorHubViewModel AttachPreviewRefresh(IGameLoopEvents events, UiDispatchSession session, Func<long>? revision = null, Func<string>? locale = null)
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(LmhEditorHubViewModel));
         if (_previewEvents is not null)
             return this;
-        _previewScreen = Context.ScreenId;
+        _previewSession = session;
         _previewEvents = events;
         _previewRevision = revision;
         _observedRevision = revision?.Invoke() ?? 0;
@@ -111,7 +112,7 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
 
     private void OnPreviewTick(object? sender, UpdateTickingEventArgs e)
     {
-        if (_disposed || Context.ScreenId != _previewScreen) return;
+        if (_disposed || _previewSession?.IsOwner != true) return;
         var locale = _locale?.Invoke();
         if (!string.Equals(locale, _observedLocale, StringComparison.OrdinalIgnoreCase))
         {
@@ -150,6 +151,7 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
             _previewEvents = null;
             events.UpdateTicking -= OnPreviewTick;
         }
+        _previewSession = null;
         Breeding.PropertyChanged -= OnChildPropertyChanged;
         Colors.PropertyChanged -= OnChildPropertyChanged;
         Mappings.PropertyChanged -= OnChildPropertyChanged;

@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
+using StardewModdingAPI;
 using StardewUI.Framework;
 
 namespace Mikew.NestCore.Integrations.StardewUI.Dsl;
@@ -9,6 +10,7 @@ public sealed class StardewUiHudHandle : IDisposable
 {
     private Action<StardewUiHudHandle>? _onDisposed;
     private Func<Vector2> _getPosition;
+    private readonly int _screen = Context.ScreenId;
     public bool IsDisposed { get; private set; }
     public IViewDrawable Drawable { get; }
     public Func<Vector2> GetPosition => _getPosition;
@@ -26,15 +28,16 @@ public sealed class StardewUiHudHandle : IDisposable
         ArgumentNullException.ThrowIfNull(getPosition);
         if (IsDisposed)
             throw new ObjectDisposedException(nameof(StardewUiHudHandle));
+        if (Context.ScreenId != _screen) throw new InvalidOperationException("HUD belongs to another screen.");
         _getPosition = getPosition;
     }
 
     public void Draw(Microsoft.Xna.Framework.Graphics.SpriteBatch b)
     {
-        if (!IsDisposed)
+        if (!IsDisposed && Context.ScreenId == _screen)
         {
             var position = _getPosition();
-            if (!IsDisposed)
+            if (!IsDisposed && Context.ScreenId == _screen)
                 Drawable.Draw(b, position);
         }
     }

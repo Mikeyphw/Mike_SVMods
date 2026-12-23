@@ -27,9 +27,9 @@ Contract:
        border-thickness="36, 36, 40, 36">
     <lane layout="stretch stretch" orientation="vertical" padding="24">
         <lane layout="stretch content" orientation="vertical">
+            <label *if={IsReadOnly} text={ReadOnlyReason} />
             <banner text={Title} />
             <label text={:SummaryText} />
-            <label text={#ui.label.save-readiness-is-supplied-by-cansave-and-candiscard-in-the-future-backing-viewmodel} />
             <lane *if={HasValidation} orientation="vertical">
                 <label text={#ui.label.validation} />
                 <label text={:ValidationText} />
@@ -78,7 +78,7 @@ Contract:
         </lane>
 
         <lane layout="stretch content">
-            <button text={#ui.label.save} click=|Save()| />
+            <button *if={CanSave} text={#ui.label.save} click=|Save()| />
             <button text={#ui.label.discard} click=|Discard()| />
             <button text={#ui.label.reload} click=|Reload()| />
             <button text={#ui.label.reset} click=|ResetSelection()| />

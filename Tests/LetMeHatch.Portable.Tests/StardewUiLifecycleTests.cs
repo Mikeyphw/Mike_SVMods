@@ -1,4 +1,7 @@
 using System;
+using Mikew.NestCore.Helpers.UI;
+using System.Threading;
+using System.Threading.Tasks;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
 using Xunit;
 using Api = StardewModdingAPI;
@@ -11,6 +14,7 @@ public sealed class StardewUiLifecycleTests
     private readonly StardewUiHost _host;
     public StardewUiLifecycleTests()
     {
+        Api.Context.ActiveScreens.Clear();
         Api.Context.ScreenId = 0;
         Api.Context.IsWorldReady = true;
         Api.Context.IsPlayerFree = true;
@@ -79,8 +83,8 @@ public sealed class StardewUiLifecycleTests
         var owner = new Owner();
         int guard = 0, closing = 0, closed = 0;
         _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")
-            .OwnResources(_ => owner)
-            .ConfigureController(c => c.CanClose = () => ++guard > 1)
+            .OwnResources((_, _) => owner)
+            .ConfigureController((c, _) => c.CanClose = () => ++guard > 1)
             .OnClosing(() => { closing++; throw new InvalidOperationException(); })
             .OnClosed(() => { closed++; throw new InvalidOperationException(); })));
         var menu = _host.CreateMenu("menu");
@@ -109,7 +113,7 @@ public sealed class StardewUiLifecycleTests
     {
         var owner = new Owner();
         _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")
-            .OwnResources(_ => owner).ConfigureController(_ => throw new InvalidOperationException())));
+            .OwnResources((_, _) => owner).ConfigureController((_, _) => throw new InvalidOperationException())));
         Assert.Throws<InvalidOperationException>(() => _host.CreateMenuController("menu"));
         Assert.Equal(1, owner.Count);
         Assert.True(_host.Integration.Controllers[0].ViewDisposed);
@@ -122,7 +126,7 @@ public sealed class StardewUiLifecycleTests
         int guard = 0, custom = 0;
         _host.RebuildLayout(layout =>
         {
-            layout.Menu("first", b => b.View("first").ConfigureController(c =>
+            layout.Menu("first", b => b.View("first").ConfigureController((c, _) =>
             {
                 c.CanClose = () => ++guard > 1;
                 c.CloseAction = () => custom++;
@@ -188,7 +192,7 @@ public sealed class StardewUiLifecycleTests
         var unrelated = new StardewValley.Menus.IClickableMenu();
         var owner = new Owner();
         _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")
-            .OwnResources(_ => owner).ConfigureController(_ => Game.activeClickableMenu = unrelated)));
+            .OwnResources((_, _) => owner).ConfigureController((_, _) => Game.activeClickableMenu = unrelated)));
         using var host = _host.CreateMenuHost();
         Assert.Null(host.OpenAsActiveMenu("menu"));
         Assert.Same(unrelated, Game.activeClickableMenu);
@@ -203,7 +207,7 @@ public sealed class StardewUiLifecycleTests
     {
         using var host = _host.CreateMenuHost();
         _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")
-            .ConfigureController(_ => host.DisposeAll())));
+            .ConfigureController((_, _) => host.DisposeAll())));
         Assert.Null(host.OpenAsActiveMenu("menu"));
         Assert.Null(Game.activeClickableMenu);
         Assert.True(_host.Integration.Controllers[0].ViewDisposed);
@@ -214,7 +218,7 @@ public sealed class StardewUiLifecycleTests
     {
         int guard = 0;
         _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")
-            .ConfigureController(c => c.CanClose = () => { guard++; return true; })));
+            .ConfigureController((c, _) => c.CanClose = () => { guard++; return true; })));
         using var host = _host.CreateMenuHost();
         var menu = host.OpenAsActiveMenu("menu")!;
         var child = new StardewValley.Menus.IClickableMenu();
@@ -251,7 +255,7 @@ public sealed class StardewUiLifecycleTests
         var owner = new Owner();
         int callbacks = 0;
         _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")
-            .OwnResources(_ => owner).OnClosed(() => callbacks++)));
+            .OwnResources((_, _) => owner).OnClosed(() => callbacks++)));
         using var host = _host.CreateMenuHost();
         var h = host.OpenAsActiveMenu("menu")!;
         var unrelated = new StardewValley.Menus.IClickableMenu();
@@ -262,7 +266,7 @@ public sealed class StardewUiLifecycleTests
         Assert.Equal(0, callbacks);
         Assert.Equal(1, owner.Count);
         Assert.Null(host.Get("menu"));
-        Assert.Equal(0, _helper.Events.SessionObservers);
+        Assert.Equal(2, _helper.Events.SessionObservers); // host-level session fencing remains until host disposal
     }
 
     [Fact]
@@ -310,5 +314,153 @@ public sealed class StardewUiLifecycleTests
         Assert.False(live.IsDisposed);
         Assert.Null(host.CreateHud("good"));
         Assert.NotNull(host.CreateHud("new"));
+    }
+
+    [Fact]
+    public void IndependentScreensKeepRequestsAndCloseOnlyOwnMenu()
+    {
+        var requests = new List<object?>();
+        _host.RebuildLayout(l => l.Menu("menu", b => b.View("menu").Context(launch =>
+        {
+            requests.Add(launch.Request);
+            return launch.Request;
+        })));
+        using var host = _host.CreateMenuHost();
+        var first = host.OpenAsActiveMenu("menu", "host")!;
+        Api.Context.ScreenId = 1;
+        Game.activeClickableMenu = null; // switch game viewport's active menu
+        var second = host.OpenAsActiveMenu("menu", "client")!;
+        Assert.NotSame(first, second);
+        Assert.Equal(new object?[] { "host", "client" }, requests);
+        _helper.Events.Title();
+        Assert.True(second.IsDisposed);
+        Assert.False(first.IsDisposed);
+        Api.Context.ScreenId = 0;
+        Game.activeClickableMenu = first.Menu;
+        Assert.Same(first, host.Get("menu"));
+        host.DisposeCurrentScreen();
+        Assert.True(first.IsDisposed);
+    }
+
+    [Fact]
+    public void HudSessionEventsAndInactiveScreenSweepAreIndependent()
+    {
+        _host.RebuildLayout(l => l.Hud("hud", b => b.View("hud")));
+        using var host = _host.CreateHudHost();
+        var first = host.Show("hud", () => new(1, 1))!;
+        Api.Context.ScreenId = 1;
+        var second = host.Show("hud", () => new(2, 2))!;
+        _helper.Events.Render();
+        first.Draw(new());
+        Assert.Equal(0, _host.Integration.Drawables[0].DrawCount);
+        _helper.Events.Title();
+        Assert.True(second.IsDisposed);
+        Assert.False(first.IsDisposed);
+        var replacement = host.Show("hud", () => new(3, 3))!;
+        Api.Context.ScreenId = 0;
+        Api.Context.ActiveScreens.Remove(1);
+        _helper.Events.Tick();
+        Assert.True(replacement.IsDisposed);
+        Assert.False(first.IsDisposed);
+        _helper.Events.Render();
+        Assert.Equal(1, _host.Integration.Drawables[0].DrawCount);
+    }
+
+    [Fact]
+    public void SessionChangedDuringContextConstructionRefusesInstall()
+    {
+        _host.RebuildLayout(l => l.Menu("menu", b => b.View("menu").Context(_ =>
+        {
+            _helper.Events.Load();
+            return new object();
+        })));
+        using var host = _host.CreateMenuHost();
+        Assert.Null(host.OpenAsActiveMenu("menu"));
+        Assert.Empty(_host.Integration.Controllers);
+    }
+
+    [Fact]
+    public void CommandNotificationsAndApplyRunOnlyOnOwnerTick()
+    {
+        using var session = new UiDispatchSession(_helper.Events.GameLoop);
+        var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var notifications = new List<int>();
+        string? applied = null;
+        var owner = Environment.CurrentManagedThreadId;
+        var command = new AsyncRelayCommand<object?, string>(session, (_, _) => result.Task, value =>
+        {
+            Assert.Equal(owner, Environment.CurrentManagedThreadId);
+            applied = value;
+        });
+        command.PropertyChanged += (_, _) => notifications.Add(Environment.CurrentManagedThreadId);
+        command.Execute(null);
+        command.Execute(null);
+        Assert.True(command.IsExecuting);
+        Api.Context.ScreenId = 1;
+        result.SetResult("done");
+        _helper.Events.Tick();
+        Assert.Null(applied);
+        Assert.False(command.CanExecute(null));
+        Api.Context.ScreenId = 0;
+        Assert.True(SpinWait.SpinUntil(() => { _helper.Events.Tick(); return !command.IsExecuting; }, 5000));
+        Assert.Equal("done", applied);
+        Assert.All(notifications, n => Assert.Equal(owner, n));
+    }
+
+    [Fact]
+    public void AsyncFailureIsReportedAndBusyClearedOnlyOnOwner()
+    {
+        using var session = new UiDispatchSession(_helper.Events.GameLoop);
+        var owner = Environment.CurrentManagedThreadId;
+        Exception? error = null;
+        var command = new AsyncRelayCommand<object?, string>(session,
+            (_, _) => Task.FromException<string>(new InvalidOperationException("failure")),
+            _ => throw new Exception("must not apply"),
+            onError: ex => { Assert.Equal(owner, Environment.CurrentManagedThreadId); error = ex; });
+        command.Execute(null);
+        Assert.True(SpinWait.SpinUntil(() => { _helper.Events.Tick(); return !command.IsExecuting; }, 5000));
+        Assert.Same(error, command.LastError);
+        Assert.IsType<InvalidOperationException>(error);
+        Assert.True(command.CanExecute(null));
+    }
+
+    [Fact]
+    public void ClosingMenuCancelsWorkAndLateCompletionCannotReachReopen()
+    {
+        UiDispatchSession? session = null;
+        _host.RebuildLayout(l => l.Menu("menu", b => b.View("menu").Context(launch => session = launch.Session)));
+        using var host = _host.CreateMenuHost();
+        var first = host.OpenAsActiveMenu("menu")!;
+        var previous = session!;
+        var worker = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var started = new ManualResetEventSlim();
+        int applied = 0;
+        var command = new AsyncRelayCommand<object?, string>(previous,
+            (_, _) => { started.Set(); return worker.Task; }, _ => applied++);
+        command.Execute(null);
+        Assert.True(started.Wait(5000));
+        first.Close();
+        Assert.True(previous.Token.IsCancellationRequested);
+        Assert.False(previous.TryPost(() => applied++));
+        var second = host.OpenAsActiveMenu("menu")!;
+        Assert.NotSame(first, second);
+        Assert.NotSame(previous, session);
+        worker.SetResult("late");
+        for (int i = 0; i < 10; i++) _helper.Events.Tick();
+        Assert.Equal(0, applied);
+        Assert.False(command.CanExecute(null));
+    }
+
+    [Fact]
+    public void CancelledWorkClearsBusyAndExposesCancellation()
+    {
+        using var session = new UiDispatchSession(_helper.Events.GameLoop);
+        var command = new AsyncRelayCommand<object?, string>(session,
+            (_, _) => Task.FromCanceled<string>(new CancellationToken(true)),
+            _ => throw new Exception("must not apply"));
+        command.Execute(null);
+        Assert.True(SpinWait.SpinUntil(() => { _helper.Events.Tick(); return !command.IsExecuting; }, 5000));
+        Assert.True(command.WasCancelled);
+        Assert.Null(command.LastError);
     }
 }

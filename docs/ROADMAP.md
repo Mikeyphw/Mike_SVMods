@@ -25,7 +25,7 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 
 ## Ordered implementation queue
 
-**Next implementation:** B18, after B31 hosted checks. Game/runtime qualification remains open; do not treat the queue as release qualification.
+**Next implementation:** B22, after B18 hosted checks. Game/runtime qualification remains open; do not treat the queue as release qualification.
 
 | Order | Batch | Deliverable | Priority | Prerequisites |
 |---:|---|---|---|---|
@@ -47,7 +47,7 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 | 16 | B29 | Consolidated StardewUI editor localization — [source implemented; hosted and live UI qualification pending](ci/B29_EDITOR_LOCALIZATION.md) | High | B14, B27, B28 |
 | 17 | B30 | Brazilian Portuguese catalog completion — [source implemented; hosted and in-game qualification pending](ci/B30_PT_BR_LOCALIZATION.md) | Medium | B28, B29 |
 | 18 | B31 | Asset registration/path safety and real provider previews — [source implemented; hosted and in-game qualification pending](ci/B31_ASSET_REGISTRY.md) | Medium | B20, B23, B25, B26 |
-| 19 | B18 | Per-screen UI ownership, accessibility, focus, async game-thread dispatch | Medium | B14, B15, B29 |
+| 19 | B18 | Per-screen UI ownership, accessibility, focus, async game-thread dispatch — [source implemented; hosted and game qualification pending](ci/B18_SCREEN_SESSION.md) | Medium | B14, B15, B29 |
 | 20 | B22 | UI/GMCM Options integration regression suite and smoke matrix | High | B13–B21 that affect UI, B18 |
 | 21 | B32 | Combined qualification, packaging, localization & texture matrix | High | B22, B23–B31 |
 

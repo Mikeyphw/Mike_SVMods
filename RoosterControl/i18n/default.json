@@ -1048,5 +1048,6 @@
   "ui.label.default-source": "(default)",
   "ui.label.unresolved-source": "unresolved",
   "ui.message.compat-roosters-ok": "Roosters: OK (providers:{{providers}} keys:{{keys}})",
-  "ui.message.compat-roosters-warning": "Roosters: WARN (providers:{{providers}} keys:{{keys}} missing:{{missing}})"
+  "ui.message.compat-roosters-warning": "Roosters: WARN (providers:{{providers}} keys:{{keys}} missing:{{missing}})",
+  "ui.label.host-only-compat": "Only the host can save compatibility changes."
 }

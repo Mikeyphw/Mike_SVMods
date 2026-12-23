@@ -1,4 +1,4 @@
-<frame layout="1380px 860px"
+<frame layout="stretch stretch"
        background={@Mods/StardewUI/Sprites/MenuBackground}
        border={@Mods/StardewUI/Sprites/MenuBorder}
        border-thickness="36, 36, 40, 36"
@@ -30,6 +30,7 @@
                background={@Mods/StardewUI/Sprites/ControlBorder}
                padding="18,16,18,18">
             <lane *if={IsCompatTab} *context={:Compat} layout="stretch stretch" orientation="vertical">
+                <label *if={IsReadOnly} text={ReadOnlyReason} />
                 <frame layout="stretch content"
                        background={@Mods/StardewUI/Sprites/ControlBorder}
                        padding="20,16">
@@ -128,7 +129,7 @@
                 </lane>
 
                 <lane layout="stretch content" margin="0,12,0,0">
-                    <button text={#ui.label.save} click=|Save()| />
+                    <button *if={CanSave} text={#ui.label.save} click=|Save()| />
                     <button text={#ui.label.discard} click=|Discard()| />
                     <button text={#ui.label.reload} click=|Reload()| />
                     <button text={#ui.label.reset} click=|ResetSelection()| />
@@ -243,7 +244,7 @@
                                             </lane>
                                             <textinput layout="stretch content" margin="0,10,0,10" text={<>ExistingItemSearchText} />
                                             <scrollable layout="stretch 280px" peeking="48">
-                                                <grid layout="stretch content" item-layout="length: 72">
+                                                <lane layout="stretch content" orientation="vertical">
                                                     <frame *repeat={:VisibleExistingItems}
                                                            background={@Mods/StardewUI/Sprites/ControlBorder}
                                                            padding="8"
@@ -252,17 +253,11 @@
                                                             <image *if={:HasPreviewSprite}
                                                                    layout="48px 48px"
                                                                    sprite={:PreviewSprite}
-                                                                   focusable="true"
-                                                                   tooltip={:TooltipText}
-                                                                   click=|Pick()| />
-                                                            <button *if={:MissingPreviewSprite}
-                                                                    layout="48px 48px"
-                                                                    text="?"
-                                                                    tooltip={:TooltipText}
-                                                                    click=|Pick()| />
+                                                                   tooltip={:TooltipText} />
+                                                            <button layout="stretch content" text={:TooltipText} tooltip={:TooltipText} click=|Pick()| />
                                                         </lane>
                                                     </frame>
-                                                </grid>
+                                                </lane>
                                             </scrollable>
                                         </lane>
                                     </frame>

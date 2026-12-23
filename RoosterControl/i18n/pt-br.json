@@ -1048,5 +1048,6 @@
   "ui.label.default-source": "(padrão)",
   "ui.label.unresolved-source": "não resolvido",
   "ui.message.compat-roosters-ok": "Galos: OK (provedores:{{providers}} chaves:{{keys}})",
-  "ui.message.compat-roosters-warning": "Galos: AVISO (provedores:{{providers}} chaves:{{keys}} ausentes:{{missing}})"
+  "ui.message.compat-roosters-warning": "Galos: AVISO (provedores:{{providers}} chaves:{{keys}} ausentes:{{missing}})",
+  "ui.label.host-only-compat": "Somente o anfitrião pode salvar alterações de compatibilidade."
 }

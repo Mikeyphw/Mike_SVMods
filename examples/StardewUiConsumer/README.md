@@ -11,8 +11,8 @@ solution. In a checkout with Stardew Valley, SMAPI and NestCore build prerequisi
 3. Load a save, press F8, and click Refresh. The real
    `assets/views/example.sml` binds to the viewmodel.
 4. Close and reopen; return to title during refresh and load another save.
-   The old scheduler drops pending work rather than updating stale UI.
+   The closed view session cancels work and rejects stale results.
    Without StardewUI, the launcher safely does nothing.
 
-Background work posts UI changes with `TryEnqueue`; it must not touch game
-objects or call bound property setters from a worker thread.
+Background work returns plain data to the view-owned async command. Only its
+screen-bound game tick applies results; never touch game objects or bindings from a worker.

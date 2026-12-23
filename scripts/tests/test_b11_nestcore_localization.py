@@ -127,7 +127,7 @@ class B11Localization(unittest.TestCase):
         self.assertIn("Mikew.nestcore", [d["UniqueID"] for d in manifest["Dependencies"]])
         source = (example / "ModEntry.cs").read_text()
         view = (example / "assets/views/example.sml").read_text()
-        for value in ('menu.View("example")', "TryEnqueue", "ReturnedToTitle", "CreateMenuHost"):
+        for value in ('menu.View("example")', "launch.Session", "ReturnedToTitle", "CreateMenuHost"):
             self.assertIn(value, source)
         self.assertIn("click=|Refresh()|", view)
 

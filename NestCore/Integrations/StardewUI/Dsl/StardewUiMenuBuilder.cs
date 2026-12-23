@@ -12,11 +12,11 @@ namespace Mikew.NestCore.Integrations.StardewUI.Dsl;
 public sealed class StardewUiMenuBuilder
 {
     private string? _viewName;
-    private Func<object?>? _contextProvider;
-    private Action<IMenuController>? _controllerConfig;
+    private Func<StardewUiLaunch, object?>? _contextProvider;
+    private Action<IMenuController, object?>? _controllerConfig;
     private Action? _onClosing;
     private Action? _onClosed;
-    private Func<object?, IDisposable?>? _resourceOwner;
+    private Func<StardewUiLaunch, object?, IDisposable?>? _resourceOwner;
 
     /// <summary>
     /// Sets the view name for this menu. Required - throws if not set.
@@ -38,7 +38,7 @@ public sealed class StardewUiMenuBuilder
     /// </summary>
     /// <param name="getContext">Function that returns the binding context.</param>
     /// <returns>This builder for chaining.</returns>
-    public StardewUiMenuBuilder Context(Func<object?> getContext)
+    public StardewUiMenuBuilder Context(Func<StardewUiLaunch, object?> getContext)
     {
         _contextProvider = getContext ?? throw new ArgumentNullException(nameof(getContext));
         return this;
@@ -49,7 +49,7 @@ public sealed class StardewUiMenuBuilder
     /// </summary>
     /// <param name="configure">Action to configure the controller.</param>
     /// <returns>This builder for chaining.</returns>
-    public StardewUiMenuBuilder ConfigureController(Action<IMenuController> configure)
+    public StardewUiMenuBuilder ConfigureController(Action<IMenuController, object?> configure)
     {
         _controllerConfig = configure ?? throw new ArgumentNullException(nameof(configure));
         return this;
@@ -82,13 +82,13 @@ public sealed class StardewUiMenuBuilder
     /// borrowed game textures. The owner is released after the view is disposed,
     /// including failed creation and forced session teardown.
     /// </summary>
-    public StardewUiMenuBuilder OwnResources(Func<object?, IDisposable?> createOwner)
+    public StardewUiMenuBuilder OwnResources(Func<StardewUiLaunch, object?, IDisposable?> createOwner)
     {
         _resourceOwner = createOwner ?? throw new ArgumentNullException(nameof(createOwner));
         return this;
     }
 
-    internal Func<object?, IDisposable?>? ResourceOwner => _resourceOwner;
+    internal Func<StardewUiLaunch, object?, IDisposable?>? ResourceOwner => _resourceOwner;
 
     /// <summary>
     /// Gets the configured view name.
@@ -98,12 +98,12 @@ public sealed class StardewUiMenuBuilder
     /// <summary>
     /// Gets the context provider.
     /// </summary>
-    internal Func<object?>? ContextProvider => _contextProvider;
+    internal Func<StardewUiLaunch, object?>? ContextProvider => _contextProvider;
 
     /// <summary>
     /// Gets the controller configuration action.
     /// </summary>
-    internal Action<IMenuController>? ControllerConfig => _controllerConfig;
+    internal Action<IMenuController, object?>? ControllerConfig => _controllerConfig;
 
     /// <summary>
     /// Gets the closing callback.

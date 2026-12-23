@@ -1,5 +1,5 @@
 using System;
-using StardewModdingAPI;
+using Mikew.NestCore.Helpers.UI;
 using StardewModdingAPI.Events;
 
 namespace Mikew.NestCore.Helpers.Localization;
@@ -10,20 +10,20 @@ public sealed class EditorLocaleWatch : IDisposable
     private readonly IGameLoopEvents _events;
     private readonly Func<string> _locale;
     private readonly Action _refresh;
-    private readonly int _screen;
+    private readonly UiDispatchSession _session;
     private string _observed;
     private bool _disposed;
     private readonly IContentEvents? _content;
     private readonly Action? _refreshAssets;
     private bool _assetsPending;
 
-    public EditorLocaleWatch(IGameLoopEvents events, Func<string> locale, Action refresh,
+    public EditorLocaleWatch(IGameLoopEvents events, UiDispatchSession session, Func<string> locale, Action refresh,
         IContentEvents? content = null, Action? refreshAssets = null)
     {
         _events = events;
         _locale = locale;
         _refresh = refresh;
-        _screen = Context.ScreenId;
+        _session = session;
         _observed = locale();
         _events.UpdateTicking += OnTick;
         _content = content;
@@ -38,7 +38,7 @@ public sealed class EditorLocaleWatch : IDisposable
 
     private void OnTick(object? sender, UpdateTickingEventArgs e)
     {
-        if (_disposed || Context.ScreenId != _screen) return;
+        if (_disposed || !_session.IsOwner) return;
         if (_assetsPending)
         {
             _assetsPending = false;

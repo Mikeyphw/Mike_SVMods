@@ -33,11 +33,11 @@ private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
     {
         layout.Menu("config", menu => menu
             .View("config")
-            .Context(() => new ConfigViewModel()));
+            .Context(launch => new ConfigViewModel(launch.Session)));
 
         layout.Hud("status", hud => hud
             .View("status")
-            .Context(() => new StatusViewModel()));
+            .Context(launch => new StatusViewModel(launch.Session)));
     });
 }
 ```
@@ -50,7 +50,7 @@ Place StarML files in `assets/views/`:
 <lane orientation="vertical" padding="16" item-spacing="8">
   <label text="Configuration" />
   <textbox text={Message} />
-  <button text="Save" click=|Save.Execute()| />
+  <button text="Refresh" click=|Refresh.Execute()| />
 </lane>
 ```
 
@@ -355,15 +355,15 @@ internal sealed class ConfigViewModel : ObservableObject
 ### AsyncRelayCommand
 
 ```csharp
-public AsyncRelayCommand Save { get; }
+public AsyncRelayCommand<object?, string> Refresh { get; }
 
-public ConfigViewModel()
+public ConfigViewModel(UiDispatchSession session)
 {
-    Save = new AsyncRelayCommand(async () =>
+    Refresh = new(session, async (_, token) =>
     {
-        await SaveConfigAsync();
-        Message = "Saved!";
-    });
+        await Task.Delay(200, token);
+        return "Updated!";
+    }, result => Message = result, onError: ex => Message = ex.Message);
 }
 ```
 
@@ -372,8 +372,8 @@ public ConfigViewModel()
 ```xml
 <lane orientation="vertical">
   <textbox text={Message} />
-  <button text="Save" click=|Save.Execute()| 
-          enabled={!Save.IsExecuting} />
+  <button text="Refresh" click=|Refresh.Execute()|
+          enabled={!Refresh.IsExecuting} />
 </lane>
 ```
 
@@ -411,7 +411,7 @@ var menu = _integration.CreateMenu("config", new ConfigViewModel());
 // In layout definition
 layout.Menu("config", menu => menu
     .View("config")
-    .Context(() => new ConfigViewModel()));
+    .Context(launch => new ConfigViewModel(launch.Session)));
 
 // When opening
 var controller = _uiHost.CreateMenuController("config");
