@@ -151,3 +151,12 @@ Steps:
 - [x] Make `StardewUiMenuHost.OpenAsActiveMenu(...)` replace owned handles deterministically.
 - [x] Document the replace-only rebuild/open guarantees.
 - [x] Build gate: verify `NestCore` and `EggsInWild` builds.
+
+
+## B11 — NestCore shared helper and localization qualification
+
+Preserve existing field IDs; qualify deterministic ID normalization, make
+background-to-game-thread scheduling safe, add an opt-in StardewUI consumer
+sample, and verify shipped locales/static GMCM key references. Keep all
+NestCore logging under the debug page without renaming its existing child
+pages. Runtime validation is tracked separately in the B11 qualification doc.

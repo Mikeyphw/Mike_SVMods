@@ -1,0 +1,14 @@
+{
+  "Name": "NestCore StardewUI consumer example",
+  "Author": "MikeW",
+  "Version": "1.0.0",
+  "Description": "Opt-in sample demonstrating NestCore's managed menu and next-tick scheduler.",
+  "UniqueID": "Mikew.NestCoreConsumerExample",
+  "EntryDll": "NestCoreConsumerExample.dll",
+  "MinimumApiVersion": "4.0.0",
+  "UpdateKeys": [],
+  "Dependencies": [
+    { "UniqueID": "Mikew.nestcore" },
+    { "UniqueID": "focustense.StardewUI", "IsRequired": false }
+  ]
+}

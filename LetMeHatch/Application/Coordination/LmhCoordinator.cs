@@ -166,9 +166,6 @@ public sealed partial class LmhCoordinator
 
     public void CheckI18n()
     {
-        var jsonFile = _core.Helper.Data.ReadJsonFile<Dictionary<string, string>>("i18n/default.json") ?? new();
-        _core.Helper.Data.WriteJsonFile("i18n/default.json.bak", jsonFile);
-
         ModEntry.TranslationHelper.Checki18nKeys(_log);
     }
 

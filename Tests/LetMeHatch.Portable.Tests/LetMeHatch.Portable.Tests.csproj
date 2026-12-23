@@ -35,5 +35,10 @@
     <Compile Include="../../Tests/LetMeHatch.Tests/CloneIdServiceTests.cs" Link="Tests/LetMeHatch.Tests/CloneIdServiceTests.cs" />
     <Compile Include="../../Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs" Link="Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs" />
     <Compile Include="../../Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs" Link="Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmFieldIds.cs" Link="NestCore/Integrations/Gmcm/GmcmFieldIds.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmDynamicIds.cs" Link="NestCore/Integrations/Gmcm/GmcmDynamicIds.cs" />
+    <Compile Include="../../NestCore/Helpers/Timing/NextTickQueue.cs" Link="NestCore/Helpers/Timing/NextTickQueue.cs" />
+    <Compile Include="../../Tests/NestCore.Tests/GmcmFieldIdsTests.cs" Link="Tests/NestCore.Tests/GmcmFieldIdsTests.cs" />
+    <Compile Include="../../Tests/NestCore.Tests/NextTickQueueTests.cs" Link="Tests/NestCore.Tests/NextTickQueueTests.cs" />
   </ItemGroup>
 </Project>

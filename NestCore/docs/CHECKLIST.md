@@ -19,7 +19,7 @@
 - [x] Add host rebuild helpers for save-dependent menus (`SaveLoaded` / `ReturnedToTitle`) with next-tick scheduling.
 - [x] Integrate GMCM Options complex widgets (Color/Image/Separator/DynamicParagraph) behind optional API discovery.
 - [x] Document patterns: default-vs-override dictionary storage (remove key when equals default).
-- [ ] (Optional) Add unit tests for ID normalization/determinism.
+- [x] Add portable ID normalization/determinism tests (B11).
 ## Phase 6 — StardewUI integration facade
 - [x] Vendor StardewUI framework API interfaces (IViewEngine/IViewDrawable/IMenuController) under `Integrations/StardewUI/Framework`.
 - [x] Add `StardewUiIntegration` facade: safe API discovery + view/sprite/custom-data registration + menu/drawable helpers.
@@ -163,3 +163,13 @@ The following features are available via the StardewUI DSL:
 - [x] STARDEWUI_BUILDER.md comprehensive guide
 - [x] docs/stardewui.md updated with DSL preference
 - [x] API reference documentation
+
+
+## B11 — shared helpers and localization
+- [x] Preserve existing GMCM field IDs and add deterministic tests.
+- [x] Group NestCore logging pages beneath the debug page and localize their controls.
+- [x] Add default-key, locale parity, duplicate/empty-value and placeholder checks to ordinary source CI.
+- [x] Make observed-key diagnostics read-only and avoid caching missing/fallback values.
+- [x] Add thread-safe next-tick dispatch and opt-in consumer example.
+- [ ] Pass hosted portable regression tests and game-dependent builds.
+- [ ] Verify actual game UI, logging pages and dynamic localization; record evidence.

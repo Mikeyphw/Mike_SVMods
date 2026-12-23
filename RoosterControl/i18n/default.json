@@ -1,4 +1,6 @@
 {
+  "config.paragraph.compat.sources.fallback_help.text": "Tip: Install GMCM Options to enable icon pickers and styled previews. Without it, these pickers use text labels; IDs are shown only when needed to disambiguate.",
+  "config.paragraph.compat.sources.roosters.noProvidersFound.text": "No rooster providers were found in the compat catalog.",
   "compat.sources.fallback_help": "Tip: Install GMCM Options to enable icon pickers and styled previews. Without it, these pickers use text labels; IDs are shown only when needed to disambiguate.",
   "config.bool.betterTrufflesCompat.description": "Enable compatibility with the Better Truffles mod.",
   "config.bool.betterTrufflesCompat.name": "Better Truffles Mod Compat.",

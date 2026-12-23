@@ -1,4 +1,7 @@
 {
+  "config.paragraph.compat.sources.fallback_help.text": "Dica: instale o GMCM Options para habilitar seletores com ícones e prévias estilizadas. Sem ele, estes seletores usam rótulos de texto; IDs só aparecem quando necessário para diferenciar opções.",
+  "config.paragraph.compat.sources.roosters.noProvidersFound.text": "Nenhum provedor de galo foi encontrado no catálogo de compatibilidade.",
+  "config.compatSources.egg.noValidSourcesFound": "{{eggKind}}: (nenhuma fonte válida encontrada)",
   "compat.sources.fallback_help": "Dica: instale o GMCM Options para habilitar seletores com \u00edcones e pr\u00e9vias estilizadas. Sem ele, estes seletores usam r\u00f3tulos de texto; IDs s\u00f3 aparecem quando necess\u00e1rio para diferenciar op\u00e7\u00f5es.",
   "config.bool.betterTrufflesCompat.description": "Enable compatibility with the Better Truffles mod.",
   "config.bool.betterTrufflesCompat.name": "Better Truffles Mod Compat.",

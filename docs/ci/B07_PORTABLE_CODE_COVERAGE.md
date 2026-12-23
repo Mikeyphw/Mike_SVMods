@@ -41,3 +41,7 @@ when both hosts actually collect and validate all four suites.
 B08 extends this existing workflow with the fifth suite, `RoosterControl.Compat.Portable.Tests` (minimum 17 executions per host), using the same locked collector and production-source evidence checks. The original four suites and their minimum counts are unchanged.
 
 B09 raises the LetMeHatch portable suite minimum from 19 to 38 and collects coverage for the linked texture policy and invalidation tracker on both hosts.
+
+B11 raises the LetMeHatch portable suite minimum to 50 and includes linked
+NestCore production sources in its coverage inventory. Original suite anchors
+and package locks remain unchanged.

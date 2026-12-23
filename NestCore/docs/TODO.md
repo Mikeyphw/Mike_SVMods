@@ -1,10 +1,10 @@
 # TODO — NestCore
 
 - [x] Ensure GMCM option IDs are stable and documented.
-- [ ] Verify all debug/diagnostic/logging toggles are only on the `debug` page.
-- [ ] Add/verify i18n keys for all pages/options (`config.*`).
+- [x] NestCore logging controls are grouped under `debug` (B11); downstream runtime audit remains pending.
+- [x] Verify shipped locale parity, placeholders and static GMCM keys (B11 source admission; dynamic runtime labels pending).
 - [x] Add docs/examples for dynamic dictionary editors with default-vs-override removal.
-- [ ] Add optional unit tests for ID normalization if time allows.
+- [x] Add portable unit tests for ID normalization and determinism (B11; hosted execution pending).
 
 - [x] Add GMCM Options section to GMCM_BUILDER.md (Color/Image/Separator/DynamicParagraph).
 
@@ -33,8 +33,8 @@
 - [x] Phase 18E: final grep/review for fake-bool action patterns and inline GMCM bodies.
 - [x] Phase 18E: final build gate and doc finalization for repo-wide GMCM standardization.
 
-- [ ] Add a tiny consumer mod example (outside NestCore) wired to a real `assets/views/*.sml` view.
-- [ ] Consider a SMAPI main-thread scheduler helper for async viewmodels that update UI-bound properties.
+- [x] Add an opt-in consumer example outside NestCore with a real `assets/views/*.sml` view (B11).
+- [x] Extend NextTickScheduler for safe background posts and game-thread dispatch (B11).
 
 ---
 

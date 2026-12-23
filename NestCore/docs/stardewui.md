@@ -164,3 +164,16 @@ NestCore gates hot reload helpers behind `WEGG_DEV`, matching the pattern in Egg
   - `StardewUiIntegration.EnableHotReloadingWithSourceSync(...)`
 
 In Release builds those methods are not available.
+
+## Updating bound properties after background work
+
+Use `NextTickScheduler` (under `Helpers.Timing`) from the owning mod.
+Create and dispose it on the SMAPI game thread; `TryEnqueue(Action)` may be
+called from worker threads and returns false once disposed. The scheduler
+drains a snapshot on UpdateTicked; actions posted while draining wait for the
+following tick. Never access game objects from the background computation.
+Do not use an async command's worker-thread error or completion notifications
+to modify a bound property directly.
+
+See the opt-in [consumer mod example](../../examples/StardewUiConsumer/README.md)
+with a real StarML asset, managed menu, and return-to-title cleanup.

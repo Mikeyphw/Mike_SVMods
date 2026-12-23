@@ -25,7 +25,7 @@ namespace Mikew.NestCore.Helpers
 
         private readonly IModHelper _helper;
         private readonly ConcurrentDictionary<string, string> _cache = new();
-        private readonly ConcurrentDictionary<string, string> _usedKeys = new();
+        private readonly ConcurrentDictionary<string, string> _usedKeys = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, int> _pluralCounts = new();
         private const string EnI18n = "i18n/default.json";
 
@@ -34,10 +34,12 @@ namespace Mikew.NestCore.Helpers
         // Regex to find {{key}} nested keys
         private static readonly Regex NestedKeyPattern = new(@"\{\{(\w+)\}\}", RegexOptions.Compiled);
         // Regexes for static GMCM ids in code (cross-mod i18n scan).
-        private static readonly Regex GmcmOptionIdPattern = new(@"optionId\s*:\s*""([^""]+)""", RegexOptions.Compiled);
-        private static readonly Regex GmcmPagePattern = new(@"layout\.Page\(\s*""([^""]+)""", RegexOptions.Compiled);
-        private static readonly Regex GmcmLinkPattern = new(@"\.Link\(\s*""([^""]+)""", RegexOptions.Compiled);
-        private static readonly Regex GmcmSectionPattern = new(@"(?:^|[\s.;])page\.Section\(\s*""([^""]+)""", RegexOptions.Compiled);
+        private static readonly Regex GmcmOptionIdPattern = new(@"optionId\s*:\s*""([^""]+)""|\.Action\(\s*""([^""]+)""", RegexOptions.Compiled);
+        private static readonly Regex GmcmElementPattern = new(@"\.(Page|Link|Section|SubHeader|Paragraph)\(\s*""([^""]+)""", RegexOptions.Compiled);
+        private static readonly Regex GmcmLiteralKeyPattern = new(@"""(config\.[A-Za-z0-9._-]+)""", RegexOptions.Compiled);
+        private static readonly Regex GmcmLinksPattern = new(@"\.Links\(([^;]*)\);", RegexOptions.Compiled);
+        private static readonly Regex QuotedIdPattern = new(@"""([^""]+)""", RegexOptions.Compiled);
+        private static readonly Regex CommentOrStringPattern = new(@"//[^\n]*|/\*[\s\S]*?\*/|""(?:\\.|[^""\\])*""", RegexOptions.Compiled);
 
         // Current prefix for fluent API
         private string _currentPrefix = string.Empty;
@@ -87,7 +89,8 @@ namespace Mikew.NestCore.Helpers
             var result = translation.ToString();
             
             // Cache the result
-            _cache[key] = result;
+            if (!IsMissingKey(result, key))
+                _cache[key] = result;
             return result;
         }
 
@@ -128,27 +131,7 @@ namespace Mikew.NestCore.Helpers
         /// <returns>The translated string or default value.</returns>
         public string GetOrDefault(string key, string defaultValue)
         {
-            if (string.IsNullOrEmpty(key))
-                return defaultValue;
-
-            RecordKey(key);
-            
-            // Check cache first
-            if (_cache.TryGetValue(key, out var cached))
-                return cached;
-
-            var translation = _helper.Translation.Get(key);
-            var result = translation.ToString();
-            
-            // Check if it's a missing key (returns key itself or has placeholder)
-            if (IsMissingKey(result, key))
-            {
-                _cache[key] = defaultValue;
-                return defaultValue;
-            }
-            
-            _cache[key] = result;
-            return result;
+            return TryGet(key, out var result) ? result : defaultValue;
         }
 
         /// <summary>
@@ -189,7 +172,6 @@ namespace Mikew.NestCore.Helpers
             if (IsMissingKey(result, key))
             {
                 result = string.Empty;
-                _cache[key] = string.Empty;
                 return false;
             }
             
@@ -391,7 +373,8 @@ namespace Mikew.NestCore.Helpers
             // SMAPI returns the key itself when not found
             // Also check for common missing key patterns
             return result == key || 
-                   result.StartsWith("[MISSING:") ||
+                   result.StartsWith("[MISSING:", StringComparison.Ordinal) ||
+                   result.StartsWith("(no translation:", StringComparison.OrdinalIgnoreCase) ||
                    string.IsNullOrWhiteSpace(result);
         }
 
@@ -402,7 +385,7 @@ namespace Mikew.NestCore.Helpers
         {
             if (!string.IsNullOrEmpty(key))
             {
-                _usedKeys[key.ToLower()] = key;
+                _usedKeys[key] = key;
             }
         }
 
@@ -411,84 +394,33 @@ namespace Mikew.NestCore.Helpers
         #region i18n File Management
 
         /// <summary>
-        /// Checks and cleans up i18n keys - removes unused, adds missing.
+        /// Reports missing observed keys without modifying translation files.
+        /// A key not observed in the current session is not necessarily unused.
         /// </summary>
-        /// <param name="log">The logger for output.</param>
-        /// <param name="verbose">Whether to log all changes.</param>
         public void Checki18nKeys(ILog log, bool verbose = false)
         {
             var i18nJson = ReadJson();
-            var lowerUsedKeys = _usedKeys.Keys.Select(k => k.ToLower()).ToHashSet();
-
-            // Remove unused keys
-            var removedCount = 0;
-            foreach (var key in i18nJson.Keys.ToList())
+            var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in i18nJson)
             {
-                if (!lowerUsedKeys.Contains(key.ToLower()))
-                {
-                    i18nJson.Remove(key);
-                    removedCount++;
-                    if (verbose)
-                        log.Log($"Removed unused key \"{key}\" from {EnI18n}", LogLevel.Info);
-                }
+                if (!keys.TryAdd(entry.Key, entry.Value))
+                    log.Log($"Duplicate observed i18n default key: {entry.Key}", LogLevel.Warn);
             }
+            var missing = _usedKeys.Values
+                .Where(key => !keys.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))
+                .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
-            // Add missing keys
-            var addedCount = 0;
-            foreach (var key in _usedKeys.Values)
-            {
-                var lowerKey = key.ToLower();
-                if (!i18nJson.Keys.Any(k => k.ToLower() == lowerKey))
-                {
-                    // Try to find similar key for default
-                    i18nJson[key] = GetDefaultValue(key);
-                    addedCount++;
-                    if (verbose)
-                        log.Log($"Added missing key \"{key}\" to {EnI18n}", LogLevel.Info);
-                }
-            }
+            foreach (var key in missing)
+                log.Log($"Missing or empty observed i18n key: {key}", LogLevel.Warn);
 
-            // Log summary
-            if (removedCount > 0 || addedCount > 0)
-            {
-                log.Log($"i18n cleanup: Removed {removedCount} unused, Added {addedCount} missing keys", 
-                    LogLevel.Info);
-            }
-
-            WriteJson(i18nJson);
-        }
-
-        /// <summary>
-        /// Gets a reasonable default value for a key.
-        /// </summary>
-        private string GetDefaultValue(string key)
-        {
-            // Convert key to readable default: "object.WildEgg.name" -> "Wild Egg Name"
-            var parts = key.Split('.');
-            if (parts.Length > 0)
-            {
-                var last = parts[^1];
-                return System.Text.RegularExpressions.Regex.Replace(last, 
-                    "([a-z])([A-Z])", "$1 $2");
-            }
-            return key;
+            if (verbose)
+                log.Log($"Observed {_usedKeys.Count} translation keys; {keys.Count} default keys present.", LogLevel.Info);
+            log.Log($"i18n audit: {missing.Count} missing or empty observed keys (read-only).", LogLevel.Info);
         }
 
         private Dictionary<string, string> ReadJson()
-        {
-            var i18nJson = _helper.Data.ReadJsonFile<Dictionary<string, string>>(EnI18n);
-            if (i18nJson == null)
-            {
-                WriteJson(new Dictionary<string, string>());
-                i18nJson = _helper.Data.ReadJsonFile<Dictionary<string, string>>(EnI18n);
-            }
-            return i18nJson ?? new Dictionary<string, string>();
-        }
-
-        private void WriteJson(Dictionary<string, string> data)
-        {
-            _helper.Data.WriteJsonFile(EnI18n, data);
-        }
+            => _helper.Data.ReadJsonFile<Dictionary<string, string>>(EnI18n) ?? new();
 
         #endregion
 
@@ -502,21 +434,7 @@ namespace Mikew.NestCore.Helpers
         /// <returns>Translated string or debug wrapper.</returns>
         public string GetWithDebug(string key)
         {
-            RecordKey(key);
-            
-            if (_cache.TryGetValue(key, out var cached))
-                return cached;
-
-            var translation = _helper.Translation.Get(key);
-            var result = translation.ToString();
-            
-            if (IsMissingKey(result, key))
-            {
-                result = $"[MISSING: {key}]";
-            }
-            
-            _cache[key] = result;
-            return result;
+            return TryGet(key, out var result) ? result : $"[MISSING: {key}]";
         }
 
         /// <summary>
@@ -531,7 +449,8 @@ namespace Mikew.NestCore.Helpers
             foreach (var key in _usedKeys.Values)
             {
                 var value = GetString(key);
-                var isMissing = i18nJson.Keys.All(k => k.ToLower() != key.ToLower());
+                var isMissing = !i18nJson.Any(kvp => string.Equals(kvp.Key, key, StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(kvp.Value));
                 result[key] = (value, isMissing);
             }
             
@@ -700,6 +619,9 @@ namespace Mikew.NestCore.Helpers
 
                 foreach (var prop in doc.RootElement.EnumerateObject())
                 {
+                    if (map.ContainsKey(prop.Name))
+                        issues.Add(new MissingValueEntry(prop.Name, $"duplicate key in {fileName}"));
+
                     if (prop.Value.ValueKind == JsonValueKind.String)
                     {
                         var value = prop.Value.GetString() ?? string.Empty;
@@ -765,44 +687,37 @@ namespace Mikew.NestCore.Helpers
                     continue;
                 }
 
+                // Inspect consumer GMCM files and NestCore's own registration entry.
+                // Do not interpret shared DSL code or comments as consumer references.
+                var relative = Path.GetRelativePath(modDir, file);
+                if (!relative.Contains("gmcm", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(relative, "ModEntry.cs", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                text = CommentOrStringPattern.Replace(text, match => match.Value.StartsWith('"') ? match.Value : string.Empty);
+
                 foreach (Match match in GmcmOptionIdPattern.Matches(text))
                 {
-                    var id = match.Groups[1].Value;
-                    if (string.IsNullOrWhiteSpace(id))
-                        continue;
-
+                    var id = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
                     keys.Add($"config.{id}.name");
                     keys.Add($"config.{id}.description");
                 }
 
-                foreach (Match match in GmcmPagePattern.Matches(text))
+                foreach (Match match in GmcmElementPattern.Matches(text))
                 {
-                    var pageId = match.Groups[1].Value;
-                    if (string.IsNullOrWhiteSpace(pageId))
-                        continue;
-
-                    keys.Add($"config.page.{pageId}.name");
-                    keys.Add($"config.page.{pageId}.description");
+                    var method = match.Groups[1].Value;
+                    var id = match.Groups[2].Value;
+                    var kind = method is "Page" or "Link" ? "page" : method.ToLowerInvariant();
+                    var suffix = kind == "page" ? "name" : "text";
+                    keys.Add($"config.{kind}.{id}.{suffix}");
                 }
 
-                foreach (Match match in GmcmLinkPattern.Matches(text))
-                {
-                    var pageId = match.Groups[1].Value;
-                    if (string.IsNullOrWhiteSpace(pageId))
-                        continue;
+                foreach (Match match in GmcmLiteralKeyPattern.Matches(text))
+                    keys.Add(match.Groups[1].Value);
 
-                    keys.Add($"config.page.{pageId}.name");
-                }
-
-                foreach (Match match in GmcmSectionPattern.Matches(text))
-                {
-                    var sectionId = match.Groups[1].Value;
-                    if (string.IsNullOrWhiteSpace(sectionId))
-                        continue;
-
-                    keys.Add($"config.section.{sectionId}.text");
-                    keys.Add($"config.section.{sectionId}.description");
-                }
+                foreach (Match batch in GmcmLinksPattern.Matches(text))
+                    foreach (Match match in QuotedIdPattern.Matches(batch.Groups[1].Value))
+                        keys.Add($"config.page.{match.Groups[1].Value}.name");
             }
 
             return keys;

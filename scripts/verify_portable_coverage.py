@@ -19,7 +19,7 @@ from verify_dotnet_trx import inspect_trx, TrxError
 SUITES = {
     "RoosterControl.PureTests": (21, "RoosterControl/Application/Produces/RandomGroupProduceResolver.cs"),
     "EggsInWild.AnimalNotes.Tests": (8, "EggsInWild/Application/AnimalNotes/AnimalNoteIds.cs"),
-    "LetMeHatch.Portable.Tests": (38, "LetMeHatch/Core/Cloning/CloneIdService.cs"),
+    "LetMeHatch.Portable.Tests": (50, "LetMeHatch/Core/Cloning/CloneIdService.cs"),
     "RoosterControl.Compat.Portable.Tests": (17, "RoosterControl/Application/Compat/CompatCatalogPolicy.cs"),
     "EggsInWild.Portable.Tests": (3, "EggsInWild/Application/Spawning/Diagnostics/TileSearchHistogram.cs"),
 }
@@ -47,7 +47,7 @@ def production_files(repo: Path, suite: str) -> set[str]:
             raise CoverageError(f"Nonliteral Compile Include: {include}")
         path = (folder / include.replace("\\", "/")).resolve()
         rel = path.relative_to(repo.resolve()).as_posix()
-        if rel.startswith(("RoosterControl/", "EggsInWild/", "LetMeHatch/")):
+        if rel.startswith(("RoosterControl/", "EggsInWild/", "LetMeHatch/", "NestCore/")):
             if not path.is_file() or path.suffix != ".cs":
                 raise CoverageError(f"Missing production source: {rel}")
             files.add(rel)

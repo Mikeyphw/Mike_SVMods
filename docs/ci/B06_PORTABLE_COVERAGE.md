@@ -47,3 +47,7 @@ their existing project references and must still run in a licensed
 game/SMAPI environment.
 
 B09 adds 19 texture-policy/clone-ID/cache-invalidation cases to the LetMeHatch portable project (new minimum 38 per host). Its locked package graph and the historical native test gates are unchanged.
+
+B11 adds 12 game-independent NestCore ID/scheduler regression cases to the
+existing locked LetMeHatch portable suite (minimum 50 per host), without
+changing package locks or the historical native test gates.

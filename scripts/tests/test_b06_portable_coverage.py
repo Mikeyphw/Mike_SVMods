@@ -15,6 +15,8 @@ PROJECTS = {
         "Tests/LetMeHatch.Tests/CloneObjectTexturePolicyTests.cs",
         "Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs",
         "Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs",
+        "Tests/NestCore.Tests/GmcmFieldIdsTests.cs",
+        "Tests/NestCore.Tests/NextTickQueueTests.cs",
     },
     "RoosterControl.Compat.Portable.Tests": {
         "Tests/RoosterControl.Compat.Portable.Tests/CompatPolicyTests.cs",
@@ -23,7 +25,7 @@ PROJECTS = {
         "Tests/EggsInWild.Tests/TileSearchHistogramTests.cs",
     },
 }
-MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 38, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 17}
+MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 50, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 17}
 
 
 def packages(root):
