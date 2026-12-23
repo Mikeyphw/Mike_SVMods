@@ -53,7 +53,9 @@ namespace LetMeHatch
 
             _configProvider.ConfigUpdated += (_, cfg) =>
             {
-                InitializeStaticFields(Monitor, helper, ModManifest, cfg);
+                // Keep the asset handler already captured by the active content pipeline.
+                Config = cfg;
+                LoggerHelper = new Logger(Monitor, cfg);
                 DynamicCloneObjectTextureLoader.ClearCache();
             };
 

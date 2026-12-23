@@ -30,6 +30,8 @@
 - Remove legacy loader from pipeline.
 
 ## Phase 8 — Finalize migration + expand coverage
+
+B09 implements Phase 8–9 source changes; see [texture migration audit](TEXTURE_MIGRATION.md) for the test matrix and pending game qualification.
 1. Remove legacy cloned-items sheet plumbing (asset-load hook + adapter + legacy handler).
 2. Route fertilized eggs through dynamic texture assets (SpriteIndex=0).
 3. Implement tint precedence: config override → clone CustomFields hex → tag fallback.

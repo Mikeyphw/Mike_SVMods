@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using LetMeHatch.Core.ClonePipeline;
 using LetMeHatch.Infrastructure.ClonePipeline;
@@ -24,14 +23,15 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
     private readonly string _prefixLower;
     private readonly int _prefixLen;
 
-    private static readonly ConcurrentDictionary<string, Texture2D> Cache = new(StringComparer.Ordinal);
+    // SMAPI owns the returned textures; keep only names for explicit invalidation.
+    private static readonly CloneTextureInvalidationTracker LoadedAssets = new();
 
     public DynamicCloneObjectTextureLoader(string modUniqueId)
     {
         if (string.IsNullOrWhiteSpace(modUniqueId))
             throw new ArgumentException("Mod unique id must be non-empty.", nameof(modUniqueId));
 
-        _prefixLower = $"mods/{modUniqueId.ToLowerInvariant()}/objects/clones/";
+        _prefixLower = CloneObjectTexturePolicy.AssetPrefix(modUniqueId).ToLowerInvariant();
         _prefixLen = _prefixLower.Length;
     }
 
@@ -59,7 +59,7 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
     public string DebugGates => "assetNameLower starts with mods/<uniqueid>/objects/clones/.";
 
     private bool CanLoad(string assetNameLower, AssetRequestedEventArgs e)
-        => assetNameLower.StartsWith(_prefixLower, StringComparison.Ordinal);
+        => assetNameLower.Length > _prefixLen && assetNameLower.StartsWith(_prefixLower, StringComparison.Ordinal);
 
     private void Load(string assetNameLower, AssetRequestedEventArgs e)
     {
@@ -70,55 +70,61 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
         var cloneId = fullName.Substring(_prefixLen);
 
         e.LoadFrom(
-            () => Cache.GetOrAdd(cloneId, static id => BuildTexture(id)),
+            () =>
+            {
+                var texture = BuildTexture(cloneId);
+                LoadedAssets.Track(fullName);
+                return texture;
+            },
             AssetLoadPriority.Exclusive
         );
     }
 
-    public static void ClearCache() => Cache.Clear();
+    public static void ClearCache()
+        => LoadedAssets.Invalidate(
+            name => ModEntry.HelperInstance.GameContent.InvalidateCache(name),
+            (name, ex) => LogWarn($"Could not invalidate clone texture '{name}': {ex.Message}"));
 
-    public static int CacheCount => Cache.Count;
+    public static int CacheCount => LoadedAssets.Count;
 
     public static string[] GetCacheKeys(int maxKeys)
     {
         if (maxKeys <= 0) return Array.Empty<string>();
-
-        var keys = new List<string>(capacity: Math.Min(maxKeys, Cache.Count));
-        foreach (var key in Cache.Keys)
-        {
-            keys.Add(key);
-            if (keys.Count >= maxKeys)
-                break;
-        }
-
-        return keys.ToArray();
+        var keys = LoadedAssets.GetNames();
+        var count = Math.Min(maxKeys, keys.Length);
+        var prefix = CloneObjectTexturePolicy.AssetPrefix(ModEntry.ModManifestInstance.UniqueID);
+        var result = new string[count];
+        for (var i = 0; i < count; i++)
+            result[i] = keys[i][prefix.Length..];
+        return result;
     }
 
     private static Texture2D BuildTexture(string cloneId)
     {
+        if (Game1.objectData is null)
+            return CreateTransparentTexture();
         Game1.objectData.TryGetValue(cloneId, out var cloneData);
 
-        if (!CloneIdService.TryParseCloneId(cloneId, out var animalKey, out var originalItemId, out _))
+        if (!CloneIdService.TryParseCloneId(cloneId, out var animalKey, out var originalItemId, out var suffix))
         {
             LogWarn($"Not a recognized clone id: {cloneId}. Using transparent fallback texture.");
             return CreateTransparentTexture();
         }
 
-        if (!Game1.objectData.TryGetValue(originalItemId, out var originalData))
+        if (!Game1.objectData.TryGetValue(originalItemId, out var originalData) || originalData is null)
         {
             LogWarn($"Original object not found: {originalItemId} (from clone {cloneId}). Using transparent fallback texture.");
             return CreateTransparentTexture();
         }
 
         var sourceTexture = LoadOriginalTextureWithFallback(originalData.Texture, cloneId, originalItemId);
-        var pixels = CropSprite(sourceTexture, originalData.SpriteIndex, cloneId, originalItemId);
-
-        // If the flag is disabled, return the original sprite colors (still served through the dynamic asset path).
-        if (!ModEntry.Config.UseDynamicCloneTextures)
-            return ToTexture(pixels);
+        if (sourceTexture.Texture is null)
+            return CreateTransparentTexture();
+        var pixels = CropSprite(sourceTexture.Texture, originalData.SpriteIndex, cloneId, originalItemId);
 
         var mode = ModEntry.Config.DynamicCloneTintMode;
-        if (mode == DynamicCloneTintMode.None)
+        if (!CloneObjectTexturePolicy.ShouldTint(ModEntry.Config.UseDynamicCloneTextures, mode,
+            ModEntry.Config.ColorClonedMilk, suffix))
             return ToTexture(pixels);
 
         var tint = ResolveTint(cloneId, animalKey, originalItemId, cloneData, originalData);
@@ -126,15 +132,15 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
         return ToTexture(pixels);
     }
 
-    private static Texture2D LoadOriginalTextureWithFallback(string? textureName, string cloneId, string originalItemId)
+    private static (Texture2D? Texture, string Name) LoadOriginalTextureWithFallback(string? textureName, string cloneId, string originalItemId)
     {
-        foreach (var candidate in GetTextureLoadCandidates(textureName))
+        foreach (var candidate in CloneObjectTexturePolicy.TextureCandidates(textureName))
         {
             try
             {
                 var texture = Game1.content.Load<Texture2D>(candidate);
                 if (texture is not null)
-                    return texture;
+                    return (texture, candidate);
             }
             catch (Exception ex)
             {
@@ -146,27 +152,15 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
             $"Failed to load texture '{textureName ?? "<null>"}' for clone '{cloneId}' (original {originalItemId}). " +
             "Falling back to transparent texture."
         );
-        return CreateTransparentTexture();
+        return (null, "<transparent fallback>");
     }
 
-    private static IEnumerable<string> GetTextureLoadCandidates(string? textureName)
+    internal static (string TextureName, string Crop) DescribeSource(ObjectData original, string cloneId, string originalItemId)
     {
-        if (!string.IsNullOrWhiteSpace(textureName))
-        {
-            yield return textureName;
-
-            var slashIndex = textureName.IndexOf('/');
-            if (slashIndex > 0 && !char.IsUpper(textureName[0]))
-            {
-                var normalized = char.ToUpperInvariant(textureName[0]) + textureName[1..];
-                if (!string.Equals(normalized, textureName, StringComparison.Ordinal))
-                    yield return normalized;
-            }
-        }
-
-        const string defaultTexture = "Maps/springobjects";
-        yield return defaultTexture;
-        yield return "Maps/SpringObjects";
+        var source = LoadOriginalTextureWithFallback(original.Texture, cloneId, originalItemId);
+        var crop = source.Texture is null ? null
+            : CloneObjectTexturePolicy.Crop(source.Texture.Width, source.Texture.Height, original.SpriteIndex);
+        return (source.Name, crop is { } rect ? $"{rect.X},{rect.Y},16,16 (index={rect.Index})" : "<none>");
     }
 
     private static Texture2D ToTexture(Color[] pixels)
@@ -197,29 +191,14 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
         ObjectData? cloneData,
         ObjectData originalData)
     {
-        // 1) Config override by original object id.
-        if (ModEntry.Config.EggColors_ColorObject.TryGetValue(originalItemId, out var cfgColor))
-            return (cfgColor, "config.override");
-
-        // 2) Saved per-animal mapping (legacy LMH behavior).
+        Color? configColor = ModEntry.Config.EggColors_ColorObject.TryGetValue(originalItemId, out var cfgColor)
+            && cfgColor != Color.Transparent ? cfgColor : null;
         var saved = ModEntry.CurrentAssetManager?.SavedColors;
-        if (saved is not null
-            && saved.ItemColors.TryGetValue(animalKey, out var savedHex)
-            && TryParseHexColor(savedHex, out var savedColor))
-        {
-            return (savedColor, "save.per_animal");
-        }
-
-        // 3) Clone custom field hex.
-        var hex = TryGetCloneHexColor(cloneData);
-        if (TryParseHexColor(hex, out var parsed))
-            return (parsed, "clone.custom_field");
-
-        // 4) Context tags fallback.
-        var tags = cloneData?.ContextTags ?? originalData.ContextTags;
-        var resolver = new ColorResolver();
-        var resolved = resolver.Resolve(new ColorResolutionContext(Key: cloneId, SeedKey: cloneId, ContextTags: tags));
-        return (resolved, "context_tags");
+        Color? savedColor = saved?.ItemColors is not null && saved.ItemColors.TryGetValue(animalKey, out var savedHex)
+            ? ParseColor(savedHex) : null;
+        return CloneObjectTexturePolicy.ResolveTint(configColor, savedColor, ParseColor(TryGetCloneHexColor(cloneData)),
+            () => new ColorResolver().Resolve(new ColorResolutionContext(Key: cloneId, SeedKey: cloneId,
+                ContextTags: cloneData?.ContextTags ?? originalData.ContextTags)));
     }
 
     private static string TryGetCloneHexColor(ObjectData? cloneData)
@@ -230,53 +209,24 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
         return cloneData.CustomFields.TryGetValue("ClonedColor", out var v) ? (v ?? string.Empty) : string.Empty;
     }
 
-    private static bool TryParseHexColor(string hex, out Color color)
-    {
-        color = default;
-        if (string.IsNullOrWhiteSpace(hex))
-            return false;
-
-        var h = hex.Trim();
-        if (h.StartsWith("#", StringComparison.Ordinal))
-            h = h.Substring(1);
-
-        if (h.Length != 6)
-            return false;
-
-        if (!int.TryParse(h.Substring(0, 2), System.Globalization.NumberStyles.HexNumber, null, out var r))
-            return false;
-        if (!int.TryParse(h.Substring(2, 2), System.Globalization.NumberStyles.HexNumber, null, out var g))
-            return false;
-        if (!int.TryParse(h.Substring(4, 2), System.Globalization.NumberStyles.HexNumber, null, out var b))
-            return false;
-
-        color = new Color(r, g, b);
-        return true;
-    }
+    private static Color? ParseColor(string? hex)
+        => CloneObjectTexturePolicy.ParseHex(hex) is { } rgb ? new Color(rgb.R, rgb.G, rgb.B) : null;
 
     private static Color[] CropSprite(Texture2D texture, int spriteIndex, string cloneId, string originalItemId)
     {
-        const int tileSize = 16;
-        var columns = Math.Max(1, texture.Width / tileSize);
-        var rows = Math.Max(1, texture.Height / tileSize);
-        var maxSprites = columns * rows;
-        if (maxSprites <= 0)
-            return new Color[tileSize * tileSize];
-
-        var clampedSpriteIndex = Math.Clamp(spriteIndex, 0, maxSprites - 1);
-        if (clampedSpriteIndex != spriteIndex)
+        const int tileSize = CloneObjectTexturePolicy.TileSize;
+        var data = new Color[tileSize * tileSize];
+        var crop = CloneObjectTexturePolicy.Crop(texture.Width, texture.Height, spriteIndex);
+        if (crop is not { } rect)
         {
-            LogTrace(
-                $"Sprite index {spriteIndex} out of range for clone '{cloneId}' (original {originalItemId}) " +
-                $"on texture {texture.Width}x{texture.Height}; clamped to {clampedSpriteIndex}."
-            );
+            LogWarn($"Source texture is too small for clone '{cloneId}' (original {originalItemId}).");
+            return data;
         }
 
-        var x = (clampedSpriteIndex % columns) * tileSize;
-        var y = (clampedSpriteIndex / columns) * tileSize;
+        if (rect.Index != spriteIndex)
+            LogTrace($"Sprite index {spriteIndex} out of range for clone '{cloneId}' (original {originalItemId}); clamped to {rect.Index}.");
 
-        var data = new Color[tileSize * tileSize];
-        texture.GetData(0, new Rectangle(x, y, tileSize, tileSize), data, 0, data.Length);
+        texture.GetData(0, new Rectangle(rect.X, rect.Y, tileSize, tileSize), data, 0, data.Length);
         return data;
     }
 

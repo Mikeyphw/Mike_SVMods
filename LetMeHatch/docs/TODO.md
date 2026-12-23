@@ -1,7 +1,8 @@
 # LetMeHatch TODO
 
-- [ ] Phase 8: finalize dynamic textures migration
-- [ ] Phase 9: legacy cleanup + tint parity + cache invalidation
+- [x] Phase 8: finalize dynamic textures migration (B09 implementation)
+- [x] Phase 9: legacy cleanup + tint parity + cache invalidation (B09 implementation)
+- [ ] Phase 8–9: game-dependent build and in-game qualification ([B09 audit](TEXTURE_MIGRATION.md))
 - [x] Gate LetMeHatch dev-only code behind `LMH_DEV` (built via `dotnet build -c Dev`).
 - [x] Phase 10: tint modes + clone texture diagnostics
 - [x] Phase 11: no-behavior-change cleanup + NestCore-first loader refactor

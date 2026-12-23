@@ -335,10 +335,8 @@ namespace LetMeHatch.Cloning
                 cloneItemType,
                 color
             );
-            // Route cloned items through dynamic per-clone texture assets.
+            // TextureManager assigned the dynamic asset and recorded the machine mapping.
             var cloneId = _cloningHelper.GetClonedItemID(animalKey, originalItemID, cloneItemType, itemType);
-            clonedItemData.Texture = $"Mods/{ModEntry.ModManifestInstance.UniqueID}/Objects/Clones/{cloneId}";
-            clonedItemData.SpriteIndex = 0;
 
             return new(cloneId, clonedItemData);
 }
@@ -604,25 +602,13 @@ namespace LetMeHatch.Cloning
                     x => true
                 );
             }
-            string color;
-            if (config.EggColors_ColorObject.TryGetValue(originalEggID, out var forced) && forced != Color.Transparent)
-            {
-                color = ColorToHex(forced);
-            }
-            else
-            {
-                color = colorControl.GetColor(
-                    originalEggID,
-                    animalString,
-                    config.LinkAnimalColorToEgg,
-                    config.EggColors[originalEggID]
-                );
-            } /*
-			if(animalKey == "Olive Egger")
-			{
-				SavedColors.EggColors[animalKey] = colorControl.GetRandomHexCodeFromPalettes(Monitor,
-				new Dictionary<string, bool>{{"green", true}}, new Dictionary<string, bool>{{"dark", }})
-			}*/
+            // Config overrides are live texture choices, not persistent per-animal palette colors.
+            var color = colorControl.GetColor(
+                originalEggID,
+                animalString,
+                config.LinkAnimalColorToEgg,
+                config.EggColors[originalEggID]
+            );
             if (config.ChangeEggColors)
             {
                 savedColors.ItemColors[animalKey] = color;

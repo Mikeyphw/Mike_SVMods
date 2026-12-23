@@ -39,3 +39,5 @@ See the B07 workflow run for exact hosted results. The workflow succeeds only
 when both hosts actually collect and validate all four suites.
 
 B08 extends this existing workflow with the fifth suite, `RoosterControl.Compat.Portable.Tests` (minimum 17 executions per host), using the same locked collector and production-source evidence checks. The original four suites and their minimum counts are unchanged.
+
+B09 raises the LetMeHatch portable suite minimum from 19 to 38 and collects coverage for the linked texture policy and invalidation tracker on both hosts.

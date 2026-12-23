@@ -45,3 +45,5 @@ This is non-release, source-linked test coverage, not SMAPI/game assembly,
 device or release qualification. Remaining game-dependent tests retain
 their existing project references and must still run in a licensed
 game/SMAPI environment.
+
+B09 adds 19 texture-policy/clone-ID/cache-invalidation cases to the LetMeHatch portable project (new minimum 38 per host). Its locked package graph and the historical native test gates are unchanged.

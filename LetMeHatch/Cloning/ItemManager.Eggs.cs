@@ -72,19 +72,17 @@ namespace LetMeHatch.Cloning
         )
         {
             var clonedEggID = _cloningHelper.GetFertilizedClonedEggID(animalKey, originalEggID);
-            /*eggID = IsClonedEgg(eggID)
-                      ? GetOriginalEggAndAnimalID(eggID, false).OriginalEggID
-                      : eggID;*/
             var clonedEggData = CreateEggData(originalEggData, animalKey, originalEggID);
             HandleContextTags(clonedEggData, originalEggData, originalEggID);
             if (CloningHelper.IsClonedEgg(originalEggID))
             {
-                SetCustomFields(
-                    clonedEggData,
-                    clonedEggData.CustomFields["animal"],
-                    originalEggID,
-                    clonedEggData.CustomFields[CustomFieldColorKey]
-                );
+                var sourceAnimal = clonedEggData.CustomFields.TryGetValue("animal", out var existingAnimal)
+                    && !string.IsNullOrWhiteSpace(existingAnimal) ? existingAnimal : animalKey;
+                Core.Cloning.CloneIdService.TryParseCloneId(originalEggID, out _, out var sourceId, out _);
+                var color = clonedEggData.CustomFields.TryGetValue(CustomFieldColorKey, out var existingColor)
+                    && Core.Cloning.CloneObjectTexturePolicy.ParseHex(existingColor) is not null ? existingColor
+                    : GetColorFromTags(originalEggData.ContextTags) ?? FindColor(clonedEggData, sourceAnimal, sourceId);
+                SetCustomFields(clonedEggData, sourceAnimal, originalEggID, color);
             }
             else
             {
@@ -103,7 +101,8 @@ namespace LetMeHatch.Cloning
             clonedEggData.ContextTags =
                 originalEggData.ContextTags != null ? new(originalEggData.ContextTags) : new();
             clonedEggData.ContextTags.Remove("cloned_egg");
-            clonedEggData.ContextTags.Add("fertilized_egg");
+            if (!clonedEggData.ContextTags.Contains("fertilized_egg"))
+                clonedEggData.ContextTags.Add("fertilized_egg");
             clonedEggData.CustomFields =
                 originalEggData.CustomFields != null ? new(originalEggData.CustomFields) : new();
             clonedEggData.CustomFields["originalEgg"] = originalEggID;
@@ -122,13 +121,16 @@ namespace LetMeHatch.Cloning
             clonedEggData.ContextTags =
                 originalEggData.ContextTags == null
                     ? new()
-                    : originalEggData.ContextTags.Where(s => !s.StartsWith("color_")).ToList();
+                    : originalEggData.ContextTags.Where(s => !s.StartsWith("color_") && s != "cloned_egg").ToList();
+            if (!clonedEggData.ContextTags.Contains("fertilized_egg"))
+                clonedEggData.ContextTags.Add("fertilized_egg");
             clonedEggData.CustomFields = new()
             {
                 ["animal"] = animalKey,
                 ["originalEgg"] = originalEggID
             };
             color ??= FindColor(clonedEggData, animalKey, originalEggID);
+            clonedEggData.CustomFields[CustomFieldColorKey] = color;
 
             clonedEggData.CustomFields["JollyLlama.PrismaticValleyFramework/Color"] =
                 "Custom Palette";
@@ -178,13 +180,14 @@ namespace LetMeHatch.Cloning
             {
                 ["animal"] = animalKey,
                 ["originalEgg"] = eggID,
+                [CustomFieldColorKey] = color,
                 ["JollyLlama.PrismaticValleyFramework/Color"] = "Custom Palette",
                 ["JollyLlama.PrismaticValleyFramework/Palette"] =
                     Colors.GenerateGlowingColorGradient(color, 3)
             };
         }
 
-        private string? GetColorFromTags(List<string> contextTags)
+        private string? GetColorFromTags(List<string>? contextTags)
         {
             if (contextTags == null)
             {

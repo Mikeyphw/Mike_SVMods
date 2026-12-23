@@ -109,7 +109,6 @@ public sealed partial class LmhCoordinator
 
         _invalidation.Request(AssetNames.FarmAnimals);
         _invalidation.Request(AssetNames.Objects);
-        _invalidation.Request(AssetNames.SpringObjects);
     }
 
     public void OnDayEnding(object? sender, DayEndingEventArgs e)
@@ -207,6 +206,7 @@ public sealed partial class LmhCoordinator
             return;
         }
 
+        DynamicCloneObjectTextureLoader.ClearCache();
         _assetPipeline.RequestInvalidateAll();
 
         LogScopedHelper.Log(_log, ScopedLogCatalog.ModLthteCategory.ContentPipeline, "Invalidated caches for all registered content handlers.", LogLevel.Info);
@@ -322,7 +322,6 @@ private void InitializeAssetEditor()
 
     _assetManager = new GameAssetManager(_wildEggs, _roosterControl);
     ModEntry.CurrentAssetManager = _assetManager;
-    _assetManager.TextureManager.SetUpModAssets();
 
     _app = new LmhApplicationServices(
         new GameRandomProvider(),
@@ -618,7 +617,9 @@ public void DebugCloneTexturePreview(string cloneId)
         cloneData,
         original);
 
-    var assetKey = $"Mods/{ModEntry.ModManifestInstance.UniqueID}/Objects/Clones/{cloneId}";
+    var assetKey = Core.Cloning.CloneObjectTexturePolicy.AssetName(ModEntry.ModManifestInstance.UniqueID, cloneId);
+    var source = DynamicCloneObjectTextureLoader.DescribeSource(original, cloneId, originalItemId);
+    _log.Log($"[clone texture preview] sourceTexture={source.TextureName} crop={source.Crop}", LogLevel.Info);
 
     _log.Log($"[clone texture preview] cloneId={cloneId}", LogLevel.Info);
     _log.Log($"[clone texture preview] originalItemId={originalItemId} name={original.DisplayName ?? original.Name}", LogLevel.Info);
@@ -658,7 +659,7 @@ public void DebugCloneTextureHealthcheck(string countArg)
 
     var ok = 0;
     var fail = 0;
-    var assetPrefix = $"Mods/{ModEntry.ModManifestInstance.UniqueID}/Objects/Clones/";
+    var assetPrefix = Core.Cloning.CloneObjectTexturePolicy.AssetPrefix(ModEntry.ModManifestInstance.UniqueID);
 
     foreach (var cloneId in cloneIds)
     {

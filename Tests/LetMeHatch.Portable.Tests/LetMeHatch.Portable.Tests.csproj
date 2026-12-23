@@ -17,6 +17,9 @@
     <Compile Include="../../LetMeHatch/Core/Breeding/CoopBreedingIndex.cs" Link="LetMeHatch/Core/Breeding/CoopBreedingIndex.cs" />
     <Compile Include="../../LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpDtos.cs" Link="LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpDtos.cs" />
     <Compile Include="../../LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpJson.cs" Link="LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpJson.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/CloneObjectTexturePolicy.cs" Link="LetMeHatch/Core/Cloning/CloneObjectTexturePolicy.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/CloneTextureInvalidationTracker.cs" Link="LetMeHatch/Core/Cloning/CloneTextureInvalidationTracker.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/CloneObjectTexturePolicyTests.cs" Link="Tests/LetMeHatch.Tests/CloneObjectTexturePolicyTests.cs" />
     <Compile Include="../../LetMeHatch/Core/Cloning/CloneIdParts.cs" Link="LetMeHatch/Core/Cloning/CloneIdParts.cs" />
     <Compile Include="../../LetMeHatch/Core/Cloning/CloneIdService.cs" Link="LetMeHatch/Core/Cloning/CloneIdService.cs" />
     <Compile Include="../../LetMeHatch/Application/UseCases/CloneIdUseCase.cs" Link="LetMeHatch/Application/UseCases/CloneIdUseCase.cs" />

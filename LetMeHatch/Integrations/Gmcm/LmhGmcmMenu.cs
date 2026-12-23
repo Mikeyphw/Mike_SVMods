@@ -44,7 +44,7 @@ public static class LmhGmcmMenu
             manifest: core.Manifest,
             getConfig: configProvider.Get,
             reset: () => configProvider.Update(cfg => cfg.Reset(), save: true),
-            save: configProvider.Save,
+            save: () => configProvider.Update(_ => { }, save: true),
             translation: core.Translation,
             onSaved: onSaved
         );

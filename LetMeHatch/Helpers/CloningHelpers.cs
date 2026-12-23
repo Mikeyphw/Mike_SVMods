@@ -39,21 +39,8 @@ namespace LetMeHatch.Helpers
         }
 
         public string GetFertilizedClonedEggID(string animalKey, string originalEggID)
-        {
-            if (IsClonedEgg(originalEggID))
-            {
-                return Regex.Replace(originalEggID, @"_Cloned.*Egg$", "_ClonedFertilizedEgg");
-            }
-            else
-            {
-                return GetClonedItemID(
-                    animalKey,
-                    originalEggID,
-                    CloneItemType.Egg,
-                    isFertilized: true
-                );
-            }
-        }
+            => LetMeHatch.Core.Cloning.CloneIdService.GetFertilizedClonedEggId(
+                ModManifestInstance.UniqueID, animalKey, originalEggID);
 
         public bool IsClonedItem(
             string clonedItemID,

@@ -4,18 +4,20 @@
 - [x] Gate LetMeHatch dev-only code behind `LMH_DEV` (built via `dotnet build -c Dev`).
 
 ## Phase 8 — Finalize dynamic textures migration
-- [ ] Remove legacy cloned-items sheet plumbing.
-- [ ] Route fertilized eggs through dynamic texture assets.
-- [ ] Implement tint precedence (config → custom field → tags).
-- [ ] Add cache debug commands and enhance preview.
+- [x] Remove legacy cloned-items sheet plumbing.
+- [x] Route fertilized eggs through dynamic texture assets.
+- [x] Implement tint precedence (config → saved animal → custom field → tags/palette).
+- [x] Add cache debug commands and enhance preview.
 - [ ] `dotnet build` remains green.
 
 ## Phase 9 — Legacy cleanup + tint parity + cache invalidation
-- [ ] Legacy cloned-items sheet load hook removed.
-- [ ] Loader tint precedence matches legacy behavior.
-- [ ] Cache clears on config updates.
-- [ ] No GrayTextures hooks outside TextureManager.
+- [x] Legacy cloned-items sheet load hook removed.
+- [x] Loader tint precedence matches legacy behavior.
+- [x] Cache clears on config updates.
+- [x] Remove GrayTextures hooks and the unused object-sheet implementation.
 - [ ] `dotnet build` remains green.
+
+- [ ] Execute game-dependent build and in-game texture matrix: [B09 texture migration audit](TEXTURE_MIGRATION.md).
 
 ## Phase 10 — Tint modes + clone texture diagnostics
 - [x] Add DynamicCloneTintMode enum + config + GMCM + i18n.
