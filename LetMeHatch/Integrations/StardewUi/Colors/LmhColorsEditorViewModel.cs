@@ -16,6 +16,9 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
     private readonly Action<LmhColorsEditorDraft> _saveDraft;
     private readonly Func<string, Tuple<Texture2D, Rectangle>?>? _loadPreviewSprite;
     private readonly Func<string, Tuple<Texture2D, Rectangle>?>? _loadTilePreviewSprite;
+    private readonly Func<string, Color, Texture2D?, (Tuple<Texture2D, Rectangle>? Sprite, Texture2D? Buffer, string Status)>? _loadDraftClonePreview;
+    private Texture2D? _ownedPreviewBuffer;
+    private string _renderStatus = "Source preview (untinted)";
     private bool _disposed;
     private Texture2D? _observedSwatchTexture;
 
@@ -40,13 +43,15 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
         Func<LmhColorsEditorCatalog> loadCatalog,
         Action<LmhColorsEditorDraft> saveDraft,
         Func<string, Tuple<Texture2D, Rectangle>?>? loadPreviewSprite = null,
-        Func<string, Tuple<Texture2D, Rectangle>?>? loadTilePreviewSprite = null)
+        Func<string, Tuple<Texture2D, Rectangle>?>? loadTilePreviewSprite = null,
+        Func<string, Color, Texture2D?, (Tuple<Texture2D, Rectangle>? Sprite, Texture2D? Buffer, string Status)>? loadDraftClonePreview = null)
     {
         _service = service;
         _loadCatalog = loadCatalog;
         _saveDraft = saveDraft;
         _loadPreviewSprite = loadPreviewSprite;
         _loadTilePreviewSprite = loadTilePreviewSprite;
+        _loadDraftClonePreview = loadDraftClonePreview;
         Reload();
     }
 
@@ -104,9 +109,9 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
         private set => SetPreviewSprite(value);
     }
 
-    // Transparent is the no-override sentinel; the old CPU multiply preserved source alpha.
-    public Color PreviewTint => _selectedOverrideColor == Color.Transparent
-        ? Color.White : new Color(_selectedOverrideColor.R, _selectedOverrideColor.G, _selectedOverrideColor.B);
+    // Both source and rendered clone pixels are already final; never tint again in the view.
+    public Color PreviewTint => Color.White;
+    public string RenderStatus => _renderStatus;
     public bool HasPreviewSprite => PreviewSprite is not null;
     public bool MissingPreviewSprite => !HasPreviewSprite;
 
@@ -344,10 +349,24 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
         if (_disposed || _loadPreviewSprite is null || SelectedOverrideRecord is null)
         {
             PreviewSprite = null;
+            _renderStatus = "";
+            OnPropertyChanged(nameof(RenderStatus));
             return;
         }
 
-        PreviewSprite = _loadPreviewSprite(SelectedOverrideRecord.EggId);
+        if (IsClonedEggMode && _loadDraftClonePreview is not null)
+        {
+            var result = _loadDraftClonePreview(SelectedOverrideRecord.EggId, _selectedOverrideColor, _ownedPreviewBuffer);
+            _ownedPreviewBuffer = result.Buffer;
+            _renderStatus = result.Status;
+            PreviewSprite = result.Sprite;
+        }
+        else
+        {
+            _renderStatus = IsClonedEggMode ? "Committed clone preview" : "Source preview (untinted)";
+            PreviewSprite = _loadPreviewSprite(SelectedOverrideRecord.EggId);
+        }
+        OnPropertyChanged(nameof(RenderStatus));
     }
 
     private void RebuildLists()
@@ -504,13 +523,15 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
         }
     }
 
-    // No GPU ownership: drop the borrowed references after the view has been disposed by B15.
+    // B15 disposes the view first. Only release the single exclusive preview buffer.
     public void Dispose()
     {
         if (_disposed)
             return;
         _disposed = true;
         _previewSprite = null;
+        _ownedPreviewBuffer?.Dispose();
+        _ownedPreviewBuffer = null;
         _observedSwatchTexture = null;
         _overrideRows = Array.Empty<LmhColorOverrideItemViewModel>();
         PaletteGroups = Array.Empty<LmhColorPaletteGroupItemViewModel>();

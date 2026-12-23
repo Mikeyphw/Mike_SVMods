@@ -31,8 +31,24 @@ namespace Microsoft.Xna.Framework.Graphics
         public void DrawString(SpriteFont font, string text, Microsoft.Xna.Framework.Vector2 position,
             Microsoft.Xna.Framework.Color color) { }
     }
-    public class Texture2D
+    public enum SurfaceFormat { Color, Bgra5551 }
+    public class GraphicsDevice { }
+    public class Texture2D : IDisposable
     {
+        public Texture2D() { }
+        public Texture2D(GraphicsDevice device, int width, int height) => (Width, Height) = (width, height);
+        public SurfaceFormat Format { get; set; }
+        public Microsoft.Xna.Framework.Color[] Pixels { get; set; } = Array.Empty<Microsoft.Xna.Framework.Color>();
+        public int Reads { get; private set; }
+        public int Uploads { get; private set; }
+        public void SetData(Microsoft.Xna.Framework.Color[] data) { Uploads++; Pixels = data.ToArray(); }
+        public void GetData(int level, Microsoft.Xna.Framework.Rectangle region, Microsoft.Xna.Framework.Color[] data, int start, int count)
+        {
+            Reads++;
+            for (int y = 0; y < region.Height; y++)
+                Array.Copy(Pixels, (region.Y + y) * Width + region.X, data, start + y * region.Width, region.Width);
+        }
+        public void Dispose() => IsDisposed = true;
         public int Width { get; set; } = 32;
         public int Height { get; set; } = 32;
         public bool IsDisposed { get; set; }
@@ -54,8 +70,16 @@ namespace StardewValley.Menus
 }
 namespace StardewValley
 {
+    public sealed class FakeContent
+    {
+        public readonly Dictionary<string, object> Assets = new(StringComparer.Ordinal);
+        public readonly List<string> Requests = new();
+        public T Load<T>(string name) { Requests.Add(name); return (T)Assets[name]; }
+    }
     public static class Game1
     {
+        public static FakeContent content = new();
+        public static (Microsoft.Xna.Framework.Graphics.GraphicsDevice GraphicsDevice, int Unused) graphics = (new(), 0);
         public const int pixelZoom = 4;
         public static Microsoft.Xna.Framework.Graphics.SpriteFont smallFont = new();
         public static Microsoft.Xna.Framework.Color textColor = new(0, 0, 0);
@@ -216,4 +240,9 @@ namespace Mikew.NestCore
             public void Log(string message, StardewModdingAPI.LogLevel level) { }
         }
     }
+}
+
+namespace StardewValley.GameData.Objects
+{
+    public class ObjectData { public string? Texture { get; set; } public int SpriteIndex { get; set; } }
 }

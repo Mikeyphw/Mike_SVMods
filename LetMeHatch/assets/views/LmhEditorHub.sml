@@ -178,6 +178,7 @@
                                 <label *if={MissingPreviewSprite} text="No egg preview available." margin="0,8,0,8" />
                                 <label text={SelectedEggSummaryText} />
                                 <label text={SelectedColorPreviewText} />
+                                <label text={RenderStatus} />
                             </lane>
                         </frame>
 

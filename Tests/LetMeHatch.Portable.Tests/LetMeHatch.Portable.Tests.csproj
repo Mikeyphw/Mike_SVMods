@@ -79,6 +79,9 @@
     <Compile Include="../../NestCore/Integrations/Gmcm/GmcmWidgetOptions.cs" Link="NestCore/Integrations/Gmcm/GmcmWidgetOptions.cs" />
     <Compile Include="../../NestCore/Integrations/Gmcm/GmcmParagraphText.cs" Link="NestCore/Integrations/Gmcm/GmcmParagraphText.cs" />
     <Compile Include="../../NestCore/Integrations/Gmcm/GmcmLiveParagraph.cs" Link="NestCore/Integrations/Gmcm/GmcmLiveParagraph.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/ClonePixelPolicy.cs" Link="LetMeHatch/Core/Cloning/ClonePixelPolicy.cs" />
+    <Compile Include="../../LetMeHatch/Infrastructure/Content/Loaders/CloneObjectSpriteSource.cs" Link="LetMeHatch/Infrastructure/Content/Loaders/CloneObjectSpriteSource.cs" />
+    <Compile Include="CloneSpriteParityTests.cs" Link="Tests/LetMeHatch.Portable.Tests/CloneSpriteParityTests.cs" />
     <Compile Include="GmcmWidgetSafetyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/GmcmWidgetSafetyTests.cs" />
   </ItemGroup>
 </Project>

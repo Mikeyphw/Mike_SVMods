@@ -99,101 +99,75 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
         return result;
     }
 
-    private static Texture2D BuildTexture(string cloneId)
+    internal sealed record RenderInputs(CloneObjectSpriteSource Source, DynamicCloneTintMode Mode, Color Tint)
     {
-        if (Game1.objectData is null)
-            return CreateTransparentTexture();
+        public Color[] Pixels()
+        {
+            var pixels = Source.ReadPixels();
+            CloneObjectSpriteSource.TintPixels(pixels, Tint, Mode);
+            return pixels;
+        }
+    }
+
+    // Draft override null means use committed config; Transparent explicitly removes the clone override.
+    internal static RenderInputs? ResolveRenderInputs(string cloneId, Color? draftOverride = null)
+    {
+        if (Game1.objectData is null ||
+            !CloneIdService.TryParseCloneId(cloneId, out var animalKey, out var originalItemId, out var suffix) ||
+            !Game1.objectData.TryGetValue(originalItemId, out var originalData) || originalData is null)
+        {
+            LogTrace($"No original object for clone '{cloneId}'.");
+            return null;
+        }
+        // Never re-enter our own dynamic object loader while resolving an original atlas.
+        if (originalData.Texture?.Replace('\\', '/').StartsWith(
+                CloneObjectTexturePolicy.AssetPrefix(ModEntry.ModManifestInstance.UniqueID), StringComparison.OrdinalIgnoreCase) == true)
+        {
+            LogWarn($"Recursive clone texture source for '{cloneId}' refused.");
+            return null;
+        }
         Game1.objectData.TryGetValue(cloneId, out var cloneData);
-
-        if (!CloneIdService.TryParseCloneId(cloneId, out var animalKey, out var originalItemId, out var suffix))
-        {
-            LogWarn($"Not a recognized clone id: {cloneId}. Using transparent fallback texture.");
-            return CreateTransparentTexture();
-        }
-
-        if (!Game1.objectData.TryGetValue(originalItemId, out var originalData) || originalData is null)
-        {
-            LogWarn($"Original object not found: {originalItemId} (from clone {cloneId}). Using transparent fallback texture.");
-            return CreateTransparentTexture();
-        }
-
-        var sourceTexture = LoadOriginalTextureWithFallback(originalData.Texture, cloneId, originalItemId);
-        if (sourceTexture.Texture is null)
-            return CreateTransparentTexture();
-        var pixels = CropSprite(sourceTexture.Texture, originalData.SpriteIndex, cloneId, originalItemId);
+        var source = CloneObjectSpriteSource.Resolve(originalData, clamp: true, LogTrace);
+        if (source is null) return null;
 
         var mode = ModEntry.Config.DynamicCloneTintMode;
         if (!CloneObjectTexturePolicy.ShouldTint(ModEntry.Config.UseDynamicCloneTextures, mode,
             ModEntry.Config.ColorClonedMilk, suffix))
-            return ToTexture(pixels);
+            return new(source, DynamicCloneTintMode.None, Color.White);
 
-        var tint = ResolveTint(cloneId, animalKey, originalItemId, cloneData, originalData);
-        ApplyTintInPlace(pixels, tint, mode);
-        return ToTexture(pixels);
+        var tint = ResolveTintWithSource(cloneId, animalKey, originalItemId, cloneData, originalData, draftOverride).Tint;
+        return new(source, mode, tint);
     }
 
-    private static (Texture2D? Texture, string Name) LoadOriginalTextureWithFallback(string? textureName, string cloneId, string originalItemId)
+    private static Texture2D BuildTexture(string cloneId)
     {
-        foreach (var candidate in CloneObjectTexturePolicy.TextureCandidates(textureName))
+        try
         {
-            try
-            {
-                var texture = Game1.content.Load<Texture2D>(candidate);
-                if (texture is not null)
-                    return (texture, candidate);
-            }
-            catch (Exception ex)
-            {
-                LogTrace($"Failed loading texture candidate '{candidate}' for clone '{cloneId}' (original {originalItemId}): {ex.Message}");
-            }
+            var inputs = ResolveRenderInputs(cloneId);
+            if (inputs is not null) return CloneObjectSpriteSource.Upload(inputs.Pixels());
         }
-
-        LogWarn(
-            $"Failed to load texture '{textureName ?? "<null>"}' for clone '{cloneId}' (original {originalItemId}). " +
-            "Falling back to transparent texture."
-        );
-        return (null, "<transparent fallback>");
+        catch (Exception ex) { LogWarn($"Clone '{cloneId}' texture generation failed: {ex.Message}"); }
+        // The initialized result transfers to the content manager when the factory returns.
+        return CloneObjectSpriteSource.Upload(new Color[16 * 16]);
     }
 
     internal static (string TextureName, string Crop) DescribeSource(ObjectData original, string cloneId, string originalItemId)
     {
-        var source = LoadOriginalTextureWithFallback(original.Texture, cloneId, originalItemId);
-        var crop = source.Texture is null ? null
-            : CloneObjectTexturePolicy.Crop(source.Texture.Width, source.Texture.Height, original.SpriteIndex);
-        return (source.Name, crop is { } rect ? $"{rect.X},{rect.Y},16,16 (index={rect.Index})" : "<none>");
+        var source = CloneObjectSpriteSource.Resolve(original, clamp: true, LogTrace);
+        return source is null ? ("<transparent fallback>", "<none>")
+            : (source.Name, $"{source.Region.X},{source.Region.Y},16,16 (index={source.Index})");
     }
-
-    private static Texture2D ToTexture(Color[] pixels)
-    {
-        // The initialized result transfers to the content manager when the factory returns.
-        return TextureOwnership.Create(
-            () => new Texture2D(Game1.graphics.GraphicsDevice, 16, 16),
-            tex => tex.SetData(pixels));
-    }
-
-    private static Texture2D CreateTransparentTexture()
-    {
-        var pixels = new Color[16 * 16];
-        return ToTexture(pixels);
-    }
-
-    private static Color ResolveTint(
-        string cloneId,
-        string animalKey,
-        string originalItemId,
-        ObjectData? cloneData,
-        ObjectData originalData)
-        => ResolveTintWithSource(cloneId, animalKey, originalItemId, cloneData, originalData).Tint;
 
     internal static (Color Tint, string Source) ResolveTintWithSource(
-        string cloneId,
-        string animalKey,
-        string originalItemId,
-        ObjectData? cloneData,
-        ObjectData originalData)
+        string cloneId, string animalKey, string originalItemId, ObjectData? cloneData,
+        ObjectData originalData, Color? draftOverride = null)
     {
-        Color? configColor = ModEntry.Config.EggColors_ColorObject.TryGetValue(originalItemId, out var cfgColor)
-            && cfgColor != Color.Transparent ? cfgColor : null;
+        Color? OverrideFor(string id) => ModEntry.Config.EggColors_ColorObject.TryGetValue(id, out var color)
+            && color != Color.Transparent ? color : null;
+        Color? exact = draftOverride.HasValue
+            ? (draftOverride.Value == Color.Transparent ? null : draftOverride.Value)
+            : OverrideFor(cloneId);
+        var configColor = CloneObjectTexturePolicy.SelectOverride(exact, OverrideFor(originalItemId));
         var saved = ModEntry.CurrentAssetManager?.SavedColors;
         Color? savedColor = saved?.ItemColors is not null && saved.ItemColors.TryGetValue(animalKey, out var savedHex)
             ? ParseColor(savedHex) : null;
@@ -213,24 +187,6 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
     private static Color? ParseColor(string? hex)
         => CloneObjectTexturePolicy.ParseHex(hex) is { } rgb ? new Color(rgb.R, rgb.G, rgb.B) : null;
 
-    private static Color[] CropSprite(Texture2D texture, int spriteIndex, string cloneId, string originalItemId)
-    {
-        const int tileSize = CloneObjectTexturePolicy.TileSize;
-        var data = new Color[tileSize * tileSize];
-        var crop = CloneObjectTexturePolicy.Crop(texture.Width, texture.Height, spriteIndex);
-        if (crop is not { } rect)
-        {
-            LogWarn($"Source texture is too small for clone '{cloneId}' (original {originalItemId}).");
-            return data;
-        }
-
-        if (rect.Index != spriteIndex)
-            LogTrace($"Sprite index {spriteIndex} out of range for clone '{cloneId}' (original {originalItemId}); clamped to {rect.Index}.");
-
-        texture.GetData(0, new Rectangle(rect.X, rect.Y, tileSize, tileSize), data, 0, data.Length);
-        return data;
-    }
-
     private static void LogWarn(string message)
     {
         ModEntry.MonitorInstance.Log($"[DynamicCloneObjectTextureLoader] {message}", LogLevel.Warn);
@@ -241,65 +197,4 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
         ModEntry.MonitorInstance.Log($"[DynamicCloneObjectTextureLoader] {message}", LogLevel.Trace);
     }
 
-    private static void ApplyTintInPlace(Color[] pixels, Color tint, DynamicCloneTintMode mode)
-    {
-        switch (mode)
-        {
-            case DynamicCloneTintMode.Grayscale:
-                ApplyGrayscaleTintInPlace(pixels, tint);
-                return;
-
-            case DynamicCloneTintMode.Multiply:
-                ApplyMultiplyTintInPlace(pixels, tint);
-                return;
-
-            case DynamicCloneTintMode.None:
-            default:
-                return;
-        }
-    }
-
-    private static void ApplyGrayscaleTintInPlace(Color[] pixels, Color tint)
-    {
-        var tr = tint.R / 255f;
-        var tg = tint.G / 255f;
-        var tb = tint.B / 255f;
-
-        for (var i = 0; i < pixels.Length; i++)
-        {
-            var p = pixels[i];
-            if (p.A == 0)
-                continue;
-
-            var lum = (0.299f * p.R + 0.587f * p.G + 0.114f * p.B) / 255f;
-
-            pixels[i] = new Color(
-                (byte)(lum * tr * 255f),
-                (byte)(lum * tg * 255f),
-                (byte)(lum * tb * 255f),
-                p.A
-            );
-        }
-    }
-
-    private static void ApplyMultiplyTintInPlace(Color[] pixels, Color tint)
-    {
-        var tr = tint.R / 255f;
-        var tg = tint.G / 255f;
-        var tb = tint.B / 255f;
-
-        for (var i = 0; i < pixels.Length; i++)
-        {
-            var p = pixels[i];
-            if (p.A == 0)
-                continue;
-
-            pixels[i] = new Color(
-                (byte)Math.Clamp(p.R * tr, 0f, 255f),
-                (byte)Math.Clamp(p.G * tg, 0f, 255f),
-                (byte)Math.Clamp(p.B * tb, 0f, 255f),
-                p.A
-            );
-        }
-    }
 }

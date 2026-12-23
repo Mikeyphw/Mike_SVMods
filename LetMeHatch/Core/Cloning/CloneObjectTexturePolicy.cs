@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using static LetMeHatch.EnumsAndStrings.Enums;
 
 namespace LetMeHatch.Core.Cloning;
@@ -45,18 +46,33 @@ public static class CloneObjectTexturePolicy
             yield break;
         }
 
+        // Game asset names, not filesystem paths. Never substitute vanilla for an invalid explicit name.
+        textureName = textureName.Replace('\\', '/');
+        if (!IsValidTextureName(textureName))
+            yield break;
         yield return textureName;
         if (textureName.IndexOf('/') > 0 && !char.IsUpper(textureName[0]))
             yield return char.ToUpperInvariant(textureName[0]) + textureName[1..];
     }
 
+    public static bool IsValidTextureName(string name)
+        => !string.IsNullOrWhiteSpace(name) && !name.Any(c => char.IsControl(c) || c is ':' or '\\' or '*' or '?' or '"' or '<' or '>' or '|')
+            && name.Split('/').All(segment => !string.IsNullOrWhiteSpace(segment) && segment != "." && segment != "..");
+
+    // Clone-specific overrides are authoritative; old source-ID overrides remain compatible.
+    public static T? SelectOverride<T>(T? clone, T? legacy) where T : struct => clone ?? legacy;
+
     public static (int X, int Y, int Index)? Crop(int width, int height, int index)
+        => Crop(width, height, index, clamp: true);
+
+    public static (int X, int Y, int Index)? Crop(int width, int height, int index, bool clamp)
     {
         var columns = width / TileSize;
         var rows = height / TileSize;
         if (columns <= 0 || rows <= 0)
             return null;
 
+        if (!clamp && (index < 0 || (long)index >= (long)columns * rows)) return null;
         var clamped = (int)Math.Clamp((long)index, 0L, (long)columns * rows - 1);
         return (clamped % columns * TileSize, clamped / columns * TileSize, clamped);
     }

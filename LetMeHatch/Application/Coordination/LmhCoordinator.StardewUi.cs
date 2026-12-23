@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using LetMeHatch.GameAssetManagement;
 using LetMeHatch.Core.Cloning;
 using LetMeHatch.Helpers;
+using LetMeHatch.Infrastructure.Content.Loaders;
+using static LetMeHatch.EnumsAndStrings.Enums;
 using LetMeHatch.Integrations.StardewUi;
 using LetMeHatch.Integrations.StardewUi.Advanced;
 using LetMeHatch.Integrations.StardewUi.Breeding;
@@ -185,7 +187,8 @@ public sealed partial class LmhCoordinator
                 LoadColorsCatalog,
                 SaveColorsDraft,
                 TryLoadBorrowedEggPreviewSprite,
-                TryLoadBorrowedEggPreviewSprite),
+                TryLoadBorrowedEggPreviewSprite,
+                TryLoadDraftClonePreviewSprite),
             new LmhItemMappingsEditorViewModel(
                 new LmhItemMappingsEditorService(),
                 LoadItemMappingsCatalog,
@@ -263,36 +266,54 @@ public sealed partial class LmhCoordinator
     private readonly BorrowedPreviewPolicy.DiagnosticThrottle _invalidEggPreview = new(TimeSpan.FromSeconds(30));
     private readonly BorrowedPreviewPolicy.DiagnosticThrottle _failedEggPreview = new(TimeSpan.FromSeconds(30));
 
-    // Game/SMAPI-owned texture; only a source rectangle is returned.
-    // StardewUI performs the RGB tint at draw time, so no CPU crop or GPU copy is needed.
+    // Browsing uses borrowed committed object data; detail clones render the original with draft inputs.
     private Tuple<Texture2D, Rectangle>? TryLoadBorrowedEggPreviewSprite(string eggId)
     {
         try
         {
-            var objects = _core.Helper.GameContent.Load<Dictionary<string, ObjectData>>(Mikew.NestCore.EnumsAndStrings.Strings.AssetNames.Objects);
-            if (!objects.TryGetValue(eggId, out var data))
+            if (Game1.objectData is null || !Game1.objectData.TryGetValue(eggId, out var data) || data is null)
             {
                 if (_missingEggPreview.ShouldReport(DateTimeOffset.UtcNow))
                     _log.Log($"Egg preview unavailable: '{eggId}' has no object data.", LogLevel.Trace);
                 return null;
             }
-
-            var textureName = string.IsNullOrWhiteSpace(data.Texture) ? Mikew.NestCore.EnumsAndStrings.Strings.AssetNames.SpringObjects : data.Texture;
-            var texture = Game1.content.Load<Texture2D>(textureName);
-            var region = texture.IsDisposed ? null : BorrowedPreviewPolicy.EggRegion(texture.Width, texture.Height, data.SpriteIndex);
-            if (region is not { } crop)
+            var source = CloneObjectSpriteSource.Resolve(data, clamp: false, message =>
             {
-                if (_invalidEggPreview.ShouldReport(DateTimeOffset.UtcNow))
-                    _log.Log($"Egg preview rejected: '{eggId}', texture '{textureName}', sprite {data.SpriteIndex} is disposed or out of bounds.", LogLevel.Warn);
-                return null;
-            }
-            return Tuple.Create(texture, new Rectangle(crop.X, crop.Y, crop.Size, crop.Size));
+                if (_invalidEggPreview.ShouldReport(DateTimeOffset.UtcNow)) _log.Log(message, LogLevel.Trace);
+            });
+            return source is null ? null : Tuple.Create(source.Texture, source.Region);
         }
         catch (Exception ex)
         {
             if (_failedEggPreview.ShouldReport(DateTimeOffset.UtcNow))
                 _log.Log($"Egg preview load failed for '{eggId}': {ex.Message}", LogLevel.Warn);
             return null;
+        }
+    }
+
+    // The single reusable buffer belongs exclusively to the editor VM. Never update a borrowed atlas.
+    private (Tuple<Texture2D, Rectangle>? Sprite, Texture2D? Buffer, string Status) TryLoadDraftClonePreviewSprite(
+        string cloneId, Color draftOverride, Texture2D? buffer)
+    {
+        try
+        {
+            var inputs = DynamicCloneObjectTextureLoader.ResolveRenderInputs(cloneId, draftOverride);
+            if (inputs is null) return (null, buffer, "Clone source unavailable (transparent in game).");
+            if (inputs.Mode == DynamicCloneTintMode.None)
+                return (Tuple.Create(inputs.Source.Texture, inputs.Source.Region), buffer, "Clone preview: tint disabled");
+            var pixels = inputs.Pixels();
+            if (buffer is { IsDisposed: false })
+                buffer.SetData(pixels);
+            else
+                buffer = CloneObjectSpriteSource.Upload(pixels);
+            return (Tuple.Create(buffer, new Rectangle(0, 0, 16, 16)), buffer,
+                $"Clone preview: {inputs.Mode} — #{inputs.Tint.R:X2}{inputs.Tint.G:X2}{inputs.Tint.B:X2}");
+        }
+        catch (Exception ex)
+        {
+            if (_failedEggPreview.ShouldReport(DateTimeOffset.UtcNow))
+                _log.Log($"Draft clone preview failed for '{cloneId}': {ex.Message}", LogLevel.Warn);
+            return (null, buffer, "Clone preview unavailable.");
         }
     }
 
@@ -304,12 +325,15 @@ public sealed partial class LmhCoordinator
             if (!Game1.farmAnimalData.TryGetValue(animalKey, out var data))
                 return null;
 
-            if (string.IsNullOrWhiteSpace(data.Texture) || data.SpriteWidth <= 0 || data.SpriteHeight <= 0)
+            if (data.SpriteWidth <= 0 || data.SpriteHeight <= 0)
                 return null;
 
-            var texture = Game1.content.Load<Texture2D>(data.Texture);
+            var name = (string.IsNullOrWhiteSpace(data.Texture) ? $"Animals/{animalKey}" : data.Texture).Replace('\\', '/');
+            if (!CloneObjectTexturePolicy.IsValidTextureName(name)) return null;
+            var texture = Game1.content.Load<Texture2D>(name);
             var rect = new Rectangle(0, 0, data.SpriteWidth, data.SpriteHeight);
-            return Tuple.Create(texture, rect);
+            return !texture.IsDisposed && BorrowedPreviewPolicy.IsRegionValid(texture.Width, texture.Height, rect.X, rect.Y, rect.Width, rect.Height)
+                ? Tuple.Create(texture, rect) : null;
         }
         catch
         {
@@ -321,8 +345,12 @@ public sealed partial class LmhCoordinator
     {
         try
         {
-            var itemData = ItemRegistry.GetDataOrErrorItem(itemId);
-            return Tuple.Create(itemData.GetTexture(), itemData.GetSourceRect());
+            var itemData = ItemRegistry.GetData(itemId);
+            if (itemData is null) return null;
+            var texture = itemData.GetTexture();
+            var rect = itemData.GetSourceRect();
+            return !texture.IsDisposed && BorrowedPreviewPolicy.IsRegionValid(texture.Width, texture.Height, rect.X, rect.Y, rect.Width, rect.Height)
+                ? Tuple.Create(texture, rect) : null;
         }
         catch
         {
