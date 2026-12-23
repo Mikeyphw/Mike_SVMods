@@ -19,6 +19,8 @@
     <Compile Include="../../NestCore/Helpers/Content/AssetPathPolicy.cs" Link="NestCore/Helpers/Content/AssetPathPolicy.cs" />
     <Compile Include="../../NestCore/Helpers/Content/ModAssetRegistry.cs" Link="NestCore/Helpers/Content/ModAssetRegistry.cs" />
     <Compile Include="../../NestCore/Helpers/Content/SpriteRegionPolicy.cs" Link="NestCore/Helpers/Content/SpriteRegionPolicy.cs" />
+    <Compile Include="../../tools/B32AssemblyAudit/AssemblyInventory.cs" Link="tools/B32AssemblyAudit/AssemblyInventory.cs" />
+    <Compile Include="AssemblyInventoryTests.cs" Link="Tests/LetMeHatch.Portable.Tests/AssemblyInventoryTests.cs" />
     <Compile Include="AssetRegistryTests.cs" Link="Tests/LetMeHatch.Portable.Tests/AssetRegistryTests.cs" />
     <Compile Include="../../LetMeHatch/Enums.cs" Link="LetMeHatch/Enums.cs" />
     <Compile Include="../../LetMeHatch/Core/Breeding/BreedingPlan.cs" Link="LetMeHatch/Core/Breeding/BreedingPlan.cs" />

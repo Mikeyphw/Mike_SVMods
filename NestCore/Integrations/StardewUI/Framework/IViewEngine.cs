@@ -230,6 +230,8 @@ public interface IMenuController : IDisposable
     void SetGutters(int left, int top, int right = -1, int bottom = -1);
 }
 
+// The upstream API interface remains intact; the source-sync helper is exposed only in Dev.
+#if NEST_DEV
 /// <summary>
 /// Extension methods for IViewEngine.
 /// </summary>
@@ -278,3 +280,4 @@ public static class ViewEngineExtensions
         engine.EnableHotReloading(null);
     }
 }
+#endif

@@ -57,8 +57,8 @@ class AssetInventoryContract(unittest.TestCase):
         lmh = (ROOT / "LetMeHatch/LetMeHatch.csproj").read_text()
         eiw = (ROOT / "EggsInWild/EggsInWild.csproj").read_text()
         self.assertIn('EmbeddedResource Include="$(_LmhIntegrationRoot)/**/*.png"', targets)
-        self.assertIn('None Include="data/**/*" CopyToOutputDirectory="PreserveNewest"', lmh)
-        self.assertIn('None Include="assets/**/*" CopyToOutputDirectory="PreserveNewest"', eiw)
+        self.assertIn('None Update="data/**/*" CopyToOutputDirectory="PreserveNewest"', lmh)
+        self.assertIn('None Update="assets/**/*" CopyToOutputDirectory="PreserveNewest"', eiw)
 
 
 if __name__ == "__main__":

@@ -24,10 +24,18 @@ PROFILES = {
 }
 
 
-def scenarios():
+MODS = ("NestCore", "EggsInWild", "LetMeHatch", "RoosterControl")
+SINGLE = {"nestcore-only": ("NestCore",),
+          "eggsinwild-only": ("NestCore", "EggsInWild"),
+          "letmehatch-only": ("NestCore", "LetMeHatch"),
+          "roostercontrol-only": ("NestCore", "RoosterControl")}
+
+
+def scenarios(combined=False):
+    profiles = {**PROFILES, **{profile: () for profile in SINGLE}} if combined else PROFILES
     for profile, config, locale, input_mode in product(
-            PROFILES, ("Dev", "Release"), ("default", "pt-br"), ("mouse", "controller")):
-        optional = PROFILES[profile]
+            profiles, ("Dev", "Release"), ("default", "pt-br"), ("mouse", "controller")):
+        optional = profiles[profile]
         checks = ["startup-gameplay", "save-load-title", "locale-and-layout", "dev-debug-visibility"]
         if "gmcm" in optional:
             checks += ["actions-or-disabled", "save-reset-cancel", "provider-choice-and-catalog-change",
@@ -41,21 +49,39 @@ def scenarios():
             checks += ["custom-asset-invalidation"]
         if profile == "split-screen":
             checks += ["host-client-isolation-and-authority"]
-        yield {"id": "/".join((profile, config, locale, input_mode)), "profile": profile,
+        extra = {}
+        if combined:
+            mods = SINGLE.get(profile, MODS)
+            extra = {"mods": list(mods)}
+            checks += ["review-smapi-log", "missing-locale-fallback", "language-switch-and-draft",
+                       "existing-save-migration", "repeated-world-transition"]
+            if "EggsInWild" in mods:
+                checks += ["fern-incubator-refresh", "wild-egg-and-quest-localization", "desert-tomb-content"]
+            if "LetMeHatch" in mods:
+                checks += ["eight-male-animal-adult-baby-shop", "materialized-pack-locales-and-bytes",
+                           "clone-object-pixel-and-tint-parity", "custom-string-clone-ids-and-machine-behavior",
+                           "source-invalidation-and-borrowed-texture"]
+            if "RoosterControl" in mods:
+                checks += ["provider-selection-and-egg-mapping", "provider-preview-and-day-start"]
+            if "stardewui" in optional or "gmcm" in optional:
+                checks += ["preview-allocation-20-cycles", "long-labels-and-scale"]
+        yield {**extra, "id": "/".join((profile, config, locale, input_mode)), "profile": profile,
                "configuration": config, "locale": locale, "input": input_mode,
                "optional": list(optional), "checks": checks}
 
 
-def plan(head, tree):
-    return {"head": head, "tree": tree, "game": "", "smapi": "", "sdk": "", "host": "",
+def plan(head, tree, combined=False):
+    return {"head": head, "tree": tree, "scope": "combined" if combined else "ui", "game": "", "smapi": "", "sdk": "", "host": "",
             "rows": [{**spec, "versions": {}, "observations": {}, "status": "NOT_RUN",
-                      "evidence": [], "reason": ""} for spec in scenarios()]}
+                      "evidence": [], "reason": "", **({"packages": {}} if combined else {})} for spec in scenarios(combined)]}
 
 
-def audit(data, head, tree, evidence_root):
+def audit(data, head, tree, evidence_root, combined=False, builds=None):
     if data.get("head") != head or data.get("tree") != tree:
         raise ValueError("Matrix source identity differs from verified checkout")
-    expected = {spec["id"]: spec for spec in scenarios()}
+    if data.get("scope") != ("combined" if combined else "ui"):
+        raise ValueError("Wrong matrix scope")
+    expected = {spec["id"]: spec for spec in scenarios(combined)}
     seen = set()
     counts = dict.fromkeys(("PASS", "FAIL", "BLOCKED", "NOT_RUN"), 0)
     for row in data["rows"]:
@@ -78,6 +104,12 @@ def audit(data, head, tree, evidence_root):
         if set(row["versions"]) != set(row["optional"]) or any(
                 not version.strip() for version in row["versions"].values()):
             raise ValueError(f"Optional version inventory mismatch: {row_id}")
+        if combined:
+            if not builds:
+                raise ValueError("Combined runtime evidence requires qualified build archives")
+            expected_packages = {mod: builds[f"{row['configuration']}-{mod}"]["sha256"] for mod in row["mods"]}
+            if row["packages"] != expected_packages:
+                raise ValueError(f"Installed package digest mismatch: {row_id}")
         if "options" in row["optional"]:
             version = re.fullmatch(r"(\d+)\.(\d+)(?:\.\d+)?", row["versions"]["options"])
             if version is None:
@@ -109,6 +141,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("plan", "verify"))
     parser.add_argument("file", type=Path)
+    parser.add_argument("--combined", action="store_true", help="B32 full game/texture/localization matrix")
+    parser.add_argument("--build-receipt", type=Path, help="Required for combined verification")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     if subprocess.check_output(["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"], text=True).strip():
@@ -117,11 +151,29 @@ def main():
                   for ref in ("HEAD", "HEAD^{tree}"))
     if args.mode == "plan":
         with args.file.open("x", encoding="utf-8") as out:
-            json.dump(plan(head, tree), out, indent=2)
+            json.dump(plan(head, tree, args.combined), out, indent=2)
             out.write("\n")
         return 0
     try:
-        result = audit(json.loads(args.file.read_text(encoding="utf-8")), head, tree, args.file.parent)
+        builds = None
+        if args.combined:
+            if not args.build_receipt:
+                raise ValueError("Combined verification requires --build-receipt")
+            receipt = json.loads(args.build_receipt.read_text(encoding="utf-8"))
+            if (receipt.get("head"), receipt.get("tree"), receipt.get("status")) != (
+                    head, tree, "BUILD_PACKAGE_AND_LINKED_TESTS_PASS"):
+                raise ValueError("Build receipt status/source mismatch")
+            builds = receipt["builds"]
+            if set(builds) != {f"{config}-{mod}" for config in ("Debug", "Release", "Dev") for mod in MODS}:
+                raise ValueError("Build receipt missing configuration/mod")
+            for key, build in builds.items():
+                if build["archive"] != key + ".zip":
+                    raise ValueError(f"Unexpected archive name: {key}")
+                archive = args.build_receipt.parent / build["archive"]
+                if not archive.is_file() or hashlib.sha256(archive.read_bytes()).hexdigest() != build["sha256"]:
+                    raise ValueError(f"Archive bytes differ from build receipt: {key}")
+        result = audit(json.loads(args.file.read_text(encoding="utf-8")), head, tree, args.file.parent,
+                       args.combined, builds)
         print(json.dumps(result))
         return 0 if result["status"] == "PASS" else 1
     except (ValueError, KeyError, TypeError, OSError) as exc:

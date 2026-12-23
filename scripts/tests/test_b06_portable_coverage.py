@@ -17,6 +17,7 @@ PROJECTS = {
         "Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleTests.cs",
         "Tests/LetMeHatch.Portable.Tests/TextureOwnershipTests.cs",
         "Tests/LetMeHatch.Portable.Tests/AssetRegistryTests.cs",
+        "Tests/LetMeHatch.Portable.Tests/AssemblyInventoryTests.cs",
         "Tests/LetMeHatch.Portable.Tests/SafeRebuildTests.cs",
         "Tests/LetMeHatch.Portable.Tests/OptionalApiTests.cs",
         "Tests/LetMeHatch.Portable.Tests/NativeGmcmFallbackTests.cs",
@@ -42,7 +43,7 @@ PROJECTS = {
         "Tests/EggsInWild.Portable.Tests/IncubatorRefreshTests.cs",
     },
 }
-MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 208, "EggsInWild.Portable.Tests": 6, "RoosterControl.Compat.Portable.Tests": 31}
+MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 209, "EggsInWild.Portable.Tests": 6, "RoosterControl.Compat.Portable.Tests": 31}
 
 
 def packages(root):

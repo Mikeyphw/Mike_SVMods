@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-23. **Baseline:** PR #9, head `4e01cae21f3faccf1feb50f9539d3a4f19bfe0c7`.
 
-The identifiers below preserve the numbering established during the audits; **run order is deliberately different from numerical order**. B12 reconciles the documentation and records baseline evidence; B13 has an action-control implementation pending game qualification; B21 has a transactional provider implementation pending game qualification; B23 is portable-qualified (game qualification pending); B15 is portable-qualified (game qualification pending); B24 is portable-qualified (game qualification pending); B14 implements capability-limited safe navigation (portable-qualified; game qualification pending); B16 safe rebuild and registration is portable-qualified (game qualification pending); B17 capability-aware adapters portable-qualified (game qualification pending); B19 native fallback controls portable checks passed (M02 and game qualification pending); B20 widget safety all six hosted workflows passed (game qualification pending); B25 shared object sprite pipeline portable checks passed (M02 and game qualification pending at B26 implementation); B26 dependency-aware invalidation and incubator refresh source implemented (hosted and game qualification pending); later batches are planned. B01–B11 and the debug-page recovery are present in the PR but not merged at this snapshot.
+The identifiers preserve the audit numbering and implementation order differs from numerical order. All 21 queued overlays B12–B32 now have source implementations in the cumulative PR. B01–B11 and EIW debug recovery are also present. Hosted historical pass records are not final-head qualification. The remaining work is acceptance (hosted exact-head, game-dependent builds and runtime), not another overlay.
 
 ## Baseline / completed overlays
 
@@ -25,7 +25,7 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 
 ## Ordered implementation queue
 
-**Next implementation:** B32, after B22 hosted checks. Game/runtime qualification remains open; do not treat the queue as release qualification.
+**Implementation queue complete.** Next: exact-head hosted and private game build/runtime qualification using [B32](ci/B32_FINAL_QUALIFICATION.md). No release or merge implied.
 
 | Order | Batch | Deliverable | Priority | Prerequisites |
 |---:|---|---|---|---|
@@ -49,7 +49,7 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 | 18 | B31 | Asset registration/path safety and real provider previews — [source implemented; hosted and in-game qualification pending](ci/B31_ASSET_REGISTRY.md) | Medium | B20, B23, B25, B26 |
 | 19 | B18 | Per-screen UI ownership, accessibility, focus, async game-thread dispatch — [source implemented; hosted and game qualification pending](ci/B18_SCREEN_SESSION.md) | Medium | B14, B15, B29 |
 | 20 | B22 | UI/GMCM Options integration regression suite and smoke matrix — [source implemented; hosted and game qualification pending](ci/B22_UI_REGRESSION.md) | High | B13–B21 that affect UI, B18 |
-| 21 | B32 | Combined qualification, packaging, localization & texture matrix | High | B22, B23–B31 |
+| 21 | B32 | Combined qualification, packaging, localization & texture matrix — [source implemented; game qualification blocked](ci/B32_FINAL_QUALIFICATION.md) | High | B22, B23–B31 |
 
 Dependencies are hard only where they constrain safe architecture; independent tasks can be moved earlier when the user requests. B13 and B21 fix active gameplay/UI behavior first; B23 should not be deferred behind cosmetic UI work. B15 precedes B24 so owned resources have a reliable disposal path. B18 is later because localization and menu navigation contracts are established first. B22/B32 are final acceptance batches, not permission to postpone adding tests in individual changes.
 

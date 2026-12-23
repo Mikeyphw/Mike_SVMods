@@ -45,3 +45,8 @@ B09 raises the LetMeHatch portable suite minimum from 19 to 38 and collects cove
 B11 raises the LetMeHatch portable suite minimum to 50 and includes linked
 NestCore production sources in its coverage inventory. Original suite anchors
 and package locks remain unchanged.
+
+B22 adds eight measured UI production anchors and named regressions; B32 raises LMH to 209
+with a real compiled-assembly metadata inspection fixture. Final floors: 21 Pure, 8
+AnimalNotes, 209 LMH, 31 RC Compat, 6 EIW Portable = 275 per host. The tooling fixture
+does not count as coverage of game-dependent code. Use the exact-head workflow receipts.

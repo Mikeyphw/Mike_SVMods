@@ -36,10 +36,10 @@ Preserve repository global.json, isolated SDK policy and lock provenance. Read e
 |---|---:|
 | RoosterControl.PureTests | 21 |
 | EggsInWild.AnimalNotes.Tests | 8 |
-| LetMeHatch.Portable.Tests | 208 |
+| LetMeHatch.Portable.Tests | 209 |
 | RoosterControl.Compat.Portable.Tests | 31 |
 | EggsInWild.Portable.Tests | 6 |
-| Total minimum per host | 274 |
+| Total minimum per host | 275 |
 
 For each suite, from approved policy directory, run locked restore and no-restore test:
 
@@ -49,7 +49,7 @@ dotnet --version
 dotnet --list-runtimes
 dotnet restore ../../Tests/LetMeHatch.Portable.Tests/LetMeHatch.Portable.Tests.csproj --locked-mode --no-http-cache
 dotnet test ../../Tests/LetMeHatch.Portable.Tests/LetMeHatch.Portable.Tests.csproj -c Release --no-restore --logger 'trx;LogFileName=tests.trx' --results-directory /PRIVATE/RESULTS/LetMeHatch.Portable.Tests
-python3 ../../scripts/verify_dotnet_trx.py --file /PRIVATE/RESULTS/LetMeHatch.Portable.Tests/tests.trx --min-executed 208
+python3 ../../scripts/verify_dotnet_trx.py --file /PRIVATE/RESULTS/LetMeHatch.Portable.Tests/tests.trx --min-executed 209
 ```
 
 Replace /PRIVATE paths and suite/count appropriately; all five packages use committed locks. CI workflow records actual host/run identity. Coverage workflow uses Microsoft.CodeCoverage 17.10.0, `--settings .github/coverage/portable.runsettings`, `--collect 'Code Coverage;Format=Cobertura'` and `scripts/verify_portable_coverage.py --repo <root> --results <results> --host <host> --source <actual SHA>` per current workflow. Keep production linked-file evidence anchors; distinguish instrumented line coverage from global code/test completeness. No arbitrary percentage threshold or claimed branch coverage. Extend test counts when adding tests; never decrease to make a failure green.
@@ -57,6 +57,8 @@ Replace /PRIVATE paths and suite/count appropriately; all five packages use comm
 M02: 12 independent nodes, verified predecessors and artifacts bound to run/attempt/head/host/graph, 4 TRX reports with 21+8 test executions per host = 58 total for that graph. Use reviewed workflow and full rerun on failure, not retry selected jobs with stale attempt artifacts. Preserve existing DN03 source and cross-platform/required checks. Reference baseline docs in [ci/](ci/).
 
 ## 3. Full compiler gate (blocked until prerequisites)
+
+B32 supplies an isolated private build/package runner: see [B32 final qualification](ci/B32_FINAL_QUALIFICATION.md). It requires a compatible installation, checks actual PE metadata and package bytes, and never deploys, launches or publishes. The combined smoke matrix now covers 112 scenarios; B22's original 80 UI rows remain independently available.
 
 Obtain the compatible SDKs, NuGet restore dependencies, actual same-version Stardew Valley/SMAPI assemblies, MonoGame.Framework.dll and any other references required by the live MSBuild targets. Do not substitute arbitrary unrelated framework DLLs, rebuild game libraries, or use stubs to claim successful full builds. Inspect Directory.Build.props/targets, `global.json`, and mod project settings including Pathoschild.Stardew.ModBuildConfig 4.4.0 as present at baseline. BuildTool references normally resolve via a verified game directory; if using supplied extracted reference folders, only supported properties/config/root layout and private paths, and confirm target actually compiles references rather than skipping projects.
 

@@ -19,7 +19,7 @@ from verify_dotnet_trx import inspect_trx, TrxError
 SUITES = {
     "RoosterControl.PureTests": (21, "RoosterControl/Application/Produces/RandomGroupProduceResolver.cs"),
     "EggsInWild.AnimalNotes.Tests": (8, "EggsInWild/Application/AnimalNotes/AnimalNoteIds.cs"),
-    "LetMeHatch.Portable.Tests": (208, "LetMeHatch/Core/Cloning/CloneIdService.cs"),
+    "LetMeHatch.Portable.Tests": (209, "LetMeHatch/Core/Cloning/CloneIdService.cs"),
     "RoosterControl.Compat.Portable.Tests": (31, "RoosterControl/Application/Compat/CompatCatalogPolicy.cs"),
     "EggsInWild.Portable.Tests": (6, "EggsInWild/Application/Spawning/Diagnostics/TileSearchHistogram.cs"),
 }

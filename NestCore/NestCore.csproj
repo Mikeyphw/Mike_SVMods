@@ -16,4 +16,7 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.4.0" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="manifest.json; i18n/**/*; assets/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

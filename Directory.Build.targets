@@ -30,7 +30,7 @@
           Condition="'$(Configuration)'!='Dev' and '@(MikeEmbedText)'!=''">
 
     <PropertyGroup>
-      <_MikeGenDir>$(IntermediateOutputPath)Generated\</_MikeGenDir>
+      <_MikeGenDir>$(IntermediateOutputPath)Generated/</_MikeGenDir>
       <_MikeFileList>$(_MikeGenDir)embedded_files.txt</_MikeFileList>
       <_MikeOutCs>$(_MikeGenDir)EmbeddedTextFiles.g.cs</_MikeOutCs>
       <_MikeNs>$(RootNamespace).Generated</_MikeNs>

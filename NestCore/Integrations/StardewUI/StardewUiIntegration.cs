@@ -27,7 +27,9 @@ public sealed class StardewUiIntegration
     private readonly IStardewUiCustomDataApi? _customData;
     private readonly IStardewUiAssetPreloadApi? _assetPreload;
     private readonly IStardewUiModelPreloadApi? _modelPreload;
+#if NEST_DEV
     private readonly IStardewUiHotReloadApi? _hotReload;
+#endif
     private readonly string _modDirectory;
     private readonly AssetRegistrationLedger _ledger;
     private static readonly Dictionary<(string Mod, string Directory, string Provider), AssetRegistrationLedger> Ledgers = new();
@@ -42,7 +44,9 @@ public sealed class StardewUiIntegration
         _customData = discovery.Get(() => registry.GetApi<IStardewUiCustomDataApi>(provider));
         _assetPreload = discovery.Get(() => registry.GetApi<IStardewUiAssetPreloadApi>(provider));
         _modelPreload = discovery.Get(() => registry.GetApi<IStardewUiModelPreloadApi>(provider));
+#if NEST_DEV
         _hotReload = discovery.Get(() => registry.GetApi<IStardewUiHotReloadApi>(provider));
+#endif
         _modDirectory = CanonicalDirectory(directory);
         var key = (manifest.UniqueID.ToUpperInvariant(),
             OperatingSystem.IsWindows() ? _modDirectory.ToUpperInvariant() : _modDirectory,
@@ -62,7 +66,9 @@ public sealed class StardewUiIntegration
     public bool SupportsCustomData => _customData is not null;
     public bool SupportsAssetPreload => _assetPreload is not null;
     public bool SupportsModelPreload => _modelPreload is not null;
+#if NEST_DEV
     public bool SupportsHotReload => _hotReload is not null;
+#endif
 
     /// <summary>Resolved view asset-name prefix, e.g. Mods/MyMod/Views.</summary>
     public string ViewsPrefix { get; private set; }
