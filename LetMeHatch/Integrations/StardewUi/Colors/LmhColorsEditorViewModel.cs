@@ -509,6 +509,14 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
     // Called before updates on the owning game screen. Rebind only if a borrowed
     // resource was disposed or the game's white pixel changed (e.g. device reset).
     // Do not reload the catalog/draft or evict an atlas that another view uses.
+    internal void RefreshStalePreviews()
+    {
+        if (_disposed) return;
+        RefreshPreviewSprite();
+        RebuildLists();
+        OnPropertyChanged(nameof(PaletteGroups));
+    }
+
     internal void RefreshInvalidBorrowedSprites()
     {
         if (_disposed)

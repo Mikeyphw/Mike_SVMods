@@ -79,7 +79,7 @@ public sealed partial class LmhCoordinator
                         menu.View(EditorHubViewFile);
                         LmhEditorHubViewModel? viewModel = null;
                         menu.Context(() => viewModel = CreateEditorHubViewModel());
-                        menu.OwnResources(context => (context as LmhEditorHubViewModel)?.AttachPreviewRefresh(_core.Helper.Events.GameLoop));
+                        menu.OwnResources(context => (context as LmhEditorHubViewModel)?.AttachPreviewRefresh(_core.Helper.Events.GameLoop, () => _textureRefresh.Revision));
                         menu.ConfigureController(controller =>
                         {
                             controller.DimmingAmount = 0.45f;
@@ -257,9 +257,18 @@ public sealed partial class LmhCoordinator
 
     private void SaveColorsDraft(LmhColorsEditorDraft draft)
     {
+        // Absent/default-all palettes are semantically equivalent. Only changed disabled
+        // groups require rebuilding object/animal metadata; RGB overrides use the targeted queue.
+        static HashSet<string> Disabled(IEnumerable<KeyValuePair<string, Dictionary<string, bool>>> map)
+            => new(map.SelectMany(entry => entry.Value.Where(group => !group.Value)
+                .Select(group => entry.Key + "\0" + group.Key)), StringComparer.OrdinalIgnoreCase);
+        var changedPalette = !Disabled(_config.Get().EggColors).SetEquals(Disabled(draft.PaletteSelections));
         _config.Update(cfg => new LmhColorsEditorService().ApplyDraft(cfg, draft), save: true);
-        InvalidateAllContent();
-        InvalidateGameContentCache();
+        if (changedPalette)
+        {
+            InvalidateAllContent();
+            InvalidateGameContentCache();
+        }
     }
 
     private readonly BorrowedPreviewPolicy.DiagnosticThrottle _missingEggPreview = new(TimeSpan.FromSeconds(30));
@@ -277,6 +286,7 @@ public sealed partial class LmhCoordinator
                     _log.Log($"Egg preview unavailable: '{eggId}' has no object data.", LogLevel.Trace);
                 return null;
             }
+            _textureRefresh.TrackPreviewSources(CloneObjectTexturePolicy.TextureCandidates(data.Texture));
             var source = CloneObjectSpriteSource.Resolve(data, clamp: false, message =>
             {
                 if (_invalidEggPreview.ShouldReport(DateTimeOffset.UtcNow)) _log.Log(message, LogLevel.Trace);
@@ -297,7 +307,9 @@ public sealed partial class LmhCoordinator
     {
         try
         {
-            var inputs = DynamicCloneObjectTextureLoader.ResolveRenderInputs(cloneId, draftOverride);
+            var dependencies = new HashSet<string>();
+            var inputs = DynamicCloneObjectTextureLoader.ResolveRenderInputs(cloneId, draftOverride, dependencies);
+            _textureRefresh.TrackPreviewSources(dependencies);
             if (inputs is null) return (null, buffer, "Clone source unavailable (transparent in game).");
             if (inputs.Mode == DynamicCloneTintMode.None)
                 return (Tuple.Create(inputs.Source.Texture, inputs.Source.Region), buffer, "Clone preview: tint disabled");
@@ -330,6 +342,7 @@ public sealed partial class LmhCoordinator
 
             var name = (string.IsNullOrWhiteSpace(data.Texture) ? $"Animals/{animalKey}" : data.Texture).Replace('\\', '/');
             if (!CloneObjectTexturePolicy.IsValidTextureName(name)) return null;
+            _textureRefresh.TrackPreviewSources(new[] { name });
             var texture = Game1.content.Load<Texture2D>(name);
             var rect = new Rectangle(0, 0, data.SpriteWidth, data.SpriteHeight);
             return !texture.IsDisposed && BorrowedPreviewPolicy.IsRegionValid(texture.Width, texture.Height, rect.X, rect.Y, rect.Width, rect.Height)
@@ -345,6 +358,8 @@ public sealed partial class LmhCoordinator
     {
         try
         {
+            if (Game1.objectData is not null && Game1.objectData.TryGetValue(itemId.StartsWith("(O)", StringComparison.Ordinal) ? itemId[3..] : itemId, out var obj) && obj is not null)
+                _textureRefresh.TrackPreviewSources(CloneObjectTexturePolicy.TextureCandidates(obj.Texture));
             var itemData = ItemRegistry.GetData(itemId);
             if (itemData is null) return null;
             var texture = itemData.GetTexture();

@@ -23,7 +23,7 @@ class EditorRuntimeContract(unittest.TestCase):
 
     def test_title_teardown_and_closed_event(self):
         for path, call in (
-            ("LetMeHatch/ModEntry.cs", "DisposeStardewUiEditor()"),
+            ("LetMeHatch/Application/Coordination/LmhCoordinator.cs", "DisposeStardewUiEditor()"),
             ("RoosterControl/Application/RoosterCoordinator.cs", "DisposeStardewUiEditor()"),
             ("EggsInWild/ModEntry.cs", "DisposeWildAnimalsEditor()"),
         ):
@@ -31,6 +31,7 @@ class EditorRuntimeContract(unittest.TestCase):
                 source = self.read(path)
                 self.assertIn("ReturnedToTitle", source)
                 self.assertIn(call, source)
+        self.assertIn("ReturnedToTitle += coordinator.OnReturnedToTitle", self.read("LetMeHatch/ModEntry.cs"))
         handle = self.read("NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHandle.cs")
         self.assertIn("Controller.Closed += OnClosed", handle)
         self.assertIn("Controller.Closed -= OnClosed", handle)

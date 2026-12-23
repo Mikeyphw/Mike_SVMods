@@ -15,6 +15,8 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
     private bool _disposed;
     private IGameLoopEvents? _previewEvents;
     private int _previewScreen;
+    private Func<long>? _previewRevision;
+    private long _observedRevision;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -86,7 +88,7 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
 
     public bool CanCloseMenu() => !HasPendingChanges;
 
-    internal LmhEditorHubViewModel AttachPreviewRefresh(IGameLoopEvents events)
+    internal LmhEditorHubViewModel AttachPreviewRefresh(IGameLoopEvents events, Func<long>? revision = null)
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(LmhEditorHubViewModel));
@@ -94,6 +96,8 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
             return this;
         _previewScreen = Context.ScreenId;
         _previewEvents = events;
+        _previewRevision = revision;
+        _observedRevision = revision?.Invoke() ?? 0;
         try { events.UpdateTicking += OnPreviewTick; }
         catch { Dispose(); throw; }
         return this;
@@ -101,8 +105,16 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
 
     private void OnPreviewTick(object? sender, UpdateTickingEventArgs e)
     {
-        if (!_disposed && Context.ScreenId == _previewScreen && IsColorsTab)
-            Colors.RefreshInvalidBorrowedSprites();
+        if (_disposed || Context.ScreenId != _previewScreen) return;
+        var current = _previewRevision?.Invoke() ?? 0;
+        if (current != _observedRevision)
+        {
+            _observedRevision = current;
+            Colors.RefreshStalePreviews();
+            Breeding.RefreshStalePreviews();
+            Mappings.RefreshStalePreviews();
+        }
+        if (IsColorsTab) Colors.RefreshInvalidBorrowedSprites();
     }
 
     public void Dispose()

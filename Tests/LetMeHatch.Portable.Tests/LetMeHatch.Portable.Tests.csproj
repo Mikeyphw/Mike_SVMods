@@ -22,6 +22,8 @@
     <Compile Include="../../LetMeHatch/Core/Cloning/IntegrationPackMaterializer.cs" Link="LetMeHatch/Core/Cloning/IntegrationPackMaterializer.cs" />
     <Compile Include="MaleCloneTexturePolicyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/MaleCloneTexturePolicyTests.cs" />
     <Compile Include="../../LetMeHatch/Core/Cloning/CloneObjectTexturePolicy.cs" Link="LetMeHatch/Core/Cloning/CloneObjectTexturePolicy.cs" />
+    <Compile Include="../../NestCore/Helpers/Content/AssetNameIdentity.cs" Link="NestCore/Helpers/Content/AssetNameIdentity.cs" />
+    <Compile Include="AssetDependencyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/AssetDependencyTests.cs" />
     <Compile Include="../../LetMeHatch/Core/Cloning/CloneTextureInvalidationTracker.cs" Link="LetMeHatch/Core/Cloning/CloneTextureInvalidationTracker.cs" />
     <Compile Include="../../Tests/LetMeHatch.Tests/CloneObjectTexturePolicyTests.cs" Link="Tests/LetMeHatch.Tests/CloneObjectTexturePolicyTests.cs" />
     <Compile Include="../../LetMeHatch/Core/Cloning/CloneIdParts.cs" Link="LetMeHatch/Core/Cloning/CloneIdParts.cs" />

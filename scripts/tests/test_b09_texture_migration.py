@@ -24,10 +24,10 @@ class TextureMigrationContract(unittest.TestCase):
         loader = self.read("Infrastructure/Content/Loaders/DynamicCloneObjectTextureLoader.cs")
         self.assertIn("GameContent.InvalidateCache(name)", loader)
         self.assertNotIn("ConcurrentDictionary<string, Texture2D>", loader)
-        self.assertIn("LoadedAssets.Track(fullName)", loader)
+        self.assertIn("LoadedAssets.Track(fullName, dependencies)", loader)
         entry = self.read("ModEntry.cs")
         self.assertIn("ConfigUpdated +=", entry)
-        self.assertIn("DynamicCloneObjectTextureLoader.ClearCache()", entry)
+        self.assertIn("OnTextureConfigUpdated(cfg)", entry)
         gmcm = self.read("Integrations/Gmcm/LmhGmcmMenu.cs")
         self.assertIn("save: () => configProvider.Update(_ => { }, save: true)", gmcm)
 

@@ -72,8 +72,9 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
         e.LoadFrom(
             () =>
             {
-                var texture = BuildTexture(cloneId);
-                LoadedAssets.Track(fullName);
+                var dependencies = new HashSet<string>(AssetNameIdentity.Comparer) { "Data/Objects", "Data/FarmAnimals" };
+                var texture = BuildTexture(cloneId, dependencies);
+                LoadedAssets.Track(fullName, dependencies);
                 return texture;
             },
             AssetLoadPriority.Exclusive
@@ -84,6 +85,17 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
         => LoadedAssets.Invalidate(
             name => ModEntry.HelperInstance.GameContent.InvalidateCache(name),
             (name, ex) => LogWarn($"Could not invalidate clone texture '{name}': {ex.Message}"));
+
+    internal static bool QueueDependencies(IEnumerable<string> names) => LoadedAssets.QueueDependents(names);
+    internal static void QueueAll() => LoadedAssets.QueueAll();
+    internal static void QueueOverrideChanges(IReadOnlySet<string> ids)
+        => LoadedAssets.QueueMatching(name => CloneIdService.TryParseCloneId(name[CloneObjectTexturePolicy.AssetPrefix(ModEntry.ModManifestInstance.UniqueID).Length..],
+            out _, out var original, out _) && (ids.Contains(original) || ids.Contains(name[CloneObjectTexturePolicy.AssetPrefix(ModEntry.ModManifestInstance.UniqueID).Length..])));
+    internal static bool FlushQueued() => LoadedAssets.FlushPending(
+        name => ModEntry.HelperInstance.GameContent.InvalidateCache(name),
+        (name, ex) => LogWarn($"Could not invalidate clone texture '{name}': {ex.Message}"));
+    internal static bool HasQueued => LoadedAssets.HasPending;
+    internal static void ResetSession() => LoadedAssets.ResetSession(retainNamesForRetry: true);
 
     public static int CacheCount => LoadedAssets.Count;
 
@@ -110,7 +122,7 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
     }
 
     // Draft override null means use committed config; Transparent explicitly removes the clone override.
-    internal static RenderInputs? ResolveRenderInputs(string cloneId, Color? draftOverride = null)
+    internal static RenderInputs? ResolveRenderInputs(string cloneId, Color? draftOverride = null, ISet<string>? dependencies = null)
     {
         if (Game1.objectData is null ||
             !CloneIdService.TryParseCloneId(cloneId, out var animalKey, out var originalItemId, out var suffix) ||
@@ -119,9 +131,12 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
             LogTrace($"No original object for clone '{cloneId}'.");
             return null;
         }
+        if (dependencies is not null)
+            foreach (var candidate in CloneObjectTexturePolicy.TextureCandidates(originalData.Texture))
+                dependencies.Add(candidate);
         // Never re-enter our own dynamic object loader while resolving an original atlas.
         if (originalData.Texture?.Replace('\\', '/').StartsWith(
-                CloneObjectTexturePolicy.AssetPrefix(ModEntry.ModManifestInstance.UniqueID), StringComparison.OrdinalIgnoreCase) == true)
+                CloneObjectTexturePolicy.AssetPrefix(ModEntry.ModManifestInstance.UniqueID), StringComparison.OrdinalIgnoreCase) == true || MaleCloneTexturePolicy.IsVirtual(originalData.Texture))
         {
             LogWarn($"Recursive clone texture source for '{cloneId}' refused.");
             return null;
@@ -139,11 +154,11 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
         return new(source, mode, tint);
     }
 
-    private static Texture2D BuildTexture(string cloneId)
+    private static Texture2D BuildTexture(string cloneId, ISet<string> dependencies)
     {
         try
         {
-            var inputs = ResolveRenderInputs(cloneId);
+            var inputs = ResolveRenderInputs(cloneId, dependencies: dependencies);
             if (inputs is not null) return CloneObjectSpriteSource.Upload(inputs.Pixels());
         }
         catch (Exception ex) { LogWarn($"Clone '{cloneId}' texture generation failed: {ex.Message}"); }

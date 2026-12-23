@@ -22,6 +22,13 @@ public sealed class MaleCloneTextureLoader : IAssetRequestHandler<ContentContext
         name => ModEntry.HelperInstance.GameContent.InvalidateCache(name),
         (name, ex) => Warn(name, $"Could not invalidate: {ex.Message}"));
 
+    internal static bool QueueDependencies(IEnumerable<string> names) => LoadedAssets.QueueDependents(names);
+    internal static bool HasQueued => LoadedAssets.HasPending;
+    internal static bool FlushQueued() => LoadedAssets.FlushPending(
+        name => ModEntry.HelperInstance.GameContent.InvalidateCache(name),
+        (name, ex) => Warn(name, $"Could not invalidate: {ex.Message}"));
+    internal static void ResetSession() => LoadedAssets.ResetSession(retainNamesForRetry: true);
+
     public int Order => (int)AssetLoadPriority.Medium;
     public bool StopAfterHandle => false;
     public string DebugHandles => "Animals/MaleClones/<pack>/<female>/<type>";
@@ -57,7 +64,8 @@ public sealed class MaleCloneTextureLoader : IAssetRequestHandler<ContentContext
         e.LoadFrom(() =>
         {
             var texture = Load(name, route.Type, clone.FemaleKey, pack, fallback, layout);
-            LoadedAssets.Track(name);
+            LoadedAssets.Track(name, string.IsNullOrWhiteSpace(fallback) || MaleCloneTexturePolicy.IsVirtual(fallback)
+                ? new[] { "Data/FarmAnimals" } : new[] { "Data/FarmAnimals", fallback });
             return texture;
         }, priority);
     }
@@ -84,7 +92,8 @@ public sealed class MaleCloneTextureLoader : IAssetRequestHandler<ContentContext
         }
 
         // Never recursively request a male clone route, even when another clone was specified as fallback.
-        if (!string.IsNullOrWhiteSpace(fallback) && !MaleCloneTexturePolicy.IsVirtual(fallback))
+        if (!string.IsNullOrWhiteSpace(fallback) && !MaleCloneTexturePolicy.IsVirtual(fallback)
+            && !AssetNameIdentity.Normalize(fallback).StartsWith(CloneObjectTexturePolicy.AssetPrefix(ModEntry.ModManifestInstance.UniqueID), StringComparison.OrdinalIgnoreCase))
         {
             try
             {

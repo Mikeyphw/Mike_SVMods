@@ -350,6 +350,8 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
         NotifyAll();
     }
 
+    internal void RefreshStalePreviews() => RebuildLists();
+
     private void RebuildLists()
     {
         Packs = _packRecords

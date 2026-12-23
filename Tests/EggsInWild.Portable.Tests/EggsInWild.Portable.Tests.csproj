@@ -11,6 +11,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../EggsInWild/Core/Content/IncubatorRefreshPolicy.cs" Link="EggsInWild/Core/Content/IncubatorRefreshPolicy.cs" />
+    <Compile Include="IncubatorRefreshTests.cs" Link="Tests/EggsInWild.Portable.Tests/IncubatorRefreshTests.cs" />
     <Compile Include="../../EggsInWild/Application/Spawning/TileSearchStats.cs" Link="EggsInWild/Application/Spawning/TileSearchStats.cs" />
     <Compile Include="../../EggsInWild/Application/Spawning/Diagnostics/ITileSearchHistogram.cs" Link="EggsInWild/Application/Spawning/Diagnostics/ITileSearchHistogram.cs" />
     <Compile Include="../../EggsInWild/Application/Spawning/Diagnostics/TileSearchHistogram.cs" Link="EggsInWild/Application/Spawning/Diagnostics/TileSearchHistogram.cs" />

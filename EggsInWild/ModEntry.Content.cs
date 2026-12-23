@@ -16,6 +16,7 @@ using EggsInWild.Application.Animals;
 using EggsInWild.Application.Facade;
 using EggsInWild.Application.Progression;
 using EggsInWild.Core.Enums;
+using EggsInWild.Core.Content;
 using EggsInWild.Core.ShopProgression;
 using EggsInWild.Infrastructure.Api;
 using EggsInWild.Infrastructure.Content;
@@ -41,6 +42,7 @@ namespace EggsInWild;
 
 public sealed partial class ModEntry
 {
+    private readonly IncubatorRefreshPolicy _incubatorRefresh = new();
 
 private void InstallHarmonyBootstrap()
     {
@@ -154,7 +156,7 @@ private void InstallHarmonyBootstrap()
                 "Data/Mail",
                 "Data/Quests",
                 "Data/SpecialOrders",
-                "TileSheets/craftables"
+                IncubatorRefreshPolicy.TextureName(Constants.ModId)
             },
             modAssetPaths: _assetHandler is null
                 ? Array.Empty<string>()
@@ -195,6 +197,17 @@ private void InstallHarmonyBootstrap()
         return _config.Get().ProgressionMode ? ProgressionStep.PartI : ProgressionRules.MaxStep;
     }
 
+    private void RefreshIncubatorAssets(bool force = false, bool includeRules = true)
+    {
+        if (_config is null || _contentPipeline is null) return;
+        if (!_incubatorRefresh.Observe(GetContentProgressionStep() >= ProgressionStep.PartI, _config.Get().NeedsFern, force))
+            return;
+        // A game-cache reload starts at the unpatched file; do not mutate the cached image
+        // or try to reconstruct the fern from an already patched sprite.
+        foreach (var name in IncubatorRefreshPolicy.Targets(Constants.ModId, includeRules))
+            _contentPipeline.RequestInvalidate(name);
+    }
+
     private void InvalidateGameAssets()
     {
         Helper.GameContent.InvalidateCache("Data/FarmAnimals");
@@ -204,5 +217,6 @@ private void InstallHarmonyBootstrap()
         Helper.GameContent.InvalidateCache("Data/Quests");
         Helper.GameContent.InvalidateCache("Data/CraftingRecipes");
         Helper.GameContent.InvalidateCache("Data/SpecialOrders");
+        RefreshIncubatorAssets(includeRules: false);
     }
 }

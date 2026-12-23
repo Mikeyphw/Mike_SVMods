@@ -245,6 +245,12 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
         RebuildCurrentMappings();
     }
 
+    internal void RefreshStalePreviews()
+    {
+        RebuildCurrentMappings();
+        OnPropertyChanged(nameof(CurrentMappings));
+    }
+
     private void RebuildCurrentMappings()
     {
         if (SelectedGroupRecord is null)

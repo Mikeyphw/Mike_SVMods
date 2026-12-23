@@ -84,7 +84,12 @@ public sealed partial class ModEntry : Mod
         helper.Events.GameLoop.Saving += OnSaving;
         helper.Events.Player.Warped += OnWarped;
         helper.Events.Input.ButtonPressed += OnButtonPressed;
-        helper.Events.GameLoop.ReturnedToTitle += (_, _) => DisposeWildAnimalsEditor();
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
+        {
+            DisposeWildAnimalsEditor();
+            _contentPipeline?.ResetPendingInvalidations();
+            _incubatorRefresh.Reset();
+        };
         helper.Events.Multiplayer.ModMessageReceived += OnModMessageReceived;
         helper.Events.Display.RenderedHud += OnRenderedHud;
         InitializeModAssetHandler();
@@ -141,6 +146,7 @@ public sealed partial class ModEntry : Mod
     {
         DisposeWildAnimalsEditor();
         _contentProgression?.OnSaveLoaded();
+        RefreshIncubatorAssets(force: true);
         _animalNotes?.OnSaveLoaded();
         _animalNotesValidator?.ValidateAndLog();
         SyncApiState();
@@ -172,6 +178,7 @@ public sealed partial class ModEntry : Mod
     
 private void OnConfigUpdated(object? sender, ModConfig _)
 {
+    RefreshIncubatorAssets();
     SyncApiState();
     TryInstallDesertTombHarmonyPatches(reason: "config updated");
     UpdateDiagnosticsState();

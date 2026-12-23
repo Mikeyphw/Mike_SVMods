@@ -56,7 +56,7 @@ namespace LetMeHatch
                 // Keep the asset handler already captured by the active content pipeline.
                 Config = cfg;
                 LoggerHelper = new Logger(Monitor, cfg);
-                DynamicCloneObjectTextureLoader.ClearCache();
+                _coordinator?.OnTextureConfigUpdated(cfg);
             };
 
             _core = new CoreContext(helper, Monitor, ModManifest, TranslationHelper);
@@ -92,11 +92,7 @@ namespace LetMeHatch
             helper.Events.GameLoop.SaveLoaded += coordinator.OnSaveLoaded;
             helper.Events.Player.Warped += coordinator.OnWarped;
             helper.Events.Input.ButtonPressed += coordinator.OnButtonPressed;
-            helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
-            {
-                coordinator.DisposeStardewUiEditor();
-                MaleCloneTextureLoader.ClearCache();
-            };
+            helper.Events.GameLoop.ReturnedToTitle += coordinator.OnReturnedToTitle;
         }
     }
 }

@@ -43,6 +43,9 @@ public sealed partial class LmhCoordinator
     private readonly ILog _log;
     private readonly AssetInvalidationBatcher _invalidation;
     private readonly LetMeHatchApi _api;
+    private readonly CloneTextureRefresh _textureRefresh;
+    private string? _contentConfigBaseline;
+    private bool _contentConfigDirty;
 
     private IRoosterControlApi? _roosterControl;
     private IWildEggsApi? _wildEggs;
@@ -62,6 +65,8 @@ public sealed partial class LmhCoordinator
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _api = api ?? throw new ArgumentNullException(nameof(api));
         _invalidation = invalidation ?? throw new ArgumentNullException(nameof(invalidation));
+        _textureRefresh = new CloneTextureRefresh(core.Helper, config.Get());
+        _contentConfigBaseline = ContentConfigFingerprint(config.Get());
     }
 
     public void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
@@ -74,6 +79,8 @@ public sealed partial class LmhCoordinator
             configProvider: _config,
             onSaved: () =>
             {
+                // RGB/mode-only changes are queued by the texture refresh coordinator.
+                if (!_contentConfigDirty) return;
                 InvalidateAllContent();
                 InvalidateGameContentCache();
             }
@@ -85,8 +92,44 @@ public sealed partial class LmhCoordinator
     public void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
         DisposeStardewUiEditor();
+        _textureRefresh.Attach();
         MaleCloneTextureLoader.ClearCache();
         RequestEarlyInit();
+    }
+
+    private static string? ContentConfigFingerprint(ModConfig cfg)
+    {
+        try
+        {
+            return JsonSerializer.Serialize(new
+            {
+                cfg.EditEggListByName, cfg.EditBirthText, cfg.AlternateBirthText, cfg.ShowAnimalKeys,
+                cfg.CloneVanillaEggs, cfg.DinoEggAsArtifact, cfg.CloneMachineRules, cfg.ChangeEggColors,
+                cfg.OnlyFertilizedEggs, cfg.BreedingSystemEnabled, cfg.DeterministicBreedingRng,
+                cfg.StabilizeFarmAnimalsAssetOrder, cfg.ItemToClone, cfg.LinkAnimalColorToEgg,
+                cfg.DailyLuckBonus, cfg.EggColors, cfg.EditedEggListsOptions, cfg.EditedBirthTextOptions,
+                cfg.ClonedVanillaEggsOptions, cfg.EggChances, cfg.EditedAnimals, cfg.ExclusiveRabbitWool
+            });
+        }
+        catch { return null; } // comparison unavailable: keep broad refresh for correctness
+    }
+
+    internal void OnTextureConfigUpdated(ModConfig cfg)
+    {
+        _textureRefresh.ConfigChanged(cfg);
+        var next = ContentConfigFingerprint(cfg);
+        _contentConfigDirty |= next is null || _contentConfigBaseline is null || next != _contentConfigBaseline;
+        _contentConfigBaseline = next;
+    }
+
+    internal void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
+    {
+        DisposeStardewUiEditor();
+        _textureRefresh.Detach();
+        _invalidation.ResetPending();
+        _assetPipeline?.ResetPendingInvalidations();
+        _core.Helper.Events.GameLoop.UpdateTicked -= OnUpdateTicked;
+        _earlyInitRequested = false;
     }
 
     public void OnWarped(object? sender, WarpedEventArgs e)
@@ -101,7 +144,7 @@ public sealed partial class LmhCoordinator
             return;
         }
 
-        DynamicCloneObjectTextureLoader.ClearCache();
+        DynamicCloneObjectTextureLoader.QueueAll();
 
         if (_config.Get().CloneVanillaEggs && _assetManager.ItemsToAdd.Count <= 0)
         {
@@ -208,6 +251,7 @@ public sealed partial class LmhCoordinator
         DynamicCloneObjectTextureLoader.ClearCache();
         MaleCloneTextureLoader.ClearCache();
         _assetPipeline.RequestInvalidateAll();
+        _contentConfigDirty = false;
 
         LogScopedHelper.Log(_log, ScopedLogCatalog.ModLthteCategory.ContentPipeline, "Invalidated caches for all registered content handlers.", LogLevel.Info);
     }
