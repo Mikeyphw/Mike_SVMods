@@ -62,7 +62,21 @@ public sealed class FarmAnimalsAssetEditsAdapter : IFarmAnimalsAssetEdits
             if (data.ContainsKey(cloneInfo.MaleKey))
                 continue;
 
-            data[cloneInfo.MaleKey] = AnimalCloner.GetFarmAnimalDataPlaceholder();
+            var placeholder = AnimalCloner.GetFarmAnimalDataPlaceholder();
+            // Seed only the pack-owned visual fields; leave all other clone policies unchanged.
+            var configured = cloneInfo.AnimalData;
+            if (configured is not null && data.TryGetValue(cloneInfo.FemaleKey, out var original))
+            {
+                placeholder.Texture = configured.Texture;
+                placeholder.BabyTexture = configured.BabyTexture;
+                placeholder.HarvestedTexture = configured.HarvestedTexture;
+                placeholder.ShopTexture = configured.ShopTexture;
+                placeholder.SpriteWidth = configured.SpriteWidth == placeholder.SpriteWidth ? original.SpriteWidth : configured.SpriteWidth;
+                placeholder.SpriteHeight = configured.SpriteHeight == placeholder.SpriteHeight ? original.SpriteHeight : configured.SpriteHeight;
+                placeholder.ShopSourceRect = Equals(configured.ShopSourceRect, placeholder.ShopSourceRect)
+                    ? original.ShopSourceRect : configured.ShopSourceRect;
+            }
+            data[cloneInfo.MaleKey] = placeholder;
             changed = true;
         }
 

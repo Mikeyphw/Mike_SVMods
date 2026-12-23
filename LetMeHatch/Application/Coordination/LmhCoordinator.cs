@@ -84,6 +84,7 @@ public sealed partial class LmhCoordinator
 
     public void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
+        MaleCloneTextureLoader.ClearCache();
         RequestEarlyInit();
     }
 
@@ -204,6 +205,7 @@ public sealed partial class LmhCoordinator
         }
 
         DynamicCloneObjectTextureLoader.ClearCache();
+        MaleCloneTextureLoader.ClearCache();
         _assetPipeline.RequestInvalidateAll();
 
         LogScopedHelper.Log(_log, ScopedLogCatalog.ModLthteCategory.ContentPipeline, "Invalidated caches for all registered content handlers.", LogLevel.Info);
@@ -371,6 +373,7 @@ private void InitializeAssetEditor()
 
         DynamicCloneObjectTextureLoader.ClearCache();
 
+        MaleCloneTextureLoader.ClearCache();
         _assetManager.BreedingDataLoader.LoadBreedingData();
 
         var loadedFemaleBreedingData = _assetManager.LoadedFemaleBreedingData;

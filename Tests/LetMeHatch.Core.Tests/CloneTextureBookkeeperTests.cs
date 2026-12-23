@@ -126,4 +126,18 @@ public sealed class CloneTextureBookkeeperTests
 
         Assert.Empty(cloneInfo.Textures);
     }
+    [Fact]
+    public void RepeatedEditRetainsCanonicalRouteAndClearsStaleRecords()
+    {
+        var info = new LetMeHatch.Models.ClonedAnimalInfo { FemaleKey = "White Chicken" };
+        var clone = new FarmAnimalData { Texture = "cp", BabyTexture = "cp" };
+        var original = new FarmAnimalData { Texture = "original", BabyTexture = "originalBaby" };
+        var bookkeeper = new CloneTextureBookkeeper();
+        bookkeeper.ApplyTextures("Pack", info, clone, original, new FarmAnimalData());
+        clone.BabyTexture = "Mods/External/Baby";
+        bookkeeper.ApplyTextures("Pack", info, clone, original, new FarmAnimalData());
+        Assert.Equal("Animals/MaleClones/Pack/White Chicken/Adult", info.Textures[TextureType.Adult]);
+        Assert.DoesNotContain(TextureType.Baby, info.Textures.Keys);
+        Assert.Equal("Mods/External/Baby", clone.BabyTexture);
+    }
 }

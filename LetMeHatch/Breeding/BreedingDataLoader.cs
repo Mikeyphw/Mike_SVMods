@@ -10,6 +10,7 @@ using LetMeHatch.Infrastructure.Smapi;
 using LetMeHatch.Infrastructure.Breeding;
 using LetMeHatch.Core.Random;
 using LetMeHatch.Core.Breeding;
+using LetMeHatch.Core.Cloning;
 using Mikew.NestCore.Helpers;
 using Mikew.NestCore.Framework.Random;
 using StardewModdingAPI;
@@ -70,7 +71,19 @@ namespace LetMeHatch.Breeding
 
         internal void LoadBreedingData()
         {
-            _loadedContentPacks.AddRange(ModEntry.HelperInstance.ContentPacks.GetOwned());
+            _loadedContentPacks.Clear();
+            _loadedFemaleBreedingData.Clear();
+            foreach (var owned in ModEntry.HelperInstance.ContentPacks.GetOwned())
+            {
+                // Built-in integration IDs are stable and reserved. Avoid ambiguous file ownership.
+                if (string.Equals(owned.Manifest.UniqueID, "Vanilla", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(owned.Manifest.UniqueID, "Mikew.roostersaddon.smapi", StringComparison.OrdinalIgnoreCase))
+                {
+                    LoggerHelper.VerboseLog($"Ignoring content pack with reserved integration ID '{owned.Manifest.UniqueID}'.", LogLevel.Warn);
+                    continue;
+                }
+                _loadedContentPacks.Add(owned);
+            }
             var roosterIntegration = CreateIntegration(
                 "Mikew.roostersaddon.smapi",
                 "Roosters Hatching and Control Addon",
@@ -122,25 +135,31 @@ namespace LetMeHatch.Breeding
 #if LMH_DEV
             return Path.Combine(ModEntry.HelperInstance.DirectoryPath, $"data/Integrations/{contentPackName}");
 #else
-            var dir = Path.Combine(ModEntry.HelperInstance.DirectoryPath, "temp", "Integrations", contentPackName);
-            Directory.CreateDirectory(dir);
+            // Release doesn't copy data/. Materialize the complete exact built-in pack
+            // from embedded JSON and PNG resources beneath a content-addressed cache.
+            var prefix = $"data/Integrations/{contentPackName}/";
+            var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            foreach (var (path, json) in LetMeHatch.Generated.EmbeddedTextFiles.Files)
+                if (path.StartsWith(prefix, StringComparison.Ordinal))
+                    files.Add(path.Substring(prefix.Length), System.Text.Encoding.UTF8.GetBytes(json));
 
-            // materialize embedded files for SMAPI's content-pack reader
-            var contentJson = EmbeddedJson.GetTextOrThrow(
-                $"data/Integrations/{contentPackName}/content.json",
-                context: "LetMeHatch integration content.json"
-            );
-            File.WriteAllText(Path.Combine(dir, "content.json"), contentJson);
-
-            var i18nRel = $"data/Integrations/{contentPackName}/i18n/default.json";
-            if (EmbeddedTextStore.TryGet(LetMeHatch.Generated.EmbeddedTextFiles.Files, i18nRel, out var i18nJson))
+            var assembly = typeof(BreedingDataLoader).Assembly;
+            var resourcePrefix = $"LMH.Integration/{contentPackName}/";
+            foreach (var resource in assembly.GetManifestResourceNames())
             {
-                var i18nDir = Path.Combine(dir, "i18n");
-                Directory.CreateDirectory(i18nDir);
-                File.WriteAllText(Path.Combine(i18nDir, "default.json"), i18nJson);
+                var normalized = resource.Replace('\\', '/');
+                if (!normalized.StartsWith(resourcePrefix, StringComparison.Ordinal))
+                    continue;
+                using var stream = assembly.GetManifestResourceStream(resource)
+                    ?? throw new InvalidOperationException($"Missing integration resource '{resource}'.");
+                using var buffer = new MemoryStream();
+                stream.CopyTo(buffer);
+                files.Add(normalized.Substring(resourcePrefix.Length), buffer.ToArray());
             }
 
-            return dir;
+            return IntegrationPackMaterializer.Publish(
+                Path.Combine(ModEntry.HelperInstance.DirectoryPath, ".lmh-integration-cache-b23"),
+                files);
 #endif
         }
 

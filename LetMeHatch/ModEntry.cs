@@ -92,7 +92,11 @@ namespace LetMeHatch
             helper.Events.GameLoop.SaveLoaded += coordinator.OnSaveLoaded;
             helper.Events.Player.Warped += coordinator.OnWarped;
             helper.Events.Input.ButtonPressed += coordinator.OnButtonPressed;
-            helper.Events.GameLoop.ReturnedToTitle += (_, _) => coordinator.DisposeStardewUiEditor();
+            helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
+            {
+                coordinator.DisposeStardewUiEditor();
+                MaleCloneTextureLoader.ClearCache();
+            };
         }
     }
 }

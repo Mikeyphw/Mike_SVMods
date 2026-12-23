@@ -44,9 +44,14 @@ public sealed class CloneTextureBookkeeper : ICloneTextureBookkeeper
             throw new ArgumentNullException(nameof(placeholderData));
         }
 
+        // Rebuild records from the current asset generation, not serialized pack claims.
+        cloneInfo.Textures ??= new();
+        cloneInfo.Textures.Clear();
+        cloneInfo.TextureFallbacks.Clear();
+
         cloneData.BabyTexture = ResolveAndRecord(
             currentValue: cloneData.BabyTexture,
-            originalValue: originalData.BabyTexture ?? placeholderData.BabyTexture ?? cloneData.BabyTexture,
+            originalValue: originalData.BabyTexture ?? placeholderData.BabyTexture,
             contentPackId: contentPackId,
             femaleKey: cloneInfo.FemaleKey,
             cloneInfo: cloneInfo,
@@ -55,7 +60,7 @@ public sealed class CloneTextureBookkeeper : ICloneTextureBookkeeper
 
         cloneData.Texture = ResolveAndRecord(
             currentValue: cloneData.Texture,
-            originalValue: originalData.Texture ?? placeholderData.Texture ?? cloneData.Texture,
+            originalValue: originalData.Texture ?? placeholderData.Texture,
             contentPackId: contentPackId,
             femaleKey: cloneInfo.FemaleKey,
             cloneInfo: cloneInfo,
@@ -64,7 +69,7 @@ public sealed class CloneTextureBookkeeper : ICloneTextureBookkeeper
 
         cloneData.HarvestedTexture = ResolveAndRecord(
             currentValue: cloneData.HarvestedTexture,
-            originalValue: originalData.HarvestedTexture ?? placeholderData.HarvestedTexture ?? cloneData.HarvestedTexture,
+            originalValue: originalData.HarvestedTexture ?? placeholderData.HarvestedTexture,
             contentPackId: contentPackId,
             femaleKey: cloneInfo.FemaleKey,
             cloneInfo: cloneInfo,
@@ -73,12 +78,17 @@ public sealed class CloneTextureBookkeeper : ICloneTextureBookkeeper
 
         cloneData.ShopTexture = ResolveAndRecord(
             currentValue: cloneData.ShopTexture,
-            originalValue: originalData.ShopTexture ?? placeholderData.ShopTexture ?? cloneData.ShopTexture,
+            originalValue: originalData.ShopTexture ?? placeholderData.ShopTexture,
             contentPackId: contentPackId,
             femaleKey: cloneInfo.FemaleKey,
             cloneInfo: cloneInfo,
             textureType: TextureType.Shop
         );
+
+        var shop = cloneData.ShopSourceRect is Microsoft.Xna.Framework.Rectangle rect
+            ? rect : new Microsoft.Xna.Framework.Rectangle(0, 0, 32, 16);
+        cloneInfo.TextureLayout = new MaleCloneTexturePolicy.Layout(
+            cloneData.SpriteWidth, cloneData.SpriteHeight, shop.X, shop.Y, shop.Width, shop.Height);
     }
 
     private static string ResolveAndRecord(
@@ -101,8 +111,11 @@ public sealed class CloneTextureBookkeeper : ICloneTextureBookkeeper
         if (result.IsContentPackAsset)
         {
             cloneInfo.Textures[textureType] = result.Value;
+            cloneInfo.TextureFallbacks[textureType] = originalValue;
         }
 
+        if (string.Equals(currentValue, "cp", StringComparison.OrdinalIgnoreCase) && !result.IsContentPackAsset)
+            ModEntry.MonitorInstance?.Log($"Invalid male clone texture route for {contentPackId}/{femaleKey}/{textureType}; using original texture.", StardewModdingAPI.LogLevel.Warn);
         return result.Value;
     }
 }

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using LetMeHatch.Cloning;
 using LetMeHatch.Core.Cloning;
 using LetMeHatch.Helpers;
@@ -58,41 +57,9 @@ namespace LetMeHatch.GameAssetManagement
             AssetLoadPriority priority
         )
         {
-            foreach (var info in clonedAnimalsInfoList)
-            {
-                foreach (var (textureType, texture) in info.Textures)
-                {
-                    if (string.Equals(texture, assetName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        var contentPack = loadedContentPacks.Find(cp =>
-                            cp.Manifest.UniqueID == info.ContentPackID
-                        );
-
-                        if (contentPack != null)
-                        {
-                            string pattern = @"^Animals/MaleClones/([^/]+)/([^/]+)/([^/]+)$";
-                            Match match = Regex.Match(assetName, pattern, RegexOptions.IgnoreCase);
-                            if (match.Success)
-                            {
-                                string result =
-                                    $"textures/{info.FemaleKey}/{match.Groups[3].Value}.png";
-
-                                try
-                                {
-                                    var texturePath = contentPack.ModContent.Load<Texture2D>(
-                                        result
-                                    );
-                                    e.LoadFrom(() => texturePath, priority);
-                                }
-                                catch (Exception ex)
-                                {
-                                    LoggerHelper.VerboseLog($"Error loading texture: {ex.Message}");
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            // Compatibility entry point; the typed content pipeline is the active caller.
+            if (string.Equals(assetName, e.NameWithoutLocale.BaseName, StringComparison.OrdinalIgnoreCase))
+                LetMeHatch.Infrastructure.Content.Loaders.MaleCloneTextureLoader.Register(e, clonedAnimalsInfoList, loadedContentPacks, priority);
         }
 
     }

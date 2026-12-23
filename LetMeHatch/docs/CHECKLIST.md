@@ -1,6 +1,6 @@
 # LetMeHatch Checklist
 
-**B12 current status:** B04 source split verified (2/2). B09 dynamic **object** textures delivered; male content-pack texture loader and Release materialization remain B23. B10 active menu is `lmh.editorHub` (breeding, colors, mappings, settings, Dev debug); independent-editor phases below are history. B24–B26 track texture ownership/parity/invalidation; B28–B30 track localization. Full game builds and rendered texture checks remain open. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+**B12 current status:** B04 source split verified (2/2). B09 dynamic **object** textures delivered; B23 implements male content-pack texture loading and Release materialization; [game qualification pending](../../docs/ci/B23_MALE_CLONE_TEXTURES.md). B10 active menu is `lmh.editorHub` (breeding, colors, mappings, settings, Dev debug); independent-editor phases below are history. B24–B26 track texture ownership/parity/invalidation; B28–B30 track localization. Full game builds and rendered texture checks remain open. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
 
 ## Phase 0 — Dev-only gating
 - [x] Gate LetMeHatch dev-only code behind `LMH_DEV` (built via `dotnet build -c Dev`).

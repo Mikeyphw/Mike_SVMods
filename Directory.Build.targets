@@ -6,6 +6,22 @@
   <MikeEmbedText Include="data/**/*.json" />
 </ItemGroup>
 
+<!-- Shared Release resource declaration is also exercised by portable tests on both hosts. -->
+<PropertyGroup Condition="'$(MSBuildProjectName)'=='LetMeHatch' and '$(Configuration)'!='Dev'">
+  <_LmhIntegrationRoot>data/Integrations</_LmhIntegrationRoot>
+</PropertyGroup>
+<PropertyGroup Condition="'$(MSBuildProjectName)'=='LetMeHatch.Portable.Tests'">
+  <_LmhIntegrationRoot>../../LetMeHatch/data/Integrations</_LmhIntegrationRoot>
+</PropertyGroup>
+<ItemGroup Condition="'$(_LmhIntegrationRoot)'!=''">
+  <EmbeddedResource Include="$(_LmhIntegrationRoot)/**/*.png">
+    <LogicalName>LMH.Integration/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+  </EmbeddedResource>
+</ItemGroup>
+<ItemGroup Condition="'$(MSBuildProjectName)'=='LetMeHatch.Portable.Tests'">
+  <None Include="$(_LmhIntegrationRoot)/**/*.json" Link="IntegrationFixtures/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+</ItemGroup>
+
   <!-- Shared build target to embed arbitrary text files as generated C# code.
        Projects opt-in by declaring @(MikeEmbedText) items.
        Runs for non-Dev configs so they can compile without on-disk JSON. -->

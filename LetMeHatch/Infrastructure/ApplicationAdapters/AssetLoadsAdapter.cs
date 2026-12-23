@@ -1,6 +1,7 @@
 using System;
 using LetMeHatch.Application.UseCases;
 using LetMeHatch.GameAssetManagement;
+using StardewModdingAPI;
 using StardewModdingAPI.Events;
 
 namespace LetMeHatch.Infrastructure.ApplicationAdapters;
@@ -17,7 +18,8 @@ public sealed class AssetLoadsAdapter : IAssetLoads
 
     public void OnMaleClonesTextureRequested(AssetRequestedEventArgs e)
     {
-        // Intentionally no-op until MaleClones texture asset wiring is finalized.
+        LetMeHatch.Infrastructure.Content.Loaders.MaleCloneTextureLoader.Register(e,
+            _assets.ClonedAnimalsInfoList, _assets.LoadedContentPacks, AssetLoadPriority.Medium);
     }
 
     public void OnNestCoreGamePathsRequested(AssetRequestedEventArgs e)
