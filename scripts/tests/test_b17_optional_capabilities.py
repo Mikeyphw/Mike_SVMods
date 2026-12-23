@@ -27,7 +27,7 @@ class OptionalCapabilitiesContract(unittest.TestCase):
         helper = self.read("NestCore/Helpers/IGMCMOptionsHelper.cs")
         self.assertIn("_options.LegacyColor(_manifest", helper)
         self.assertIn("_options.ImageChoices(", helper)
-        self.assertIn("_options.ImageIndex?.Invoke(", helper)
+        self.assertIn("_options.ImageIndex(", helper)
         self.assertIn("_options.Paragraph is not null", helper)
         rc = self.read("RoosterControl/Application/RoosterCoordinator.Gmcm.cs")
         self.assertIn("b.SupportsImageChoices", rc)

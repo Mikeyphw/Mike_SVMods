@@ -113,9 +113,6 @@ public sealed class GmcmPageBuilder<TConfig>
         int labelLocation = (int)IGMCMOptionsAPI.ImageOptionLabelLocation.Bottom,
         string? fieldId = null)
     {
-        if (!_menu.SupportsImageChoices)
-            return;
-
         Emit(() => _menu.AddImageOption(
             getValue: getValue,
             setValue: setValue,
@@ -128,6 +125,16 @@ public sealed class GmcmPageBuilder<TConfig>
             labelLocation: labelLocation,
             fieldId: fieldId ?? AutoFieldId(elementId)
         ));
+    }
+
+    public void StableChoice(string elementId, Func<string> name, Func<string>? tooltip,
+        Func<string> getValue, Action<string> setValue, IEnumerable<string> ids,
+        Func<string, string> formatValue, string? fieldId = null, StringComparer? comparer = null,
+        Func<string, bool>? stillValid = null)
+    {
+        var snapshot = ids.ToArray();
+        Emit(() => _menu.AddStableChoice(getValue, setValue, name, tooltip, snapshot, formatValue,
+            fieldId ?? AutoFieldId(elementId), comparer, stillValid));
     }
 
     public void Link(string pageId, bool tooltip = false)
@@ -323,9 +330,10 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         Func<uint, string?>? imageTooltipText = null,
         int arrowLocation = 0,
         int labelLocation = 0,
-        string? fieldId = null)
+        string? fieldId = null,
+        Func<bool>? hasChoices = null)
         => Emit(() => _menu.AddImageOption(getValue, setValue, optionId, getMaxValue, maxImageHeight, maxImageWidth, drawImage,
-            tooltip, label, imageTooltipTitle, imageTooltipText, arrowLocation, labelLocation, fieldId ?? AutoFieldId(optionId)));
+            tooltip, label, imageTooltipTitle, imageTooltipText, arrowLocation, labelLocation, fieldId ?? AutoFieldId(optionId), hasChoices));
 
 
     // -----------------------------

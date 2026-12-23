@@ -25,6 +25,9 @@ public sealed class IGMCMOptionsHelper
     private const int SwatchCellSize = 6;
 
     private readonly GmcmOptionsBindings _options;
+    private NativeGmcmFallback? NativeFallback => _gmcm is null ? null : new(_gmcm, _manifest,
+        (key, fallback) => ModEntry.Context?.Translation.GetOrDefault(key, fallback) ?? fallback,
+        message => ModEntry.MonitorInstance?.Log(message, LogLevel.Warn));
     private readonly IGmcmCoreApi? _gmcm;
     private readonly GmcmApiBindings _apis;
     private readonly I18TranslationHelper _i18n;
@@ -32,6 +35,7 @@ public sealed class IGMCMOptionsHelper
     private readonly IModHelper? _actionHelper;
     private readonly List<GmcmActionControl> _actions = new();
     private string _actionPage = "";
+    private readonly HashSet<string> _fallbackRefreshPages = new(StringComparer.Ordinal);
 
 
 
@@ -139,6 +143,7 @@ private Func<string> GetName(string optionName)
     {
         _gmcm?.Register(_manifest, reset, save, titleScreenOnly);
         _actionPage = "";
+        _fallbackRefreshPages.Clear();
     }
 
     public void RegisterImage(string texPath, Rectangle? texRect = null, int scale = 4)
@@ -571,15 +576,30 @@ public void AddSectionTitle(string sectionName, bool tooltip = false)
         int labelLocation = (int)ImageOptionLabelLocation.Bottom,
         string? fieldId = null)
     {
-        if (_options.ImageChoices is null)
+        if (_gmcm is null) return;
+        var snapshot = choices().ToArray();
+        var initial = getValue();
+        if (_options.ImageChoices is null || initial >= (uint)snapshot.Length)
+        {
+            NativeFallback?.Choices(getValue, setValue, name, tooltip, choices, fieldId);
             return;
+        }
+        // Positional API: retain the offered list for this registration; refuse changed catalogs.
+        bool Valid(uint value)
+        {
+            if (value >= (uint)snapshot.Length) return false;
+            var current = choices();
+            return current.Length == snapshot.Length && current.Zip(snapshot).All(pair =>
+                ReferenceEquals(pair.First.sheet, pair.Second.sheet) && pair.First.sourceRect == pair.Second.sourceRect);
+        }
+        var edit = new NativeGmcmFallback.VisualIndexEdit(getValue, setValue, Valid);
 
         _options.ImageChoices(
             mod: _manifest,
-            getValue: getValue,
-            setValue: setValue,
+            getValue: edit.Read,
+            setValue: edit.Write,
             name: name,
-            choices: choices,
+            choices: () => snapshot,
             tooltip: tooltip,
             imageTooltipTitle: imageTooltipTitle,
             imageTooltipText: imageTooltipText,
@@ -597,6 +617,7 @@ public void AddSectionTitle(string sectionName, bool tooltip = false)
                 control.Dispose();
             _actions.Clear();
             _actionPage = "";
+            _fallbackRefreshPages.Clear();
         }
         _gmcm?.Unregister(mod);
     }
@@ -656,11 +677,13 @@ public void AddColorOption(
         string? fieldId = null,
         Action<SpriteBatch, int, int, Color>? drawSample = null)
     {
+        var edit = new NativeGmcmFallback.ColorEdit(getValue, setValue, showAlpha);
         if (_options.Color is not null)
-            _options.Color(_manifest, getValue, setValue, name, tooltip, showAlpha, colorPickerStyle, fieldId, drawSample);
+            _options.Color(_manifest, edit.Read, edit.Write, name, tooltip, showAlpha, colorPickerStyle, fieldId, drawSample);
         else if (_options.LegacyColor is not null)
-            _options.LegacyColor(_manifest, getValue, setValue, name, tooltip, showAlpha, colorPickerStyle, fieldId);
-        // No base color picker; B19 supplies native editing controls.
+            _options.LegacyColor(_manifest, edit.Read, edit.Write, name, tooltip, showAlpha, colorPickerStyle, fieldId);
+        else
+            NativeFallback?.Color(edit, name, tooltip, showAlpha, fieldId);
     }
 
 
@@ -724,25 +747,13 @@ public void AddColorOption(
         Func<uint, string?>? imageTooltipText = null,
         int arrowLocation = (int)ImageOptionArrowLocation.Top,
         int labelLocation = (int)ImageOptionLabelLocation.Top,
-        string? fieldId = null)
+        string? fieldId = null,
+        Func<bool>? hasChoices = null)
     {
-        _options.ImageIndex?.Invoke(
-            _manifest,
-            getValue,
-            setValue,
-            name: GetName(optionName),
-            tooltip: tooltip ? GetDescription(optionName) : null,
-            getMaxValue: getMaxValue,
-            maxImageHeight: maxImageHeight,
-            maxImageWidth: maxImageWidth,
-            drawImage: drawImage,
-            label: label,
-            imageTooltipTitle: imageTooltipTitle,
-            imageTooltipText: imageTooltipText,
-            arrowLocation: arrowLocation,
-            labelLocation: labelLocation,
-            fieldId: fieldId
-        );
+        AddImageOption(getValue, setValue, GetName(optionName), tooltip ? GetDescription(optionName) : null,
+            getMaxValue, maxImageHeight, maxImageWidth, drawImage, label, imageTooltipTitle,
+            imageTooltipText, arrowLocation, labelLocation, fieldId, hasChoices);
+
     }
 
     public void AddImageOption(
@@ -759,27 +770,43 @@ public void AddColorOption(
         Func<uint, string?>? imageTooltipText = null,
         int arrowLocation = (int)ImageOptionArrowLocation.Top,
         int labelLocation = (int)ImageOptionLabelLocation.Top,
-        string? fieldId = null)
+        string? fieldId = null,
+        Func<bool>? hasChoices = null)
     {
-        _options.ImageIndex?.Invoke(
+        if (_gmcm is null) return;
+        bool Valid(uint value) => hasChoices?.Invoke() != false && value <= getMaxValue();
+        if (_options.ImageIndex is null || !Valid(getValue()))
+        {
+            NativeFallback?.Index(getValue, setValue, name, tooltip, getMaxValue, label, fieldId, hasChoices);
+            return;
+        }
+        var edit = new NativeGmcmFallback.VisualIndexEdit(getValue, setValue, Valid);
+        _options.ImageIndex(
             _manifest,
-            getValue,
-            setValue,
+            edit.Read,
+            edit.Write,
             name: name,
-            getMaxValue: getMaxValue,
-            maxImageHeight: maxImageHeight,
-            maxImageWidth: maxImageWidth,
-            drawImage: drawImage,
+            getMaxValue: () => hasChoices?.Invoke() == false ? 0u : getMaxValue(),
+            maxImageHeight: () => hasChoices?.Invoke() == false ? 1 : maxImageHeight(),
+            maxImageWidth: () => hasChoices?.Invoke() == false ? 1 : maxImageWidth(),
+            drawImage: (index, batch, position) => { if (Valid(index)) drawImage(index, batch, position); },
             tooltip: tooltip,
-            label: label,
-            imageTooltipTitle: imageTooltipTitle,
-            imageTooltipText: imageTooltipText,
+            label: label is null ? null : index => Valid(index) ? label(index) : null,
+            imageTooltipTitle: imageTooltipTitle is null ? null : index => Valid(index) ? imageTooltipTitle(index) : null,
+            imageTooltipText: imageTooltipText is null ? null : index => Valid(index) ? imageTooltipText(index) : null,
             arrowLocation: arrowLocation,
             labelLocation: labelLocation,
             fieldId: fieldId
         );
     }
 
+    /// <summary>Native text selection keyed by semantic IDs, with a keep-current option for stale IDs.</summary>
+    public void AddStableChoice(Func<string> getValue, Action<string> setValue, Func<string> name,
+        Func<string>? tooltip, IEnumerable<string> ids, Func<string, string> label, string? fieldId = null,
+        StringComparer? comparer = null, Func<string, bool>? stillValid = null)
+        => NativeFallback?.StableChoice(getValue, setValue, name, tooltip, ids, label, fieldId, comparer, stillValid);
+
+    // Decorative only: without the extension, omit separators rather than creating a persistent field.
     public void AddHorizontalSeparator(string? fieldId = null)
         => _options.Horizontal?.Invoke(_manifest);
 
@@ -796,14 +823,14 @@ public void AddDynamicParagraph(string logName, string textOrKey, bool isStyledT
             return;
         }
 
-        _gmcm?.AddParagraph(
-            _manifest,
-            () =>
-            {
-                var raw = TranslateIfKey(text());
-                return isStyledText ? StripXmlLikeMarkup(raw) : raw;
-            }
-        );
+        _gmcm?.AddParagraph(_manifest, () =>
+        {
+            var raw = TranslateIfKey(text());
+            return isStyledText ? StripXmlLikeMarkup(raw) : raw;
+        });
+        if (_gmcm is not null && _fallbackRefreshPages.Add(_actionPage))
+            _gmcm.AddParagraph(_manifest, () => ModEntry.Context?.Translation.GetOrDefault("gmcm.fallback.refresh",
+                "Reopen this menu to refresh the text and layout.") ?? "Reopen this menu to refresh the text and layout.");
     }
 
     /// <summary>Manifest-bound wrappers for GMCM's obsolete API surface.</summary>

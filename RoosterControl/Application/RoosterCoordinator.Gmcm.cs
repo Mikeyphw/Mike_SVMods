@@ -276,11 +276,12 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
         }
 
         var original = GetSelectedEggSourceId(kind, allowed[0]);
-        if (!allowed.Contains(original, StringComparer.OrdinalIgnoreCase))
-            original = allowed[0];
+        var originalIndex = Array.FindIndex(allowed, v => string.Equals(v, original, StringComparison.OrdinalIgnoreCase));
         void StageEgg(string value)
         {
             if (!ReferenceEquals(baseline, _gmcmCompatBaseline))
+                return;
+            if (!allowed.Contains(value, StringComparer.OrdinalIgnoreCase))
                 return;
             if (string.Equals(value, original, StringComparison.OrdinalIgnoreCase))
                 _gmcmCompatDraft.EggSelections?.Remove(kind);
@@ -288,13 +289,13 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
                 (_gmcmCompatDraft.EggSelections ??= new())[kind] = value;
         }
 
-        if (b.SupportsImageChoices && TryBuildEggSourceChoices(kind, allowed, data, out var eggChoices))
+        if (b.SupportsImageChoices && originalIndex >= 0 && TryBuildEggSourceChoices(kind, allowed, data, out var eggChoices))
         {
             b.ImagePicker(
                 elementId: $"compat_sources_egg_{kind}",
                 name: () => _i18n.GetString($"config.compatSources.egg.{kind}.name"),
                 tooltip: () => _i18n.GetString($"config.compatSources.egg.{kind}.description"),
-                getValue: () => (uint)Array.FindIndex(allowed, v => string.Equals(v, original, StringComparison.OrdinalIgnoreCase)),
+                getValue: () => (uint)originalIndex,
                 setValue: v => StageEgg(v < (uint)allowed.Length ? allowed[(int)v] : ""),
                 choices: () => eggChoices,
                 fieldId: $"{ModManifest.UniqueID}.compat.sources.egg.{kind}"
@@ -302,15 +303,16 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
         }
         else
         {
-            b.TextLabel(
+            b.StableChoice(
                 elementId: $"compat_sources_egg_{kind}",
                 name: () => _i18n.GetString($"config.compatSources.egg.{kind}.name"),
                 tooltip: () => _i18n.GetString($"config.compatSources.egg.{kind}.description"),
                 getValue: () => original,
                 setValue: StageEgg,
-                allowedValues: allowed,
+                ids: allowed,
                 formatValue: FormatEggSourceValue,
-                fieldId: $"{ModManifest.UniqueID}.compat.sources.egg.{kind}"
+                fieldId: $"{ModManifest.UniqueID}.compat.sources.egg.{kind}",
+                comparer: StringComparer.OrdinalIgnoreCase
             );
         }
 
@@ -356,6 +358,7 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
         {
             if (!ReferenceEquals(baseline, _gmcmCompatBaseline))
                 return;
+            if (!roosterAllowedArray.Contains(value, StringComparer.Ordinal)) return;
             _gmcmCompatDraft.OfferedProviderIds = roosterProviderIds;
             _gmcmCompatDraft.ProviderChoice = value == original ? null : value;
         }
@@ -374,13 +377,13 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
         }
         else
         {
-            b.TextLabel(
+            b.StableChoice(
                 elementId: "compat_sources_roosters",
                 name: () => _i18n.GetString("config.compatSources.roosters.name"),
                 tooltip: () => _i18n.GetString("config.compatSources.roosters.description"),
                 getValue: () => original,
                 setValue: StageProvider,
-                allowedValues: roosterAllowedArray,
+                ids: roosterAllowedArray,
                 formatValue: FormatRoosterProviderValue,
                 fieldId: $"{ModManifest.UniqueID}.compat.sources.roosters"
             );

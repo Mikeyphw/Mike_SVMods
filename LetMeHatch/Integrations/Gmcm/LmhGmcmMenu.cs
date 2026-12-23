@@ -824,7 +824,7 @@ public static class LmhGmcmMenu
             return;
         }
 
-        if (!cfg.EggColors_ColorObject.ContainsKey(eggId))
+        if (!IsEggColorOverrideEnabled(cfg, eggId))
             cfg.EggColors_ColorObject[eggId] = Color.White;
     }
 
@@ -833,6 +833,10 @@ public static class LmhGmcmMenu
 
     private static void SetEggColorOverride(ModConfig cfg, string eggId, Color value)
     {
+        // The enable checkbox is registered first and is authoritative. Saving the color
+        // field must not resurrect an override explicitly disabled in the same save.
+        if (!IsEggColorOverrideEnabled(cfg, eggId))
+            return;
         if (value == Color.Transparent)
         {
             cfg.EggColors_ColorObject.Remove(eggId);

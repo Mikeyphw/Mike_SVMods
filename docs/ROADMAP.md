@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-23. **Baseline:** PR #9, head `4e01cae21f3faccf1feb50f9539d3a4f19bfe0c7`.
 
-The identifiers below preserve the numbering established during the audits; **run order is deliberately different from numerical order**. B12 reconciles the documentation and records baseline evidence; B13 has an action-control implementation pending game qualification; B21 has a transactional provider implementation pending game qualification; B23 is portable-qualified (game qualification pending); B15 is portable-qualified (game qualification pending); B24 is portable-qualified (game qualification pending); B14 implements capability-limited safe navigation (portable-qualified; game qualification pending); B16 safe rebuild and registration is portable-qualified (game qualification pending); B17 capability-aware adapters implemented pending hosted and game qualification; later batches are planned. B01–B11 and the debug-page recovery are present in the PR but not merged at this snapshot.
+The identifiers below preserve the numbering established during the audits; **run order is deliberately different from numerical order**. B12 reconciles the documentation and records baseline evidence; B13 has an action-control implementation pending game qualification; B21 has a transactional provider implementation pending game qualification; B23 is portable-qualified (game qualification pending); B15 is portable-qualified (game qualification pending); B24 is portable-qualified (game qualification pending); B14 implements capability-limited safe navigation (portable-qualified; game qualification pending); B16 safe rebuild and registration is portable-qualified (game qualification pending); B17 capability-aware adapters portable-qualified (game qualification pending); B19 native fallback controls source implemented, hosted and game qualification pending; later batches are planned. B01–B11 and the debug-page recovery are present in the PR but not merged at this snapshot.
 
 ## Baseline / completed overlays
 
@@ -25,7 +25,7 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 
 ## Ordered implementation queue
 
-**Next implementation:** B19, after B17 portable checks. B13 game/runtime qualification and all later items remain open; do not treat the queue as release qualification.
+**Next implementation:** B20, after B19 portable checks. B13 game/runtime qualification and all later items remain open; do not treat the queue as release qualification.
 
 | Order | Batch | Deliverable | Priority | Prerequisites |
 |---:|---|---|---|---|
@@ -37,8 +37,8 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 | 6 | B24 | LMH generated texture ownership and bounded/unified preview/swatch lifetime — portable-qualified, [game qualification pending](ci/B24_PREVIEW_OWNERSHIP.md) | High | B15 |
 | 7 | B14 | GMCM ↔ StardewUI handoff and draft preservation — fail-closed fallback implemented, [qualification pending](ci/B14_SAFE_MENU_HANDOFF.md) | High | B13, B15 |
 | 8 | B16 | Transactional layouts and safe rebuild/asset registration — [portable-qualified](ci/B16_SAFE_REBUILD.md) | High | B14, B15 |
-| 9 | B17 | Capability-aware GMCM / GMCM Options / StardewUI API adapters — [source implemented; hosted pending](ci/B17_OPTIONAL_API_CAPABILITIES.md) | Medium | B13, B16 |
-| 10 | B19 | Automatic optional GMCM Options fallbacks | High | B17 |
+| 9 | B17 | Capability-aware GMCM / GMCM Options / StardewUI API adapters — [portable-qualified](ci/B17_OPTIONAL_API_CAPABILITIES.md) | Medium | B13, B16 |
+| 10 | B19 | Automatic optional GMCM Options fallbacks — [source implemented; hosted pending](ci/B19_NATIVE_GMCM_FALLBACK.md) | High | B17 |
 | 11 | B20 | Harden image/color controls, dynamic paragraphs and styling | High | B19, B21 |
 | 12 | B25 | Shared crop/source/tint pipeline; preview/gameplay parity | High | B23, B24 |
 | 13 | B26 | Dependency-aware invalidation and EggsInWild incubator refresh | High | B25 |

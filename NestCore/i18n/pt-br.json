@@ -1,4 +1,12 @@
 {
+  "gmcm.fallback.empty": "Nenhuma opção disponível. Reabra o menu após alterações no catálogo.",
+  "gmcm.fallback.invalidColor": "Cor hexadecimal inválida; valor anterior mantido.",
+  "gmcm.fallback.rgba": "Digite #RRGGBBAA (oito dígitos hexadecimais). Entradas inválidas são ignoradas.",
+  "gmcm.fallback.rgb": "Digite #RRGGBB (seis dígitos hexadecimais). O alfa atual é mantido; entradas inválidas são ignoradas.",
+  "gmcm.fallback.invalidChoice": "Seleção não disponível; valor anterior mantido.",
+  "gmcm.fallback.keep": "Manter seleção atual",
+  "gmcm.fallback.index": "Digite um índice de 0 a {0}. Entradas inválidas são ignoradas.",
+  "gmcm.fallback.refresh": "Reabra este menu para atualizar o texto e o layout.",
   "gmcm.action.unavailable": "Ação indisponível nesta versão do GMCM.",
   "gmcm.editor.closeFirst": "Defina o atalho do editor, salve ou cancele as alterações no GMCM, feche todos os menus e pressione o atalho em um jogo carregado.",
   "gmcm.action.activate": "Ativar",

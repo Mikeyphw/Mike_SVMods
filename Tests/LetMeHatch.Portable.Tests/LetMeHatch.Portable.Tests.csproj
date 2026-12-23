@@ -73,5 +73,7 @@
     <Compile Include="../../NestCore/Framework/IGMCMOptionsAPI.cs" Link="NestCore/Framework/IGMCMOptionsAPI.cs" />
     <Compile Include="../../NestCore/Integrations/StardewUI/Framework/IViewEngine.cs" Link="NestCore/Integrations/StardewUI/Framework/IViewEngine.cs" />
     <Compile Include="OptionalApiTests.cs" Link="Tests/LetMeHatch.Portable.Tests/OptionalApiTests.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/NativeGmcmFallback.cs" Link="NestCore/Integrations/Gmcm/NativeGmcmFallback.cs" />
+    <Compile Include="NativeGmcmFallbackTests.cs" Link="Tests/LetMeHatch.Portable.Tests/NativeGmcmFallbackTests.cs" />
   </ItemGroup>
 </Project>
