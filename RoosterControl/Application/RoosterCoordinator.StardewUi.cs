@@ -154,12 +154,14 @@ internal sealed partial class RoosterCoordinator
     }
 
     private RoosterEditorHubViewModel CreateEditorHubViewModel()
-        => new(
+    {
+        var owner = _saveState.Compat;
+        return new(
             new RoosterCompatEditorViewModel(
                 GetCompatEditorService(),
-                _saveState.Compat,
+                owner,
                 LoadFarmAnimalsForCompatEditor,
-                () => PersistAndApplyCompatChange("stardewui compat editor save")),
+                candidate => CommitCompatDraft(owner, candidate, "stardewui compat editor save")),
             new RoosterProduceEditorViewModel(
                 new RoosterProduceEditorService(),
                 Config,
@@ -177,6 +179,7 @@ internal sealed partial class RoosterCoordinator
                 Config,
                 () => PersistAndApplyProduceChange("stardewui debug editor save")),
             _requestedHubTab);
+    }
 
     private IDictionary<string, FarmAnimalData> LoadFarmAnimalsForCompatEditor()
     {

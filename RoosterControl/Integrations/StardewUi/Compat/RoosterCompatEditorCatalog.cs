@@ -57,9 +57,11 @@ public sealed class RoosterCompatEditorDraft
     /// <summary>Egg source selections to apply. Null means no change.</summary>
     public Dictionary<EggKind, string>? EggSelections { get; set; }
 
-    /// <summary>Whether to use all providers. Null means no change.</summary>
+    // Legacy external draft properties; new editors use ProviderChoice exclusively.
     public bool? UseAllProviders { get; set; }
-
-    /// <summary>Specific provider to select when UseAllProviders is false.</summary>
     public string? SelectedProviderId { get; set; }
+
+    // UI-only provider choice, with catalog identity captured when the editor opened.
+    internal string? ProviderChoice { get; set; }
+    internal string[] OfferedProviderIds { get; set; } = System.Array.Empty<string>();
 }

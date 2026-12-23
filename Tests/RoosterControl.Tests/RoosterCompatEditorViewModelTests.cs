@@ -18,7 +18,7 @@ public sealed class RoosterCompatEditorViewModelTests
         var saved = 0;
         var state = new CompatSelectionState();
         var service = CreateEditorService(state);
-        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, () => saved++);
+        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, candidate => { ProviderSelectionPolicy.Commit(state, candidate, _ => saved++); return true; });
 
         var provider = viewModel.ProviderOptions.Single(p => p.ProviderId == "alpha");
         viewModel.SelectProvider(provider);
@@ -34,7 +34,7 @@ public sealed class RoosterCompatEditorViewModelTests
         var saved = 0;
         var state = new CompatSelectionState();
         var service = CreateEditorService(state);
-        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, () => saved++);
+        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, candidate => { ProviderSelectionPolicy.Commit(state, candidate, _ => saved++); return true; });
 
         viewModel.SetEggSource(EggKind.BrownEgg, "a");
         var provider = viewModel.ProviderOptions.Single(p => p.ProviderId == "alpha");
@@ -53,7 +53,7 @@ public sealed class RoosterCompatEditorViewModelTests
     {
         var state = new CompatSelectionState();
         var service = CreateEditorService(state);
-        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, () => { });
+        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, _ => true);
 
         var provider = viewModel.ProviderOptions.Single(p => p.ProviderId == "alpha");
         viewModel.SelectProvider(provider);
@@ -73,7 +73,7 @@ public sealed class RoosterCompatEditorViewModelTests
     {
         var state = new CompatSelectionState();
         var service = CreateEditorService(state);
-        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, () => { });
+        var viewModel = new RoosterCompatEditorViewModel(service, state, CreateAnimalData, _ => true);
 
         Assert.True(viewModel.HasValidation);
         Assert.Contains("Roosters:", viewModel.ValidationText);

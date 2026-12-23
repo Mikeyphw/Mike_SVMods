@@ -37,30 +37,35 @@ internal sealed class RoosterCompatEditorService
     /// <summary>
     /// Applies changes from a draft back to the selection state.
     /// </summary>
-    public void ApplyDraft(CompatSelectionState state, RoosterCompatEditorDraft draft)
+    public bool TryPrepareDraft(CompatSelectionState state, RoosterCompatEditorDraft draft,
+        out CompatSelectionState candidate, out string? error)
     {
+        candidate = ProviderSelectionPolicy.Copy(state);
+        error = null;
         if (draft.EggSelections is not null)
         {
             foreach (var (kind, sourceId) in draft.EggSelections)
-            {
-                if (_selectionService.TrySetEggSource(state, kind, sourceId, out _, out var changed, out var error) && changed)
-                {
-                    // Selection changed, state is already updated
-                }
-            }
+                if (!_selectionService.TrySetEggSource(candidate, kind, sourceId, out _, out _, out error))
+                    return false;
         }
 
-        if (draft.UseAllProviders.HasValue)
+        var catalog = ProviderSelectionPolicy.Catalog(_selectionService.RoosterCatalog.Sources.Select(s => s.SourceId));
+        var choice = draft.ProviderChoice;
+        var offered = draft.OfferedProviderIds;
+        if (choice is null && draft.UseAllProviders.HasValue)
         {
-            if (draft.UseAllProviders.Value)
-            {
-                _selectionService.EnableAllRoosterProviders(state, out _, out _, out _);
-            }
-            else if (!string.IsNullOrWhiteSpace(draft.SelectedProviderId))
-            {
-                _selectionService.TrySetRoosterProviderSingle(state, draft.SelectedProviderId, out _, out _, out _);
-            }
+            choice = draft.UseAllProviders.Value ? ProviderSelectionPolicy.All
+                : ProviderSelectionPolicy.Single(draft.SelectedProviderId ?? "");
+            offered = catalog;
         }
+        if (!ProviderSelectionPolicy.TryResolve(choice, offered, catalog,
+                state.EnabledRoosterSources, out var enabled))
+        {
+            error = "Rooster provider catalog changed or selection is invalid. Reopen the editor.";
+            return false;
+        }
+        candidate.EnabledRoosterSources = enabled.ToList();
+        return true;
     }
 
     /// <summary>

@@ -21,12 +21,13 @@ PROJECTS = {
     },
     "RoosterControl.Compat.Portable.Tests": {
         "Tests/RoosterControl.Compat.Portable.Tests/CompatPolicyTests.cs",
+        "Tests/RoosterControl.Compat.Portable.Tests/ProviderSelectionPolicyTests.cs",
     },
     "EggsInWild.Portable.Tests": {
         "Tests/EggsInWild.Tests/TileSearchHistogramTests.cs",
     },
 }
-MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 58, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 17}
+MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 58, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 27}
 
 
 def packages(root):

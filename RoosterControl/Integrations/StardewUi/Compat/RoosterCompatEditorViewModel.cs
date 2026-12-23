@@ -16,9 +16,10 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
     private readonly RoosterCompatEditorService _service;
     private readonly CompatSelectionState _state;
     private readonly Func<IDictionary<string, FarmAnimalData>> _getAnimalData;
-    private readonly Action _saveChanges;
+    private readonly Func<CompatSelectionState, bool> _saveChanges;
     private RoosterCompatEditorDraft _draft;
     private RoosterCompatEditorSnapshot? _snapshot;
+    private CompatSelectionState _baseline;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -26,13 +27,14 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
         RoosterCompatEditorService service,
         CompatSelectionState state,
         Func<IDictionary<string, FarmAnimalData>> getAnimalData,
-        Action saveChanges)
+        Func<CompatSelectionState, bool> saveChanges)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _state = state ?? throw new ArgumentNullException(nameof(state));
         _getAnimalData = getAnimalData ?? throw new ArgumentNullException(nameof(getAnimalData));
         _saveChanges = saveChanges ?? throw new ArgumentNullException(nameof(saveChanges));
         _draft = new RoosterCompatEditorDraft();
+        _baseline = ProviderSelectionPolicy.Copy(_state);
 
         RefreshSnapshot();
     }
@@ -56,7 +58,10 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
     public IReadOnlyList<RoosterCompatProviderViewModel> ProviderOptions { get; private set; } = Array.Empty<RoosterCompatProviderViewModel>();
 
     public RoosterCompatProviderViewModel? SelectedProvider { get; private set; }
-    public string SelectedProviderName => SelectedProvider?.DisplayName ?? "All providers";
+    public string SelectedProviderName => SelectedProvider?.DisplayName
+        ?? ((_draft.ProviderChoice ?? ProviderSelectionPolicy.Current(_state.EnabledRoosterSources,
+            ProviderOptions.Select(p => p.ProviderId))) == ProviderSelectionPolicy.All
+            ? "All providers" : "Current provider selection (custom or unavailable)");
 
     public bool CanSave => HasChanges;
 
@@ -66,6 +71,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
 
     public void RefreshSnapshot()
     {
+        _baseline = ProviderSelectionPolicy.Copy(_state);
         var animalData = _getAnimalData();
         _snapshot = _service.LoadSnapshot(_state, animalData);
 
@@ -73,7 +79,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
         var eggGroupVMs = new List<RoosterCompatEggGroupViewModel>();
         foreach (var group in _snapshot.EggGroups)
         {
-            var vm = new RoosterCompatEggGroupViewModel(group, SelectEggGroup);
+            var vm = new RoosterCompatEggGroupViewModel(group, SelectEggGroup, SetEggSource);
             eggGroupVMs.Add(vm);
         }
         EggGroups = eggGroupVMs;
@@ -86,6 +92,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
             providerVMs.Add(vm);
         }
         ProviderOptions = providerVMs;
+        _draft.OfferedProviderIds = ProviderSelectionPolicy.Catalog(providerVMs.Select(p => p.ProviderId));
 
         // Determine selected state
         UpdateSelectedState();
@@ -105,7 +112,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
 
         // Find selected provider
         var enabledProviders = _state.EnabledRoosterSources ?? new List<string>();
-        if (enabledProviders.Count == 1)
+        if (ProviderSelectionPolicy.Current(enabledProviders, ProviderOptions.Select(p => p.ProviderId)) != ProviderSelectionPolicy.All && enabledProviders.Count == 1)
         {
             SelectedProvider = ProviderOptions.FirstOrDefault(p => 
                 p.ProviderId.Equals(enabledProviders[0], StringComparison.OrdinalIgnoreCase));
@@ -133,8 +140,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
     public void SelectProvider(RoosterCompatProviderViewModel provider)
     {
         SelectedProvider = provider;
-        _draft.UseAllProviders = false;
-        _draft.SelectedProviderId = provider.ProviderId;
+        _draft.ProviderChoice = ProviderSelectionPolicy.Single(provider.ProviderId);
         HasChanges = true;
         OnPropertyChanged(nameof(SelectedProvider));
         OnPropertyChanged(nameof(SelectedProviderName));
@@ -148,7 +154,11 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
             return;
 
         _draft.EggSelections ??= new Dictionary<EggKind, string>();
-        _draft.EggSelections[kind] = sourceId;
+        if (_baseline.SelectedEggSources.TryGetValue(kind, out var original)
+            && string.Equals(original, sourceId, StringComparison.OrdinalIgnoreCase))
+            _draft.EggSelections.Remove(kind);
+        else
+            _draft.EggSelections[kind] = sourceId;
         HasChanges = true;
         OnPropertyChanged(nameof(CanSave));
         OnPropertyChanged(nameof(CanDiscard));
@@ -156,14 +166,12 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
 
     public void SetUseAllProviders(bool useAll)
     {
-        _draft.UseAllProviders = useAll;
-        if (useAll)
-        {
-            _draft.SelectedProviderId = null;
-            SelectedProvider = null;
-            OnPropertyChanged(nameof(SelectedProvider));
-            OnPropertyChanged(nameof(SelectedProviderName));
-        }
+        if (!useAll)
+            return;
+        _draft.ProviderChoice = ProviderSelectionPolicy.All;
+        SelectedProvider = null;
+        OnPropertyChanged(nameof(SelectedProvider));
+        OnPropertyChanged(nameof(SelectedProviderName));
         HasChanges = true;
         OnPropertyChanged(nameof(CanSave));
         OnPropertyChanged(nameof(CanDiscard));
@@ -179,8 +187,27 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
         if (!HasChanges)
             return;
 
-        _service.ApplyDraft(_state, _draft);
-        _saveChanges();
+        if (!ProviderSelectionPolicy.SameState(_state, _baseline))
+        {
+            ValidationText = "Compatibility state changed. Discard and reopen the editor.";
+            OnPropertyChanged(nameof(ValidationText));
+            OnPropertyChanged(nameof(HasValidation));
+            return;
+        }
+        if (!_service.TryPrepareDraft(_state, _draft, out var candidate, out var error))
+        {
+            ValidationText = error ?? "Invalid compatibility selection.";
+            OnPropertyChanged(nameof(ValidationText));
+            OnPropertyChanged(nameof(HasValidation));
+            return;
+        }
+        if (!ProviderSelectionPolicy.SameState(_state, candidate) && !_saveChanges(candidate))
+        {
+            ValidationText = "Compatibility selection could not be saved.";
+            OnPropertyChanged(nameof(ValidationText));
+            OnPropertyChanged(nameof(HasValidation));
+            return;
+        }
         _draft = new RoosterCompatEditorDraft();
         HasChanges = false;
 
@@ -207,14 +234,15 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
     public void ResetSelection()
     {
         _draft.EggSelections = new Dictionary<EggKind, string>();
-        _draft.UseAllProviders = true;
-        _draft.SelectedProviderId = null;
+        _draft.ProviderChoice = ProviderSelectionPolicy.All;
 
         foreach (var group in EggGroups)
         {
             foreach (var kind in group.Kinds)
             {
                 kind.ResetToDefault();
+                if (kind.SelectedSourceId is not null)
+                    _draft.EggSelections[kind.Kind] = kind.SelectedSourceId;
             }
         }
 
@@ -253,7 +281,8 @@ internal sealed class RoosterCompatEggGroupViewModel
 {
     private readonly Action<RoosterCompatEggGroupViewModel> _onSelect;
 
-    public RoosterCompatEggGroupViewModel(RoosterCompatEggGroupRecord record, Action<RoosterCompatEggGroupViewModel> onSelect)
+    public RoosterCompatEggGroupViewModel(RoosterCompatEggGroupRecord record, Action<RoosterCompatEggGroupViewModel> onSelect,
+        Action<EggKind, string?> onSourceChanged)
     {
         _onSelect = onSelect;
         Category = record.Category;
@@ -262,7 +291,7 @@ internal sealed class RoosterCompatEggGroupViewModel
         var kindVMs = new List<RoosterCompatEggKindViewModel>();
         foreach (var kind in record.Kinds)
         {
-            kindVMs.Add(new RoosterCompatEggKindViewModel(kind));
+            kindVMs.Add(new RoosterCompatEggKindViewModel(kind, onSourceChanged));
         }
         Kinds = kindVMs;
     }
@@ -283,11 +312,13 @@ internal sealed class RoosterCompatEggKindViewModel : INotifyPropertyChanged
 {
     private string? _selectedSourceId;
     private readonly string? _defaultSourceId;
+    private readonly Action<EggKind, string?> _onSourceChanged;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public RoosterCompatEggKindViewModel(RoosterCompatEggKindRecord record)
+    public RoosterCompatEggKindViewModel(RoosterCompatEggKindRecord record, Action<EggKind, string?> onSourceChanged)
     {
+        _onSourceChanged = onSourceChanged;
         Kind = record.Kind;
         DisplayName = record.DisplayName;
         AvailableSources = record.AvailableSources?.ToList() ?? new List<string>();
@@ -309,6 +340,7 @@ internal sealed class RoosterCompatEggKindViewModel : INotifyPropertyChanged
             if (_selectedSourceId == value)
                 return;
             _selectedSourceId = value;
+            _onSourceChanged(Kind, value);
             OnPropertyChanged(nameof(SelectedSourceId));
             OnPropertyChanged(nameof(IsSelected));
         }

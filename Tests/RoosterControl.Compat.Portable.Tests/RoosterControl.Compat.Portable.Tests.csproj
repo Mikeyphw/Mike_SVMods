@@ -15,6 +15,8 @@
     <Compile Include="../../RoosterControl/Application/Compat/CompatSelectionState.cs" Link="RoosterControl/Application/Compat/CompatSelectionState.cs" />
     <Compile Include="../../RoosterControl/Application/Compat/CompatCatalogPolicy.cs" Link="RoosterControl/Application/Compat/CompatCatalogPolicy.cs" />
     <Compile Include="../../RoosterControl/Application/FertilizedEggs/FertilizedEggMappingPolicy.cs" Link="RoosterControl/Application/FertilizedEggs/FertilizedEggMappingPolicy.cs" />
+    <Compile Include="../../RoosterControl/Application/Compat/ProviderSelectionPolicy.cs" Link="RoosterControl/Application/Compat/ProviderSelectionPolicy.cs" />
+    <Compile Include="ProviderSelectionPolicyTests.cs" Link="Tests/RoosterControl.Compat.Portable.Tests/ProviderSelectionPolicyTests.cs" />
     <Compile Include="CompatPolicyTests.cs" Link="Tests/RoosterControl.Compat.Portable.Tests/CompatPolicyTests.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -65,11 +65,12 @@ public sealed class RoosterCompatEditorServiceTests
             {
                 [EggKind.BrownEgg] = "a",
             },
-            UseAllProviders = false,
-            SelectedProviderId = "alpha",
+            ProviderChoice = ProviderSelectionPolicy.Single("alpha"),
+            OfferedProviderIds = selectionService.RoosterCatalog.Sources.Select(s => s.SourceId).ToArray(),
         };
 
-        service.ApplyDraft(state, draft);
+        Assert.True(service.TryPrepareDraft(state, draft, out var candidate, out _));
+        ProviderSelectionPolicy.Commit(state, candidate, _ => { });
 
         Assert.Equal("a", state.SelectedEggSources[EggKind.BrownEgg]);
         Assert.Equal(new[] { "alpha" }, state.EnabledRoosterSources);
@@ -89,10 +90,12 @@ public sealed class RoosterCompatEditorServiceTests
 
         var service = new RoosterCompatEditorService(selectionService);
 
-        service.ApplyDraft(state, new RoosterCompatEditorDraft
+        Assert.True(service.TryPrepareDraft(state, new RoosterCompatEditorDraft
         {
-            UseAllProviders = true,
-        });
+            ProviderChoice = ProviderSelectionPolicy.All,
+            OfferedProviderIds = selectionService.RoosterCatalog.Sources.Select(s => s.SourceId).ToArray(),
+        }, out var candidate, out _));
+        ProviderSelectionPolicy.Commit(state, candidate, _ => { });
 
         Assert.Equal(new[] { "alpha", "beta" }, state.EnabledRoosterSources.OrderBy(x => x).ToArray());
     }

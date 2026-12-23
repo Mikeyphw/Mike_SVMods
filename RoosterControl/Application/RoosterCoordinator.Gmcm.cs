@@ -41,6 +41,33 @@ internal sealed partial class RoosterCoordinator
     private bool _gmcmResetEggSourcesArmed;
     private bool _gmcmResetRoosterProvidersArmed;
     private RoosterCompatEditorService? _compatEditorService;
+    private RoosterCompatEditorDraft _gmcmCompatDraft = new();
+    private CompatSelectionState? _gmcmCompatOwner;
+    private CompatSelectionState? _gmcmCompatBaseline;
+    private string? _gmcmConfigBaseline;
+    private bool _gmcmConfigResetPending;
+
+    private string? ConfigFingerprint()
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Serialize(Config,
+                new System.Text.Json.JsonSerializerOptions { IncludeFields = true });
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log($"Cannot compare GMCM config snapshots; preserving normal save behavior: {ex.Message}", LogLevel.Trace);
+            return null;
+        }
+    }
+
+    private void ClearGmcmCompatDraft()
+    {
+        _gmcmCompatDraft = new();
+        _gmcmCompatOwner = null;
+        _gmcmCompatBaseline = null;
+        _gmcmResetAllArmed = _gmcmResetEggSourcesArmed = _gmcmResetRoosterProvidersArmed = false;
+    }
 
     public void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
     {
@@ -83,6 +110,8 @@ internal sealed partial class RoosterCoordinator
 
     private void ResetConfig()
     {
+        ClearGmcmCompatDraft();
+        _gmcmConfigResetPending = true;
         Config = RoosterControlConfig.CreateDefault();
 
         // Treat a GMCM reset as "new config" for catalog seeding.
@@ -104,26 +133,32 @@ internal sealed partial class RoosterCoordinator
 
     private void SaveConfig()
     {
-        var didReset = TryApplyGmcmResetsOnSave();
+        var fingerprint = ConfigFingerprint();
+        var configChanged = _gmcmConfigResetPending || fingerprint is null || fingerprint != _gmcmConfigBaseline;
+        if (configChanged)
+        {
+            ConfigManager.Save(Helper, Config);
+            _gmcmConfigBaseline = ConfigFingerprint();
+            _gmcmConfigResetPending = false;
+        }
 
-        ConfigManager.Save(Helper, Config);
+        var compatChanged = TryApplyGmcmCompatOnSave();
+        if (!configChanged || compatChanged)
+            return;
 
         if (Context.IsWorldReady && TryLoadFarmAnimals(out var farmAnimals, out _))
             EnsureCompatValidationState(farmAnimals, reason: "gmcm save", log: true, category: ModRoosterControlCategory.Gmcm);
 
-        InvalidateDailyPlanCache(didReset ? "config saved (after reset)" : "config saved");
+        InvalidateDailyPlanCache("config saved");
         _needsRoosterSetup = true;
         RequestInvalidate(FarmAnimalsAssetName);
         RequestInvalidate(ObjectsAssetName);
-
-        if (didReset)
-            RequestGmcmRebuild();
     }
-
-private const string AllRoosterProvidersValue = "__ALL__";
 
 private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
 {
+    ClearGmcmCompatDraft();
+    _gmcmConfigBaseline = ConfigFingerprint();
     b.Section("compat.settings");
     b.Bool(cfg => cfg.General.BetterTrufflesCompat, optionId: "compat.betterTrufflesCompat", tooltip: true);
     b.Bool(cfg => cfg.General.EnableStuckInside, optionId: "compat.enableStuckInside", tooltip: true);
@@ -166,6 +201,10 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
     }
 
     var compatSnapshot = compatEditor.LoadSnapshot(_saveState.Compat, data);
+    var owner = _saveState.Compat;
+    var baseline = ProviderSelectionPolicy.Copy(owner);
+    _gmcmCompatOwner = owner;
+    _gmcmCompatBaseline = baseline;
     _compatSourcesSummary = compatEditor.BuildSummaryText(_saveState.Compat, data);
 
 
@@ -184,24 +223,24 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
 
     b.Bool(
         "compat.reset.resetAll",
-        () => _gmcmResetAllArmed,
-        v => _gmcmResetAllArmed = v,
+        () => false,
+        v => { if (ReferenceEquals(baseline, _gmcmCompatBaseline)) _gmcmResetAllArmed = v; },
         tooltip: true,
         fieldId: $"{ModManifest.UniqueID}.compat.reset.all"
     );
 
     b.Bool(
         "compat.reset.resetEggSources",
-        () => _gmcmResetEggSourcesArmed,
-        v => _gmcmResetEggSourcesArmed = v,
+        () => false,
+        v => { if (ReferenceEquals(baseline, _gmcmCompatBaseline)) _gmcmResetEggSourcesArmed = v; },
         tooltip: true,
         fieldId: $"{ModManifest.UniqueID}.compat.reset.eggs"
     );
 
     b.Bool(
         "compat.reset.resetRoosterProviders",
-        () => _gmcmResetRoosterProvidersArmed,
-        v => _gmcmResetRoosterProvidersArmed = v,
+        () => false,
+        v => { if (ReferenceEquals(baseline, _gmcmCompatBaseline)) _gmcmResetRoosterProvidersArmed = v; },
         tooltip: true,
         fieldId: $"{ModManifest.UniqueID}.compat.reset.roosters"
     );
@@ -236,14 +275,27 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
             return;
         }
 
+        var original = GetSelectedEggSourceId(kind, allowed[0]);
+        if (!allowed.Contains(original, StringComparer.OrdinalIgnoreCase))
+            original = allowed[0];
+        void StageEgg(string value)
+        {
+            if (!ReferenceEquals(baseline, _gmcmCompatBaseline))
+                return;
+            if (string.Equals(value, original, StringComparison.OrdinalIgnoreCase))
+                _gmcmCompatDraft.EggSelections?.Remove(kind);
+            else
+                (_gmcmCompatDraft.EggSelections ??= new())[kind] = value;
+        }
+
         if (b.SupportsExtraOptions && TryBuildEggSourceChoices(kind, allowed, data, out var eggChoices))
         {
             b.ImagePicker(
                 elementId: $"compat_sources_egg_{kind}",
                 name: () => _i18n.GetString($"config.compatSources.egg.{kind}.name"),
                 tooltip: () => _i18n.GetString($"config.compatSources.egg.{kind}.description"),
-                getValue: () => GetSelectedEggSourceIndex(kind, allowed[0], allowed),
-                setValue: v => SetSelectedEggSourceIndex(kind, allowed, v),
+                getValue: () => (uint)Array.FindIndex(allowed, v => string.Equals(v, original, StringComparison.OrdinalIgnoreCase)),
+                setValue: v => StageEgg(v < (uint)allowed.Length ? allowed[(int)v] : ""),
                 choices: () => eggChoices,
                 fieldId: $"{ModManifest.UniqueID}.compat.sources.egg.{kind}"
             );
@@ -254,8 +306,8 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
                 elementId: $"compat_sources_egg_{kind}",
                 name: () => _i18n.GetString($"config.compatSources.egg.{kind}.name"),
                 tooltip: () => _i18n.GetString($"config.compatSources.egg.{kind}.description"),
-                getValue: () => GetSelectedEggSourceId(kind, allowed[0]),
-                setValue: v => SetSelectedEggSourceId(kind, v),
+                getValue: () => original,
+                setValue: StageEgg,
                 allowedValues: allowed,
                 formatValue: FormatEggSourceValue,
                 fieldId: $"{ModManifest.UniqueID}.compat.sources.egg.{kind}"
@@ -289,34 +341,24 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
     b.Separator("compat_sources_sep_roosters", simple: true);
     b.Section("compat.sources.roosters");
 
-    var roosterProviderIds = compatSnapshot.ProviderRecords
-        .Select(s => s.ProviderId)
-        .Where(id => !string.IsNullOrWhiteSpace(id))
-        .ToList();
-
-    var roosterDisplayNames = compatSnapshot.ProviderRecords
-        .ToDictionary(g => g.ProviderId, g => g.DisplayName ?? string.Empty, StringComparer.OrdinalIgnoreCase);
-
-    roosterProviderIds = roosterProviderIds
-        .OrderBy(id => roosterDisplayNames.TryGetValue(id, out var name) && !string.IsNullOrWhiteSpace(name) ? name : id, StringComparer.OrdinalIgnoreCase)
-        .ThenBy(id => id, StringComparer.OrdinalIgnoreCase)
-        .ToList();
-
-    if (roosterProviderIds.Count == 0)
+    var roosterProviderIds = ProviderSelectionPolicy.Catalog(compatSnapshot.ProviderRecords.Select(s => s.ProviderId));
+    if (roosterProviderIds.Length == 0)
     {
         b.Paragraph("compat.sources.roosters.noProvidersFound");
     }
     else
     {
-        b.Bool(
-            "compatSources.roosters.useAll",
-            GetUseAllRoosterProviders,
-            SetUseAllRoosterProviders,
-            tooltip: true,
-            fieldId: $"{ModManifest.UniqueID}.compat.sources.roosters.useAll"
-        );
+        var original = ProviderSelectionPolicy.Current(baseline.EnabledRoosterSources, roosterProviderIds);
+        var roosterAllowedArray = new[] { ProviderSelectionPolicy.Keep, ProviderSelectionPolicy.All }
+            .Concat(roosterProviderIds.Select(ProviderSelectionPolicy.Single)).ToArray();
 
-        var roosterAllowedArray = roosterProviderIds.ToArray();
+        void StageProvider(string value)
+        {
+            if (!ReferenceEquals(baseline, _gmcmCompatBaseline))
+                return;
+            _gmcmCompatDraft.OfferedProviderIds = roosterProviderIds;
+            _gmcmCompatDraft.ProviderChoice = value == original ? null : value;
+        }
 
         if (b.SupportsExtraOptions && TryBuildRoosterProviderChoices(roosterAllowedArray, out var roosterChoices))
         {
@@ -324,8 +366,8 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
                 elementId: "compat_sources_roosters",
                 name: () => _i18n.GetString("config.compatSources.roosters.name"),
                 tooltip: () => _i18n.GetString("config.compatSources.roosters.description"),
-                getValue: () => GetSelectedRoosterProviderIndex(roosterAllowedArray),
-                setValue: v => SetSelectedRoosterProviderIndex(roosterAllowedArray, v),
+                getValue: () => (uint)Array.IndexOf(roosterAllowedArray, original),
+                setValue: v => StageProvider(v < (uint)roosterAllowedArray.Length ? roosterAllowedArray[(int)v] : ""),
                 choices: () => roosterChoices,
                 fieldId: $"{ModManifest.UniqueID}.compat.sources.roosters"
             );
@@ -336,8 +378,8 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
                 elementId: "compat_sources_roosters",
                 name: () => _i18n.GetString("config.compatSources.roosters.name"),
                 tooltip: () => _i18n.GetString("config.compatSources.roosters.description"),
-                getValue: () => GetSelectedRoosterProviderValue(roosterAllowedArray[0]),
-                setValue: SetSelectedRoosterProviderValue,
+                getValue: () => original,
+                setValue: StageProvider,
                 allowedValues: roosterAllowedArray,
                 formatValue: FormatRoosterProviderValue,
                 fieldId: $"{ModManifest.UniqueID}.compat.sources.roosters"
@@ -374,22 +416,6 @@ private string BuildEggSelectionValidationNote(EggKind kind, IDictionary<string,
 private string BuildRoosterProvidersValidationNote(IDictionary<string, FarmAnimalData> data)
 {
     return GetCompatEditorService().BuildRoosterProvidersValidationNote(_saveState.Compat, data);
-}
-
-private uint GetSelectedEggSourceIndex(EggKind kind, string fallback, string[] allowed)
-{
-    var selected = GetSelectedEggSourceId(kind, fallback);
-    var idx = Array.FindIndex(allowed, v => v.Equals(selected, StringComparison.OrdinalIgnoreCase));
-    return (uint)(idx < 0 ? 0 : idx);
-}
-
-private void SetSelectedEggSourceIndex(EggKind kind, string[] allowed, uint index)
-{
-    var i = (int)index;
-    if (i < 0 || i >= allowed.Length)
-        i = 0;
-
-    SetSelectedEggSourceId(kind, allowed[i]);
 }
 
 private bool TryBuildEggSourceChoices(
@@ -431,24 +457,6 @@ private string GetSelectedEggSourceId(EggKind kind, string fallback)
         ? sid
         : fallback;
 
-private void SetSelectedEggSourceId(EggKind kind, string sourceId)
-{
-    EnsureCompatInitialized();
-
-    if (!_compatSelection.TrySetEggSource(_saveState.Compat, kind, sourceId, out _, out var changed, out var error))
-    {
-        if (!string.IsNullOrWhiteSpace(error))
-            LogScopedHelper.Log(_log, ModRoosterControlCategory.Gmcm, $"GMCM: failed to set egg source '{sourceId}' for {kind}: {error}", LogLevel.Warn);
-        return;
-    }
-
-    if (!changed)
-        return;
-
-    PersistAndApplyCompatChange($"gmcm set egg source {kind}");
-}
-
-
 private string FormatEggSourceValue(string sourceId)
 {
     var src = _compatSelection.EggCatalog.Sources
@@ -466,67 +474,6 @@ private string FormatEggSourceValue(string sourceId)
 }
 
 
-private bool GetUseAllRoosterProviders()
-{
-    var enabled = _saveState.Compat.EnabledRoosterSources
-        .Where(id => !string.IsNullOrWhiteSpace(id))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .ToList();
-
-    return enabled.Count != 1;
-}
-
-private void SetUseAllRoosterProviders(bool useAll)
-{
-    EnsureCompatInitialized();
-
-    var changed = false;
-
-    if (useAll)
-    {
-        if (!_compatSelection.EnableAllRoosterProviders(_saveState.Compat, out _, out changed, out var error))
-        {
-            if (!string.IsNullOrWhiteSpace(error))
-                LogScopedHelper.Log(_log, ModRoosterControlCategory.Gmcm, $"GMCM: failed to enable all rooster providers: {error}", LogLevel.Warn);
-            return;
-        }
-    }
-    else
-    {
-        var enabled = _saveState.Compat.EnabledRoosterSources
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        if (enabled.Count == 1)
-            return;
-
-        var fallback = _compatSelection.RoosterCatalog.Sources
-            .Where(s => !string.IsNullOrWhiteSpace(s.SourceId))
-            .GroupBy(s => s.SourceId, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())
-            .OrderBy(s => s.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(s => s.SourceId, StringComparer.OrdinalIgnoreCase)
-            .Select(s => s.SourceId)
-            .FirstOrDefault();
-
-        if (string.IsNullOrWhiteSpace(fallback))
-            return;
-
-        if (!_compatSelection.TrySetRoosterProviderSingle(_saveState.Compat, fallback, out _, out changed, out var error))
-        {
-            if (!string.IsNullOrWhiteSpace(error))
-                LogScopedHelper.Log(_log, ModRoosterControlCategory.Gmcm, $"GMCM: failed to set rooster provider '{fallback}': {error}", LogLevel.Warn);
-            return;
-        }
-    }
-
-    if (!changed)
-        return;
-
-    PersistAndApplyCompatChange("gmcm set rooster providers mode");
-}
-
 private bool TryBuildRoosterProviderChoices(
     string[] allowed,
     out (Func<string?> label, Texture2D sheet, Rectangle? sourceRect)[] choices)
@@ -543,60 +490,17 @@ private bool TryBuildRoosterProviderChoices(
     return choices.Length > 0;
 }
 
-private uint GetSelectedRoosterProviderIndex(string[] allowed)
-{
-    var selected = GetSelectedRoosterProviderValue(allowed.Length > 0 ? allowed[0] : string.Empty);
-    var idx = Array.FindIndex(allowed, v => v.Equals(selected, StringComparison.OrdinalIgnoreCase));
-    return (uint)(idx < 0 ? 0 : idx);
-}
-
-private void SetSelectedRoosterProviderIndex(string[] allowed, uint index)
-{
-    var i = (int)index;
-    if (i < 0 || i >= allowed.Length)
-        i = 0;
-
-    if (allowed.Length == 0)
-        return;
-
-    SetSelectedRoosterProviderValue(allowed[i]);
-}
-
-private string GetSelectedRoosterProviderValue(string fallback)
-{
-    var enabled = _saveState.Compat.EnabledRoosterSources
-        .Where(id => !string.IsNullOrWhiteSpace(id))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .ToList();
-
-    return enabled.Count == 1 ? enabled[0] : fallback;
-}
-
-private void SetSelectedRoosterProviderValue(string value)
-{
-    EnsureCompatInitialized();
-
-    if (!_compatSelection.TrySetRoosterProviderSingle(_saveState.Compat, value, out _, out var changed, out var error))
-    {
-        if (!string.IsNullOrWhiteSpace(error))
-            LogScopedHelper.Log(_log, ModRoosterControlCategory.Gmcm, $"GMCM: failed to set rooster provider '{value}': {error}", LogLevel.Warn);
-        return;
-    }
-
-    if (!changed)
-        return;
-
-    PersistAndApplyCompatChange("gmcm set rooster provider");
-}
-
-
 private string FormatRoosterProviderValue(string value)
 {
-    if (value.Equals(AllRoosterProvidersValue, StringComparison.OrdinalIgnoreCase))
+    if (value == ProviderSelectionPolicy.All)
         return _i18n.GetString("config.compatSources.roosters.allowed.all");
 
+    if (value == ProviderSelectionPolicy.Keep)
+        return _i18n.GetString("config.compatSources.roosters.allowed.keep");
+
+    var providerId = ProviderSelectionPolicy.ProviderId(value);
     var src = _compatSelection.RoosterCatalog.Sources
-        .FirstOrDefault(s => s.SourceId.Equals(value, StringComparison.OrdinalIgnoreCase));
+        .FirstOrDefault(s => s.SourceId.Equals(providerId, StringComparison.OrdinalIgnoreCase));
 
     if (src is null)
         return value;
@@ -609,54 +513,92 @@ private string FormatRoosterProviderValue(string value)
 }
 
 
-private bool TryApplyGmcmResetsOnSave()
+private bool TryApplyGmcmCompatOnSave()
 {
-    if (!_gmcmResetAllArmed && !_gmcmResetEggSourcesArmed && !_gmcmResetRoosterProvidersArmed)
+    var draft = _gmcmCompatDraft;
+    var owner = _gmcmCompatOwner;
+    var baseline = _gmcmCompatBaseline;
+    var resetEggs = _gmcmResetAllArmed || _gmcmResetEggSourcesArmed;
+    var resetRoosters = _gmcmResetAllArmed || _gmcmResetRoosterProvidersArmed;
+
+    // Consume staged setters once, not during save/reset of individual controls.
+    _gmcmCompatDraft = new();
+    _gmcmResetAllArmed = _gmcmResetEggSourcesArmed = _gmcmResetRoosterProvidersArmed = false;
+    if (draft.ProviderChoice is null && (draft.EggSelections?.Count ?? 0) == 0 && !resetEggs && !resetRoosters)
         return false;
 
-    var resetAll = _gmcmResetAllArmed;
-    var resetEggs = resetAll || _gmcmResetEggSourcesArmed;
-    var resetRoosters = resetAll || _gmcmResetRoosterProvidersArmed;
-
-    _gmcmResetAllArmed = false;
-    _gmcmResetEggSourcesArmed = false;
-    _gmcmResetRoosterProvidersArmed = false;
-
-    if (!Context.IsWorldReady)
+    if (!Context.IsWorldReady || !Context.IsMainPlayer || owner is null || baseline is null
+        || !ReferenceEquals(owner, _saveState.Compat) || !ProviderSelectionPolicy.SameState(owner, baseline))
     {
-        LogScopedHelper.Log(_log, ModRoosterControlCategory.Gmcm,
-            "GMCM reset requested, but a save is not loaded yet. No changes were applied.",
-            LogLevel.Info);
+        Monitor.Log("GMCM compatibility selection was not saved: save or selection changed. Reopen GMCM.", LogLevel.Warn);
+        RequestGmcmRebuild();
+        return false;
+    }
+
+    // Explicit reset wins for its own domain, never for an unrelated domain.
+    if (resetEggs)
+        draft.EggSelections = null;
+    if (resetRoosters)
+        draft.ProviderChoice = null;
+    if (!GetCompatEditorService().TryPrepareDraft(owner, draft, out var candidate, out var error))
+    {
+        Monitor.Log(error ?? "Invalid GMCM compatibility selection.", LogLevel.Warn);
+        RequestGmcmRebuild();
+        return false;
+    }
+
+    if (resetEggs || resetRoosters)
+    {
+        var defaults = ProviderSelectionPolicy.Copy(candidate);
+        if (resetEggs)
+            defaults.SelectedEggSources.Clear();
+        if (resetRoosters)
+            defaults.EnabledRoosterSources.Clear();
+        _compatSelection.InitializeOrRepair(defaults, out _);
+        if (resetEggs)
+            candidate.SelectedEggSources = defaults.SelectedEggSources;
+        if (resetRoosters)
+            candidate.EnabledRoosterSources = defaults.EnabledRoosterSources;
+    }
+
+    if (ProviderSelectionPolicy.SameState(owner, candidate))
+        return false;
+    return CommitCompatDraft(owner, candidate, "gmcm compatibility selection saved");
+}
+
+private bool CommitCompatDraft(CompatSelectionState owner, CompatSelectionState candidate, string reason)
+{
+    if (!Context.IsWorldReady || !Context.IsMainPlayer || !ReferenceEquals(owner, _saveState.Compat))
+        return false;
+    if (ProviderSelectionPolicy.SameState(owner, candidate))
         return true;
-    }
 
-    if (!Context.IsMainPlayer)
+    // SMAPI write throws on failure in RC's own save store. Keep live state unchanged
+    // until accepted, and retain its identity for existing editor references.
+    try
     {
-        LogScopedHelper.Log(_log, ModRoosterControlCategory.Gmcm,
-            "GMCM reset requested, but only the host can modify per-save compat selections.",
-            LogLevel.Info);
-        return true;
+        ProviderSelectionPolicy.Commit(owner, candidate, value =>
+        {
+            _saveState.Compat = value;
+            try { _saveData.Write(SaveStateKey, _saveState); }
+            finally { _saveState.Compat = owner; }
+        });
     }
-
-    EnsureCompatInitialized();
-
-    var reason = resetAll
-        ? "gmcm reset compat: all"
-        : resetEggs && resetRoosters
-            ? "gmcm reset compat: eggs + roosters"
-            : resetEggs
-                ? "gmcm reset compat: eggs"
-                : "gmcm reset compat: roosters";
-
-    if (TryResetCompatSelections(resetEggs, resetRoosters, reason, out var summary))
+    catch (Exception ex)
     {
-        LogScopedHelper.Log(_log, ModRoosterControlCategory.Gmcm,
-            summary is null
-                ? "GMCM reset applied: compat selections were reset to defaults."
-                : $"GMCM reset applied:\n{summary}",
-            LogLevel.Info);
+        Monitor.Log($"Compatibility save failed: {ex}", LogLevel.Error);
+        return false;
     }
 
+    try
+    {
+        ApplyPersistedCompatChange(reason);
+    }
+    catch (Exception ex)
+    {
+        Monitor.Log($"Compatibility selection saved but runtime refresh failed: {ex}", LogLevel.Error);
+        RequestGmcmRebuild();
+    }
     return true;
 }
 
@@ -710,7 +652,11 @@ private bool TryResetCompatEggKind(EggKind kind, string reason, out string? summ
 private void PersistAndApplyCompatChange(string reason)
 {
     _saveData.Write(SaveStateKey, _saveState);
+    ApplyPersistedCompatChange(reason);
+}
 
+private void ApplyPersistedCompatChange(string reason)
+{
     InvalidateDailyPlanCache(reason);
     _needsRoosterSetup = true;
 

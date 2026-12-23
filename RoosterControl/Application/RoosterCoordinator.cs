@@ -262,6 +262,7 @@ private NextTickScheduler _nextTick;
 
     public void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
+        ClearGmcmCompatDraft();
         _saveState = _saveData.Read<State.RoosterControlSaveState>(SaveStateKey) ?? new State.RoosterControlSaveState();
 
         if (_saveState.SchemaVersion < 2)
@@ -315,6 +316,7 @@ private NextTickScheduler _nextTick;
 
     public void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
     {
+        ClearGmcmCompatDraft();
         DisposeStardewUiEditor();
         HasDayStarted = false;
         InvalidateDailyPlanCache("returned to title");
