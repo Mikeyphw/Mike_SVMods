@@ -210,7 +210,7 @@ internal static class RoosterTypePages
                 getValue: () => entry.Choice,
                 setValue: v => entry.Choice = v,
                 allowedValues: ProduceChoiceAllowedValues,
-                formatAllowedValue: false
+                formatValue: value => i18n.GetPlayerText($"config.value.{value}", value)
             );
 
             b.TextLabel(

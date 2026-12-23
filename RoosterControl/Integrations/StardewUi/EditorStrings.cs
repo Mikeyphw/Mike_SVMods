@@ -15,6 +15,11 @@ internal static class EditorStrings
     internal static bool UiTryFloat(string? text, out float value) => Localizer.TryFloat(text, out value);
     internal static float UiParseFloat(string text) => UiTryFloat(text, out var value)
         ? value : throw new FormatException("Invalid editor number.");
+    // Keys are derived from stable item choices and enum names, never from translated text.
+    internal static string UiProduceChoice(string value, string? fallback = null)
+        => UiText($"config.value.{value}", fallback ?? value);
+    internal static string UiEggKind(string value)
+        => UiText($"ui.egg-kind.{value}", value);
     internal static string UiChoice(string value) => value switch
     {
         "OnDayStart" => UiText("ui.choice.ondaystart", "At day start"),

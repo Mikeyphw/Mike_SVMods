@@ -20,6 +20,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SummaryText));
         OnPropertyChanged(nameof(SelectedEggGroupName));
         OnPropertyChanged(nameof(SelectedProviderName));
+        foreach (var group in EggGroups) group.RefreshEditorLocale();
     }
 
     private readonly RoosterCompatEditorService _service;
@@ -286,8 +287,15 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-internal sealed class RoosterCompatEggGroupViewModel
+internal sealed class RoosterCompatEggGroupViewModel : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+    internal void RefreshEditorLocale()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ButtonText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MetaText)));
+        foreach (var kind in Kinds) kind.RefreshEditorLocale();
+    }
     private readonly Action<RoosterCompatEggGroupViewModel> _onSelect;
 
     public RoosterCompatEggGroupViewModel(RoosterCompatEggGroupRecord record, Action<RoosterCompatEggGroupViewModel> onSelect,
@@ -335,7 +343,6 @@ internal sealed class RoosterCompatEggKindViewModel : INotifyPropertyChanged
     {
         _onSourceChanged = onSourceChanged;
         Kind = record.Kind;
-        DisplayName = record.DisplayName;
         AvailableSources = record.AvailableSources?.ToList() ?? new List<string>();
         _selectedSourceId = record.SelectedSourceId;
         _defaultSourceId = AvailableSources.FirstOrDefault();
@@ -343,7 +350,9 @@ internal sealed class RoosterCompatEggKindViewModel : INotifyPropertyChanged
     }
 
     public EggKind Kind { get; }
-    public string DisplayName { get; }
+    public string DisplayName => UiEggKind(Kind.ToString());
+    internal void RefreshEditorLocale()
+        => OnPropertyChanged(nameof(DisplayName));
     public IReadOnlyList<string> AvailableSources { get; }
     public string ValidationNote { get; }
 

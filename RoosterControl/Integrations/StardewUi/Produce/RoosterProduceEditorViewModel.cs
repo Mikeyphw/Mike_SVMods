@@ -25,6 +25,7 @@ internal sealed class RoosterProduceEditorViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(DeluxeTabText));
         OnPropertyChanged(nameof(ProduceModeFormat));
         OnPropertyChanged(nameof(DeluxeModeFormat));
+        foreach (var rooster in Roosters) rooster.RefreshEditorLocale();
         foreach (var slot in CurrentSlots) slot.RefreshEditorLocale();
     }
 
@@ -104,6 +105,7 @@ internal sealed class RoosterProduceEditorViewModel : INotifyPropertyChanged
 
             CurrentRooster.ProduceMode = parsed;
             MarkDirty();
+            Roosters.FirstOrDefault(row => row.Type == _selectedRoosterType)?.RefreshEditorLocale();
             OnPropertyChanged(nameof(SelectedProduceMode));
             OnPropertyChanged(nameof(ModeSummaryText));
             OnPropertyChanged(nameof(ActiveSectionSummary));
@@ -121,6 +123,7 @@ internal sealed class RoosterProduceEditorViewModel : INotifyPropertyChanged
 
             CurrentRooster.DeluxeProduceMode = parsed;
             MarkDirty();
+            Roosters.FirstOrDefault(row => row.Type == _selectedRoosterType)?.RefreshEditorLocale();
             OnPropertyChanged(nameof(SelectedDeluxeMode));
             OnPropertyChanged(nameof(ModeSummaryText));
             OnPropertyChanged(nameof(ActiveSectionSummary));
@@ -199,9 +202,7 @@ internal sealed class RoosterProduceEditorViewModel : INotifyPropertyChanged
     {
         Roosters = _draft.Roosters.Values
             .Select(rooster => new RoosterProduceRoosterItemViewModel(
-                rooster.Type,
-                rooster.DisplayName,
-                $"{rooster.ProduceMode} | {rooster.DeluxeProduceMode}",
+                rooster,
                 OpenRooster))
             .ToList();
 
@@ -292,25 +293,28 @@ internal sealed class RoosterProduceEditorViewModel : INotifyPropertyChanged
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 
-internal sealed class RoosterProduceRoosterItemViewModel
+internal sealed class RoosterProduceRoosterItemViewModel : INotifyPropertyChanged
 {
+    private readonly RoosterProduceRoosterDraft _rooster;
+    public event PropertyChangedEventHandler? PropertyChanged;
+    internal void RefreshEditorLocale()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ButtonText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MetaText)));
+    }
     private readonly Action<RoosterProduceRoosterItemViewModel> _onOpen;
 
     public RoosterProduceRoosterItemViewModel(
-        RoosterType type,
-        string buttonText,
-        string metaText,
+        RoosterProduceRoosterDraft rooster,
         Action<RoosterProduceRoosterItemViewModel> onOpen)
     {
-        Type = type;
-        ButtonText = buttonText;
-        MetaText = metaText;
+        _rooster = rooster;
         _onOpen = onOpen;
     }
 
-    public RoosterType Type { get; }
-    public string ButtonText { get; }
-    public string MetaText { get; }
+    public RoosterType Type => _rooster.Type;
+    public string ButtonText => UiChoice(_rooster.DisplayName);
+    public string MetaText => $"{UiChoice(_rooster.ProduceMode.ToString())} | {UiChoice(_rooster.DeluxeProduceMode.ToString())}";
 
     public void OpenRooster() => _onOpen(this);
 }
@@ -322,6 +326,7 @@ internal sealed class RoosterProduceSlotViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SlotTitle));
         OnPropertyChanged(nameof(Category));
         OnPropertyChanged(nameof(ChoiceFormat));
+        OnPropertyChanged(nameof(DisplayLabel));
     }
 
     private const int ExistingItemPickerLimit = 120;
@@ -357,7 +362,7 @@ internal sealed class RoosterProduceSlotViewModel : INotifyPropertyChanged
     public string SlotTitle => UiText("ui.message.slot", "Slot {{slot}}", ("slot", _draft.Slot));
 
     public IReadOnlyList<string> Choices => _choiceOptions.Select(option => option.Key).ToList();
-    public Func<string, string> ChoiceFormat => value => _choiceOptions.FirstOrDefault(o => o.Key == value)?.DisplayLabel ?? value;
+    public Func<string, string> ChoiceFormat => value => UiProduceChoice(value, _choiceOptions.FirstOrDefault(o => o.Key == value)?.DisplayLabel);
 
     public string SelectedChoice
     {
@@ -422,7 +427,7 @@ internal sealed class RoosterProduceSlotViewModel : INotifyPropertyChanged
 
     public string WeightText => _draft.Weight.ToString();
 
-    public string DisplayLabel => _draft.DisplayLabel;
+    public string DisplayLabel => UiProduceChoice(_draft.Choice, _draft.DisplayLabel);
 
     public string Category => _draft.Category switch
     {

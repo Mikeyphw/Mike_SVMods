@@ -111,11 +111,11 @@ internal sealed class RoosterCompatEditorService
         {
             var sourceId = state.SelectedEggSources.TryGetValue(kind, out var sid) && !string.IsNullOrWhiteSpace(sid)
                 ? sid
-                : "(default)";
-            return $"{kind}: OK ({sourceId} => {itemId})";
+                : UiText("ui.label.default-source", "(default)");
+            return UiText("ui.message.compat-egg-ok", "{{kind}}: OK ({{sourceId}} => {{itemId}})", ("kind", UiEggKind(kind.ToString())), ("sourceId", sourceId), ("itemId", itemId));
         }
 
-        return $"{kind}: ERR ({error ?? "unresolved"})";
+        return UiText("ui.message.compat-egg-error", "{{kind}}: ERR ({{error}})", ("kind", UiEggKind(kind.ToString())), ("error", error ?? UiText("ui.label.unresolved-source", "unresolved")));
     }
 
     /// <summary>
@@ -128,9 +128,9 @@ internal sealed class RoosterCompatEditorService
 
         var missing = keys.Where(k => !data.ContainsKey(k)).ToList();
         if (missing.Count == 0)
-            return $"Roosters: OK (providers:{enabledProviders} keys:{keys.Count})";
+            return UiText("ui.message.compat-roosters-ok", "Roosters: OK (providers:{{providers}} keys:{{keys}})", ("providers", enabledProviders), ("keys", keys.Count));
 
-        return $"Roosters: WARN (providers:{enabledProviders} keys:{keys.Count} missing:{missing.Count})";
+        return UiText("ui.message.compat-roosters-warning", "Roosters: WARN (providers:{{providers}} keys:{{keys}} missing:{{missing}})", ("providers", enabledProviders), ("keys", keys.Count), ("missing", missing.Count));
     }
 
     private List<RoosterCompatEggGroupRecord> BuildEggGroups(CompatSelectionState state, IDictionary<string, FarmAnimalData>? animalData)

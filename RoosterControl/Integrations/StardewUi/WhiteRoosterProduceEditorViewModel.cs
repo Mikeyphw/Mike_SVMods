@@ -35,6 +35,7 @@ public sealed class WhiteRoosterProduceEditorViewModel
     public string Title { get; }
 
     public IReadOnlyList<string> Choices { get; }
+    public Func<string, string> ChoiceFormat => value => UiProduceChoice(value);
 
     public Func<float, string> FormatProbability { get; }
 
