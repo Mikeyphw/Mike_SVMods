@@ -661,7 +661,7 @@ page.OnFieldChanged((fieldId, value) =>
 
 ### Action option (one-shot command)
 
-Use `Action(...)` for commands that should run immediately and should not persist config state.
+Use `Action(...)` for non-persistent commands. B13 renders a real Activate button and dispatches once after a valid press/release at the end of the game update. No value is sent through GMCM field-change notifications; save/reset never activates an action. The optional modern GMCM proxy supplies a snap region, otherwise mouse activation is available and editor keybinds provide a controller fallback. Use `isEnabled` for readiness and dependency guards. Until B14, do not replace a nested GMCM or unrelated parent menu; use the existing direct editor keybind after closing GMCM. See [B13 qualification](../docs/ci/B13_GMCM_ACTIONS.md).
 
 ```csharp
 page.Action(

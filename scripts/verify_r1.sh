@@ -14,38 +14,29 @@ pass() {
   echo "✅ $1"
 }
 
-count_lines() {
-  local cmd_output
-  cmd_output="$(eval "$1" || true)"
-  if [[ -z "$cmd_output" ]]; then
-    echo 0
-  else
-    printf '%s\n' "$cmd_output" | wc -l | tr -d ' '
+# rg exit 1 means no matches; any other nonzero status is a tool error.
+search() {
+  local status=0
+  rg -n "$@" || status=$?
+  if (( status > 1 )); then
+    echo "rg failed ($status)" >&2
+    return "$status"
   fi
 }
 
 expect_zero_matches() {
-  local name="$1"
-  local pattern="$2"
+  local name="$1" pattern="$2" output
   shift 2
-  local output
-  output="$(rg -n "$pattern" "$@" || true)"
-  if [[ -n "$output" ]]; then
-    echo "$output"
-    fail "$name"
-  fi
+  output="$(search "$pattern" "$@")" || fail "$name: search failed"
+  [[ -z "$output" ]] || { echo "$output"; fail "$name"; }
   pass "$name"
 }
 
 expect_some_matches() {
-  local name="$1"
-  local pattern="$2"
+  local name="$1" pattern="$2" output
   shift 2
-  local output
-  output="$(rg -n "$pattern" "$@" || true)"
-  if [[ -z "$output" ]]; then
-    fail "$name"
-  fi
+  output="$(search "$pattern" "$@")" || fail "$name: search failed"
+  [[ -n "$output" ]] || fail "$name"
   pass "$name"
 }
 
@@ -59,14 +50,6 @@ expect_file_absent() {
   local path="$1"
   [[ ! -e "$path" ]] || fail "Expected path to be absent: $path"
   pass "Path absent: $path"
-}
-
-expect_exact_count() {
-  local name="$1"
-  local expected="$2"
-  local actual="$3"
-  [[ "$actual" == "$expected" ]] || fail "$name (expected $expected, got $actual)"
-  pass "$name = $expected"
 }
 
 echo "== R1 verification runner =="
@@ -135,7 +118,7 @@ echo
 echo "== R1D: EggsInWild =="
 
 expect_file_exists "EggsInWild/i18n/default.json"
-expect_file_absent "EggsInWild/i18n/pt-br.json"
+# New locales are allowed; B11 locale parity governs their contents.
 expect_file_absent "EggsInWild/ModEntry.Gmcm.WildAnimals.cs"
 
 expect_zero_matches \
@@ -158,33 +141,8 @@ expect_zero_matches \
   'getValue:\s*\(\)\s*=>\s*false' \
   EggsInWild/Infrastructure/Integrations/Gmcm -g'*.cs'
 
-action_count="$(count_lines "rg -n '\\.Action\\(' EggsInWild/Infrastructure/Integrations/Gmcm -g'*.cs'")"
-option_count="$(count_lines "rg -n 'optionId:\\s*\"' EggsInWild/Infrastructure/Integrations/Gmcm EggsInWild/ModEntry.Gmcm.cs -g'*.cs'")"
-page_count="$(count_lines "rg -n '\\bPage\\(\\s*\"' EggsInWild/Infrastructure/Integrations/Gmcm -g'*.cs'")"
-link_count="$(count_lines "rg -n '\\bLink\\(\\s*\"' EggsInWild/Infrastructure/Integrations/Gmcm -g'*.cs'")"
-
-expect_exact_count "R1D EggsInWild .Action() count" 5 "$action_count"
-expect_exact_count "R1D EggsInWild optionId count" 27 "$option_count"
-expect_exact_count "R1D EggsInWild Page(\"...\") count" 7 "$page_count"
-expect_exact_count "R1D EggsInWild Link(\"...\") count" 9 "$link_count"
-
-expected_pages=$'animalNotes\nanimalProgression\ndesertTomb\nhatching\nitems\nprices\nwildAnimals'
-actual_pages="$(
-  rg -n '\bPage\(\s*"[^"]+"' EggsInWild/Infrastructure/Integrations/Gmcm -g'*.cs' \
-    | rg -o '"[^"]+"' \
-    | tr -d '"' \
-    | sort -u
-)"
-
-if [[ "$actual_pages" != "$expected_pages" ]]; then
-  echo "Expected page ids:"
-  printf '%s\n' "$expected_pages"
-  echo
-  echo "Actual page ids:"
-  printf '%s\n' "$actual_pages"
-  fail "R1D EggsInWild top-level page id set mismatch"
-fi
-pass "R1D EggsInWild top-level page id set matches expected 7-page set"
+# Named inventory replaces the obsolete pre-consolidation occurrence counts.
+python3 scripts/verify_r1_eiw.py .
 
 # -----------------------------
 # R1E — final repo validation

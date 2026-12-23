@@ -39,7 +39,8 @@ public sealed class GmcmIntegration
         IManifest manifest,
         I18TranslationHelper i18n,
         IGenericModConfigMenuApi gmcmApi,
-        IGMCMOptionsAPI? gmcmOptionsApi)
+        IGMCMOptionsAPI? gmcmOptionsApi,
+        IGmcmGamepadActionApi? gamepadActions)
     {
         _helper = helper;
         _manifest = manifest;
@@ -50,7 +51,9 @@ public sealed class GmcmIntegration
             extraOptionsAPI: gmcmOptionsApi,
             configMenuAPI: gmcmApi,
             translationHelper: i18n,
-            manifest: manifest
+            manifest: manifest,
+            actionHelper: helper,
+            gamepadActions: gamepadActions
         );
     }
 
@@ -71,7 +74,14 @@ public sealed class GmcmIntegration
         var extra = helper.ModRegistry.GetApi<IGMCMOptionsAPI>(gmcmOptionsModId);
         var i18n = translation ?? new I18TranslationHelper(helper);
 
-        return new GmcmIntegration(helper, manifest, i18n, gmcm, extra);
+        IGmcmGamepadActionApi? gamepadActions = null;
+        try { gamepadActions = helper.ModRegistry.GetApi<IGmcmGamepadActionApi>(gmcmModId); }
+        catch (Exception ex)
+        {
+            ModEntry.MonitorInstance?.Log($"Optional GMCM gamepad API unavailable: {ex.Message}", LogLevel.Debug);
+        }
+
+        return new GmcmIntegration(helper, manifest, i18n, gmcm, extra, gamepadActions);
     }
 
     /// <summary>
@@ -86,6 +96,9 @@ public sealed class GmcmIntegration
         bool attachLocaleHandler = true)
     {
         if (!IsAvailable)
+            return;
+
+        if (_registered && !force)
             return;
 
         _lastReset = reset;

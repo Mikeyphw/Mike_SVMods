@@ -32,14 +32,14 @@ Focused baseline tests (actually passed 2+6+5 cases locally during audit): `test
 
 Preserve repository global.json, isolated SDK policy and lock provenance. Read exact current workflow before running; the baseline B07/expanded job uses .NET 10.0.100 plus net6 runtime via SDK 6.0.428 on Ubuntu 24.04 and Windows 2022 with `working-directory: .github/r05-sdk10`. M02 independently uses native 12-node graph; do not substitute a generic dotnet command for the hosted receipt validation.
 
-| Suite | Minimum executed per B07 host at baseline |
+| Suite | Minimum executed per B13 host |
 |---|---:|
 | RoosterControl.PureTests | 21 |
 | EggsInWild.AnimalNotes.Tests | 8 |
-| LetMeHatch.Portable.Tests | 50 |
+| LetMeHatch.Portable.Tests | 58 |
 | RoosterControl.Compat.Portable.Tests | 17 |
 | EggsInWild.Portable.Tests | 3 |
-| Total minimum per host | 99 |
+| Total minimum per host | 107 |
 
 For each suite, from approved policy directory, run locked restore and no-restore test:
 
@@ -49,7 +49,7 @@ dotnet --version
 dotnet --list-runtimes
 dotnet restore ../../Tests/LetMeHatch.Portable.Tests/LetMeHatch.Portable.Tests.csproj --locked-mode --no-http-cache
 dotnet test ../../Tests/LetMeHatch.Portable.Tests/LetMeHatch.Portable.Tests.csproj -c Release --no-restore --logger 'trx;LogFileName=tests.trx' --results-directory /PRIVATE/RESULTS/LetMeHatch.Portable.Tests
-python3 ../../scripts/verify_dotnet_trx.py --file /PRIVATE/RESULTS/LetMeHatch.Portable.Tests/tests.trx --min-executed 50
+python3 ../../scripts/verify_dotnet_trx.py --file /PRIVATE/RESULTS/LetMeHatch.Portable.Tests/tests.trx --min-executed 58
 ```
 
 Replace /PRIVATE paths and suite/count appropriately; all five packages use committed locks. CI workflow records actual host/run identity. Coverage workflow uses Microsoft.CodeCoverage 17.10.0, `--settings .github/coverage/portable.runsettings`, `--collect 'Code Coverage;Format=Cobertura'` and `scripts/verify_portable_coverage.py --repo <root> --results <results> --host <host> --source <actual SHA>` per current workflow. Keep production linked-file evidence anchors; distinguish instrumented line coverage from global code/test completeness. No arbitrary percentage threshold or claimed branch coverage. Extend test counts when adding tests; never decrease to make a failure green.

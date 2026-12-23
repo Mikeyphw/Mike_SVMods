@@ -87,6 +87,12 @@
 - [x] Update PLAN/CHECKLIST/TODO marking R3 complete
 - [x] Build gate: verify NestCore and solution builds
 
+## B13 — GMCM action activation
+- [x] Real non-persistent action button, scoped input, deferred activation and optional snap capability.
+- [x] Source-linked gesture tests; existing legacy GMCM fallback.
+- [ ] Actual game-reference compile and optional GMCM/controller runtime matrix.
+- [ ] B14 parent-menu and draft-preserving handoff.
+
 ## Phase NC-SUI-R3-7 — Deterministic host rebuild/open behavior
 - [x] Add `StardewUiLayout.Clear()` and clear definitions in `RebuildLayout(...)`.
 - [x] Make `StardewUiMenuHost.OpenAsActiveMenu(...)` replace owned instances deterministically.

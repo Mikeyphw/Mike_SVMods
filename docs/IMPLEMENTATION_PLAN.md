@@ -25,6 +25,8 @@ Prefer small, independently reviewable improvements, backed by regression tests.
 
 ## B13 — Functional GMCM action controls
 
+**Source implementation:** see [B13 qualification and limitations](ci/B13_GMCM_ACTIONS.md). Runtime acceptance remains open.
+
 **Finding:** `NestCore/Helpers/IGMCMOptionsHelper.cs::AddActionOption` currently registers an empty `AddComplexOption` draw callback and expects `OnFieldChanged` to activate it. Plain GMCM complex options do not emit those events. GMCM Options manually forwards events using reflection; that does not make this control work.
 
 **Targets:** the helper, `NestCore/Integrations/Gmcm/GmcmPageBuilder.cs::Action`, GMCM API adapter and current EIW/LMH/RC action launch consumers.

@@ -90,7 +90,7 @@ public static class LmhGmcmMenu
             root.Link("cloning");
             root.Link("colors");
             root.Link("breeding");
-            root.Action("breeding.openStardewUi", owner.OpenBreedingEditor, tooltip: true, isEnabled: owner.HasStardewUiAvailable);
+            root.Action("breeding.openStardewUi", owner.OpenBreedingEditor, tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && owner.HasStardewUiAvailable());
             root.ParagraphDynamic(() => owner.GetBreedingEditorAvailabilityText(), styled: true, id: "breeding_openStardewUi_status");
             root.Link("advanced");
             root.Link("debug");
@@ -159,7 +159,7 @@ public static class LmhGmcmMenu
                 page.Separator(simple: true);
                 page.ParagraphDynamic(() => core.Translation.GetString("config.colors.paragraph"), id: "colors_intro");
                 page.Separator(simple: true);
-                page.Action("colors.openStardewUi", owner.OpenColorsEditor, tooltip: true, isEnabled: owner.HasStardewUiAvailable);
+                page.Action("colors.openStardewUi", owner.OpenColorsEditor, tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && owner.HasStardewUiAvailable());
                 page.ParagraphDynamic(() => owner.GetColorsEditorAvailabilityText(), styled: true, id: "colors_openStardewUi_status");
                 page.Separator(simple: true);
 
@@ -191,7 +191,7 @@ public static class LmhGmcmMenu
                 page.Float(cfg => cfg.DailyLuckBonus, optionId: "breeding.dailyLuckBonus", tooltip: true, min: MinChance, max: MaxChance, interval: 0.01f);
 
                 page.Separator(simple: true);
-                page.Action("breeding.openStardewUi", owner.OpenBreedingEditor, tooltip: true, isEnabled: owner.HasStardewUiAvailable);
+                page.Action("breeding.openStardewUi", owner.OpenBreedingEditor, tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && owner.HasStardewUiAvailable());
                 page.ParagraphDynamic(() => owner.GetBreedingEditorAvailabilityText(), styled: true, id: "breeding_openStardewUi_status");
                 page.Separator(simple: true);
 
@@ -451,7 +451,7 @@ public static class LmhGmcmMenu
                 page.Bool(cfg => cfg.StabilizeFarmAnimalsAssetOrder, optionId: "advanced.stabilizeFarmAnimalsAssetOrder", tooltip: true);
 
                 page.Separator(simple: true);
-                page.Action("advanced.itemMappings.openStardewUi", owner.OpenAdvancedMappingsEditor, tooltip: true, isEnabled: owner.HasStardewUiAvailable);
+                page.Action("advanced.itemMappings.openStardewUi", owner.OpenAdvancedMappingsEditor, tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && owner.HasStardewUiAvailable());
                 page.ParagraphDynamic(() => owner.GetAdvancedMappingsEditorAvailabilityText(), styled: true, id: "advanced_itemMappings_openStardewUi_status");
                 page.Separator(simple: true);
                 page.Link("advanced.itemMappings");

@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-23. **Baseline:** PR #9, head `4e01cae21f3faccf1feb50f9539d3a4f19bfe0c7`.
 
-The identifiers below preserve the numbering established during the audits; **run order is deliberately different from numerical order**. B12 reconciles the documentation and records baseline evidence; B13–B32 are planned, not implemented. B01–B11 and the debug-page recovery are present in the PR but not merged at this snapshot.
+The identifiers below preserve the numbering established during the audits; **run order is deliberately different from numerical order**. B12 reconciles the documentation and records baseline evidence; B13 has an action-control implementation pending game qualification; B14–B32 are planned, not implemented. B01–B11 and the debug-page recovery are present in the PR but not merged at this snapshot.
 
 ## Baseline / completed overlays
 
@@ -25,12 +25,12 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 
 ## Ordered implementation queue
 
-**Next implementation:** B13. All later items remain open; do not treat the queue as release qualification.
+**Next implementation:** B21, after B13 source and portable checks. B13 game/runtime qualification and all later items remain open; do not treat the queue as release qualification.
 
 | Order | Batch | Deliverable | Priority | Prerequisites |
 |---:|---|---|---|---|
 | 1 | B12 | Status reconciliation, baseline tests and qualification ledger — delivered, outstanding qualification tracked in ledger | High | Baseline |
-| 2 | B13 | Real GMCM action controls; safe input/activation capability | Critical | B12 |
+| 2 | B13 | Real GMCM action controls; source implemented, [runtime qualification pending](ci/B13_GMCM_ACTIONS.md) | Critical | B12 |
 | 3 | B21 | RoosterControl single provider/all-provider selection and transactional saving | Critical | B13 (queue priority; domain tests independent) |
 | 4 | B23 | Male clone asset loader + Release integration texture/locales materialization | Critical | B12 |
 | 5 | B15 | StardewUI controller/HUD lifecycle and resource-release contracts | High | B12 |

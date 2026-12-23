@@ -94,3 +94,12 @@ discrepancy explicitly recorded. B13 is next: real non-persistent GMCM actions,
 one activation per valid input and safe dispatch; retain existing fallback
 pages, IDs, optional dependencies and Dev guards. B21 follows before B23.
 All remaining batches stay open in the [ordered roadmap](../ROADMAP.md).
+
+## Follow-up: R1 reconciliation in B13
+
+The legacy R1 failure recorded above is historical. B13 replaced the obsolete
+count assumptions with the named current EIW option, action-site, page and link
+inventory, including guarded Dev pages; it also distinguishes rg errors from
+no matches. The full R1 runner passed through R1E after the change. See
+[B13 evidence](B13_GMCM_ACTIONS.md). The six workflows on B12 commit
+`b35f948905c81995bb9b2f198c46c9a715638e22` subsequently completed successfully.

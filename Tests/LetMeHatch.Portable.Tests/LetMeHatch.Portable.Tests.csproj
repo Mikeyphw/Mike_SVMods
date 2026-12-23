@@ -40,5 +40,7 @@
     <Compile Include="../../NestCore/Helpers/Timing/NextTickQueue.cs" Link="NestCore/Helpers/Timing/NextTickQueue.cs" />
     <Compile Include="../../Tests/NestCore.Tests/GmcmFieldIdsTests.cs" Link="Tests/NestCore.Tests/GmcmFieldIdsTests.cs" />
     <Compile Include="../../Tests/NestCore.Tests/NextTickQueueTests.cs" Link="Tests/NestCore.Tests/NextTickQueueTests.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmActionGesture.cs" Link="NestCore/Integrations/Gmcm/GmcmActionGesture.cs" />
+    <Compile Include="../../Tests/NestCore.Tests/GmcmActionGestureTests.cs" Link="Tests/NestCore.Tests/GmcmActionGestureTests.cs" />
   </ItemGroup>
 </Project>

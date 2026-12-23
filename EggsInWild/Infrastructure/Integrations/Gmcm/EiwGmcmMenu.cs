@@ -77,7 +77,7 @@ public sealed class EiwGmcmMenu
             root.Action(
                 optionId: "animalProgression.openEditor",
                 onAction: () => _ctx.OpenAnimalProgressionEditor?.Invoke(),
-                tooltip: true);
+                tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && _ctx.IsAnimalProgressionEditorAvailable);
             root.ParagraphDynamic(
                 () => _ctx.IsAnimalProgressionEditorAvailable
                     ? ModEntry.Translate(i18n, "config.paragraph.animalProgression.stardewUiStatus.enabled.text", "StardewUI editor available.")
@@ -87,7 +87,7 @@ public sealed class EiwGmcmMenu
             root.Action(
                 optionId: "wildAnimals.openEditor",
                 onAction: () => _ctx.OpenWildAnimalsEditor?.Invoke(),
-                tooltip: true);
+                tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && _ctx.IsWildAnimalsEditorAvailable);
             root.ParagraphDynamic(
                 () => _ctx.IsWildAnimalsEditorAvailable
                     ? ModEntry.Translate(i18n, "config.paragraph.wildAnimals.stardewUiStatus.enabled.text", "StardewUI editor available.")
@@ -165,7 +165,7 @@ public sealed class EiwGmcmMenu
             page.Action(
                 optionId: "animalProgression.openEditor",
                 onAction: () => _ctx.OpenAnimalProgressionEditor?.Invoke(),
-                tooltip: true);
+                tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && _ctx.IsAnimalProgressionEditorAvailable);
             page.ParagraphDynamic(
                 () => _ctx.IsAnimalProgressionEditorAvailable
                     ? ModEntry.Translate(i18n, "config.paragraph.animalProgression.stardewUiStatus.enabled.text", "StardewUI editor available.")

@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Mikew.NestCore.Framework;
+using Mikew.NestCore.Integrations.Gmcm;
 using StardewModdingAPI;
 using StardewModdingAPI.Utilities;
 using StardewValley;
@@ -27,13 +28,28 @@ public sealed class IGMCMOptionsHelper
     private readonly IGenericModConfigMenuApi? _gmcm;
     private readonly I18TranslationHelper _i18n;
     private readonly IManifest _manifest;
+    private readonly IModHelper? _actionHelper;
+    private readonly IGmcmGamepadActionApi? _gamepadActions;
+    private readonly List<GmcmActionControl> _actions = new();
+    private string _actionPage = "";
+
+
 
     public IGMCMOptionsHelper(
         IGMCMOptionsAPI? extraOptionsAPI,
         IGenericModConfigMenuApi? configMenuAPI,
         I18TranslationHelper translationHelper,
         IManifest manifest)
+        : this(extraOptionsAPI, configMenuAPI, translationHelper, manifest, ModEntry.HelperInstance, null)
     {
+    }
+
+    internal IGMCMOptionsHelper(IGMCMOptionsAPI? extraOptionsAPI,
+        IGenericModConfigMenuApi? configMenuAPI, I18TranslationHelper translationHelper,
+        IManifest manifest, IModHelper? actionHelper, IGmcmGamepadActionApi? gamepadActions)
+    {
+        _actionHelper = actionHelper;
+        _gamepadActions = gamepadActions;
         _extraOptionsApi = extraOptionsAPI;
         _gmcm = configMenuAPI;
         _i18n = translationHelper;
@@ -113,7 +129,10 @@ private Func<string> GetName(string optionName)
         => optionName is null ? null : () => _i18n.GetString(Key("config", type, optionName, "description"));
 
     public void Register(Action reset, Action save, bool titleScreenOnly = false)
-        => _gmcm?.Register(_manifest, reset, save, titleScreenOnly);
+    {
+        _gmcm?.Register(_manifest, reset, save, titleScreenOnly);
+        _actionPage = "";
+    }
 
     public void RegisterImage(string texPath, Rectangle? texRect = null, int scale = 4)
     {
@@ -420,27 +439,16 @@ private Func<string> GetName(string optionName)
         if (_gmcm is null)
             return;
 
-        var resolvedFieldId = fieldId ?? optionName;
-
-        _gmcm.AddComplexOption(
-            _manifest,
-            name: GetName(optionName),
-            draw: static (_, _) => { },
-            tooltip: tooltip ? GetDescription(optionName) : null,
-            fieldId: resolvedFieldId
-        );
-
-        _gmcm.OnFieldChanged(_manifest, (changedFieldId, _) =>
+        if (_actionHelper is null)
         {
-            if (!string.Equals(changedFieldId, resolvedFieldId, StringComparison.OrdinalIgnoreCase)
-                && !changedFieldId.EndsWith($".{resolvedFieldId}", StringComparison.OrdinalIgnoreCase))
-                return;
+            ModEntry.MonitorInstance?.Log($"Cannot register GMCM action {optionName} without SMAPI input services.", LogLevel.Warn);
+            return;
+        }
 
-            if (isEnabled?.Invoke() == false)
-                return;
-
-            onAction();
-        });
+        var control = new GmcmActionControl(_actionHelper, _manifest, _gmcm, _actionPage,
+            fieldId ?? optionName, GetName(optionName), isEnabled, onAction);
+        control.Register(_gamepadActions, tooltip ? GetDescription(optionName) : null);
+        _actions.Add(control);
     }
 
     public void SetTitleScreenOnlyForNextOptions(bool titleScreenOnly)
@@ -495,6 +503,7 @@ public void AddSectionTitle(string sectionName, bool tooltip = false)
     public void AddPage(string pageTitle, bool printID = false)
     {
         _gmcm?.AddPage(_manifest, pageTitle, GetPageTitle(pageTitle));
+        _actionPage = pageTitle;
         if (printID)
             _gmcm?.AddParagraph(_manifest, () => string.Format(_i18n.GetString("config.paragraph.page_id.text"), pageTitle));
     }
@@ -502,6 +511,7 @@ public void AddSectionTitle(string sectionName, bool tooltip = false)
     public void AddPage(string pageId, Func<string>? pageTitle = null, bool printID = false)
     {
         _gmcm?.AddPage(_manifest, pageId, pageTitle ?? GetPageTitle(pageId));
+        _actionPage = pageId;
         if (printID)
             _gmcm?.AddParagraph(_manifest, () => $"Page ID: {pageId}");
     }
@@ -553,7 +563,16 @@ public void AddSectionTitle(string sectionName, bool tooltip = false)
     }
 
     public void Unregister(IManifest mod)
-        => _gmcm?.Unregister(mod);
+    {
+        if (mod.UniqueID == _manifest.UniqueID)
+        {
+            foreach (var control in _actions)
+                control.Dispose();
+            _actions.Clear();
+            _actionPage = "";
+        }
+        _gmcm?.Unregister(mod);
+    }
 
     public void AddEnumOption<TEnum>(string optionName, Func<TEnum> getValue, Action<TEnum> setValue, bool tooltip = false)
         where TEnum : Enum
