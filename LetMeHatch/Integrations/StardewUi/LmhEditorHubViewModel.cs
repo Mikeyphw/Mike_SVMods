@@ -57,15 +57,15 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged
 
     public bool IsDebugTab => _selectedTab == LmhEditorHubTab.Debug;
 
-    public string BreedingTabText => FormatTabText("Breeding", IsBreedingTab, Breeding.CanSave);
+    public string BreedingTabText => FormatTabText("Breeding", IsBreedingTab, Breeding.CanDiscard);
 
-    public string ColorsTabText => FormatTabText("Colors", IsColorsTab, Colors.CanSave);
+    public string ColorsTabText => FormatTabText("Colors", IsColorsTab, Colors.CanDiscard);
 
-    public string MappingsTabText => FormatTabText("Mappings", IsMappingsTab, Mappings.CanSave);
+    public string MappingsTabText => FormatTabText("Mappings", IsMappingsTab, Mappings.CanDiscard);
 
-    public string SettingsTabText => FormatTabText("Settings", IsSettingsTab, Settings.CanSave);
+    public string SettingsTabText => FormatTabText("Settings", IsSettingsTab, Settings.CanDiscard);
 
-    public string DebugTabText => FormatTabText("Debug", IsDebugTab, Debug.CanSave);
+    public string DebugTabText => FormatTabText("Debug", IsDebugTab, Debug.CanDiscard);
 
     public void ShowBreedingTab() => SetTab(LmhEditorHubTab.Breeding);
 
@@ -77,12 +77,9 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged
 
     public void ShowDebugTab() => SetTab(LmhEditorHubTab.Debug);
 
-    public bool CanCloseMenu()
-        => !Breeding.CanSave
-            && !Colors.CanSave
-            && !Mappings.CanSave
-            && !Settings.CanSave
-            && !Debug.CanSave;
+    public bool HasPendingChanges => Breeding.CanDiscard || Colors.CanDiscard || Mappings.CanDiscard || Settings.CanDiscard || Debug.CanDiscard;
+
+    public bool CanCloseMenu() => !HasPendingChanges;
 
     private void SetTab(LmhEditorHubTab tab)
     {
@@ -104,13 +101,10 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged
 
     private void OnChildPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!string.Equals(e.PropertyName, nameof(LmhBreedingEditorViewModel.CanSave), StringComparison.Ordinal)
-            && !string.Equals(e.PropertyName, nameof(LmhColorsEditorViewModel.CanSave), StringComparison.Ordinal)
-            && !string.Equals(e.PropertyName, nameof(LmhItemMappingsEditorViewModel.CanSave), StringComparison.Ordinal)
-            && !string.Equals(e.PropertyName, nameof(LmhSettingsEditorViewModel.CanSave), StringComparison.Ordinal)
-            && !string.Equals(e.PropertyName, nameof(LmhDebugEditorViewModel.CanSave), StringComparison.Ordinal))
+        if (e.PropertyName != "CanDiscard" && e.PropertyName != "CanSave")
             return;
 
+        OnPropertyChanged(nameof(HasPendingChanges));
         OnPropertyChanged(nameof(BreedingTabText));
         OnPropertyChanged(nameof(ColorsTabText));
         OnPropertyChanged(nameof(MappingsTabText));

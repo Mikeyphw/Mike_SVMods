@@ -111,18 +111,21 @@ internal sealed class RoosterDebugEditorViewModel : INotifyPropertyChanged
         get
         {
 #if RCTRL_DEV
-            if (!float.TryParse(_draft.BonusCalculationMultiplierText, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+            if (!IsFiniteNumber(_draft.BonusCalculationMultiplierText))
                 return "Bonus calculation multiplier must be numeric.";
-            if (!float.TryParse(_draft.SuperUnluckyBonusMultiplierText, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+            if (!IsFiniteNumber(_draft.SuperUnluckyBonusMultiplierText))
                 return "Super unlucky multiplier must be numeric.";
-            if (!float.TryParse(_draft.SuperLuckyBonusMultiplierText, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+            if (!IsFiniteNumber(_draft.SuperLuckyBonusMultiplierText))
                 return "Super lucky multiplier must be numeric.";
-            if (!float.TryParse(_draft.LuckAdjustmentOffsetText, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+            if (!IsFiniteNumber(_draft.LuckAdjustmentOffsetText))
                 return "Luck adjustment offset must be numeric.";
 #endif
             return string.Empty;
         }
     }
+
+    private static bool IsFiniteNumber(string raw)
+        => float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && float.IsFinite(value);
 
     public bool CanSave => _draft.HasChangesComparedTo(_snapshot) && string.IsNullOrEmpty(ValidationText);
     public bool CanDiscard => _draft.HasChangesComparedTo(_snapshot);

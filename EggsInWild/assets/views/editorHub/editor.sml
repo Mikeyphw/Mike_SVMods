@@ -66,9 +66,9 @@
                 </lane>
 
                 <lane *if={ShowCloseConfirmation} layout="stretch content" orientation="vertical">
-                    <label text="Unsaved changes detected. Close the menu again to leave, or cancel here." />
+                    <label text="Unsaved changes detected. Confirm discard, then close the menu again." />
                     <lane orientation="horizontal">
-                        <button text="Arm close" click=|ConfirmClose()| />
+                        <button text="Discard and close" click=|ConfirmClose()| />
                         <button text="Keep editing" click=|CancelClose()| />
                     </lane>
                 </lane>

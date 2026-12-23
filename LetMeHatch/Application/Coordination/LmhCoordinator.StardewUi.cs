@@ -24,7 +24,7 @@ public sealed partial class LmhCoordinator
     private const string EditorHubViewFile = "LmhEditorHub";
 
     private StardewUiHost? _stardewUiHost;
-    private StardewUI.Framework.IMenuController? _editorHubController;
+    private StardewUiMenuHost? _editorHubMenuHost;
     private bool _stardewUiLayoutReady;
     private LmhEditorHubTab _requestedHubTab = LmhEditorHubTab.Breeding;
 
@@ -73,16 +73,14 @@ public sealed partial class LmhCoordinator
                     menu =>
                     {
                         menu.View(EditorHubViewFile);
-                        menu.Context(CreateEditorHubViewModel);
+                        LmhEditorHubViewModel? viewModel = null;
+                        menu.Context(() => viewModel = CreateEditorHubViewModel());
                         menu.ConfigureController(controller =>
                         {
                             controller.DimmingAmount = 0.45f;
                             controller.CloseOnOutsideClick = true;
                             controller.EnableCloseButton();
-                        });
-                        menu.OnClosed(() =>
-                        {
-                            _editorHubController = null;
+                            controller.CanClose = () => viewModel?.CanCloseMenu() ?? true;
                         });
                     });
             },
@@ -130,7 +128,7 @@ public sealed partial class LmhCoordinator
 
     private void OpenEditorHub(LmhEditorHubTab tab)
     {
-        if (!Context.IsWorldReady)
+        if (!Context.IsWorldReady || ModEntry.CurrentAssetManager is null)
             return;
 
         _stardewUiHost ??= StardewUiHost.TryCreate(_core.Helper, _core.Manifest);
@@ -144,18 +142,22 @@ public sealed partial class LmhCoordinator
             RebuildStardewUiLayout();
 
         _requestedHubTab = tab;
-        if (_editorHubController is not null)
-            return;
-
-        var controller = _stardewUiHost.CreateMenuController(EditorHubMenuId);
-        if (controller is null)
+        _editorHubMenuHost ??= _stardewUiHost.CreateMenuHost();
+        try
         {
-            _log.Log("Failed to open LetMeHatch StardewUI editor hub.", LogLevel.Error);
-            return;
+            if (_editorHubMenuHost.OpenAsActiveMenu(EditorHubMenuId) is null)
+                _log.Log("Failed to open LetMeHatch StardewUI editor hub.", LogLevel.Error);
         }
+        catch (Exception ex)
+        {
+            _log.Log($"Failed to open LetMeHatch StardewUI editor hub: {ex}", LogLevel.Error);
+        }
+    }
 
-        _editorHubController = controller;
-        Game1.activeClickableMenu = controller.Menu;
+    internal void DisposeStardewUiEditor()
+    {
+        _editorHubMenuHost?.Dispose();
+        _editorHubMenuHost = null;
     }
 
     private LmhEditorHubViewModel CreateEditorHubViewModel()

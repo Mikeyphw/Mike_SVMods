@@ -27,7 +27,6 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
     private string? _selectedClonedEggId;
     private string _selectedOverrideColorText = string.Empty;
     private Color _selectedOverrideColor = Color.Transparent;
-    private bool _syncingSelectedColor;
     private Tuple<Texture2D, Rectangle>? _previewSprite;
     private bool _isBrowsing = true;
     private bool _isSourceEggMode = true;
@@ -64,6 +63,8 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
     {
         get
         {
+            if (HasValidationErrors)
+                return "Enter a valid six-digit hex color or clear the override.";
             if (SelectedOverrideRecord is null)
                 return $"Eggs: {OverrideRows.Count}";
 
@@ -136,8 +137,8 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
         }
     }
     public IReadOnlyList<Color> PresetColors => _catalog.PaletteGroups.Select(x => x.RepresentativeColor).Where(x => x != Color.Transparent).ToList();
-    public bool CanSave => SelectedOverrideRecord is not null && !HasValidationErrors && HasChanges;
-    public bool CanDiscard => SelectedOverrideRecord is not null && HasChanges;
+    public bool CanSave => !HasValidationErrors && HasChanges;
+    public bool CanDiscard => HasValidationErrors || HasChanges;
     public bool CanOpenPreviousEgg => GetSelectedOverrideIndex() > 0;
     public bool CanOpenNextEgg => GetSelectedOverrideIndex() >= 0 && GetSelectedOverrideIndex() < OverrideRows.Count - 1;
 
@@ -146,24 +147,13 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
         get => _selectedOverrideColor;
         set
         {
-            if (_selectedOverrideColor == value)
+            if (_selectedOverrideColor == value && !HasValidationErrors)
                 return;
-
             _selectedOverrideColor = value;
-            OnPropertyChanged(nameof(SelectedOverrideColor));
-            OnPropertyChanged(nameof(SelectedColorPreviewText));
-            OnPropertyChanged(nameof(CanSave));
-            OnPropertyChanged(nameof(PreviewStatusText));
-
-            if (_syncingSelectedColor)
-                return;
-
-            _syncingSelectedColor = true;
             _selectedOverrideColorText = LmhColorsEditorService.FormatColor(value);
-            OnPropertyChanged(nameof(SelectedOverrideColorText));
-            _syncingSelectedColor = false;
-
+            StageSelectedColor();
             RefreshPreviewSprite();
+            NotifyAll();
         }
     }
 
@@ -174,25 +164,24 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
         {
             if (_selectedOverrideColorText == value)
                 return;
-
             _selectedOverrideColorText = value;
-            OnPropertyChanged(nameof(SelectedOverrideColorText));
-            OnPropertyChanged(nameof(CanSave));
-            OnPropertyChanged(nameof(PreviewStatusText));
-
-            if (_syncingSelectedColor)
-                return;
-
             if (LmhColorsEditorService.TryParseColor(value, out var color))
             {
-                _syncingSelectedColor = true;
                 _selectedOverrideColor = color;
-                OnPropertyChanged(nameof(SelectedOverrideColor));
-                OnPropertyChanged(nameof(SelectedColorPreviewText));
-                _syncingSelectedColor = false;
+                StageSelectedColor();
                 RefreshPreviewSprite();
             }
+            NotifyAll();
         }
+    }
+
+    private void StageSelectedColor()
+    {
+        if (!IsClonedEggMode || SelectedOverrideRecord is null)
+            return;
+        var colors = new Dictionary<string, Color>(_draft.OverrideColors, StringComparer.OrdinalIgnoreCase)
+            { [SelectedOverrideRecord.EggId] = _selectedOverrideColor };
+        _draft = _draft with { OverrideColors = colors };
     }
 
     private LmhColorPaletteGroupRecord? SelectedPaletteGroupRecord => _catalog.PaletteGroups.FirstOrDefault(x => x.Key == _selectedPaletteGroupKey);
@@ -200,7 +189,7 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
     private string? SelectedRecordEggId => IsSourceEggMode ? _selectedSourceEggId : _selectedClonedEggId;
     private LmhColorOverrideRecord? SelectedOverrideRecord => ActiveRecords.FirstOrDefault(x => x.EggId == SelectedRecordEggId);
 
-    private bool HasValidationErrors => SelectedOverrideRecord is not null && !LmhColorsEditorService.TryParseColor(SelectedOverrideColorText, out _);
+    private bool HasValidationErrors => IsClonedEggMode && SelectedOverrideRecord is not null && !LmhColorsEditorService.TryParseColor(SelectedOverrideColorText, out _);
 
     private bool HasChanges
     {
@@ -234,17 +223,8 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
 
     public void Save()
     {
-        if (SelectedOverrideRecord is null || HasValidationErrors)
+        if (!CanSave)
             return;
-
-        if (IsClonedEggMode)
-        {
-            var colors = new Dictionary<string, Color>(_draft.OverrideColors, StringComparer.OrdinalIgnoreCase)
-            {
-                [SelectedOverrideRecord.EggId] = SelectedOverrideColor
-            };
-            _draft = _draft with { OverrideColors = colors };
-        }
 
         _saveDraft(_draft);
         Reload();
@@ -254,7 +234,7 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
 
     public void BackToBrowser()
     {
-        if (_isBrowsing)
+        if (_isBrowsing || HasValidationErrors)
             return;
 
         _isBrowsing = true;
@@ -279,7 +259,7 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
 
     public void ShowSourceEggs()
     {
-        if (_isSourceEggMode)
+        if (_isSourceEggMode || HasValidationErrors)
             return;
 
         _isSourceEggMode = true;
@@ -291,7 +271,7 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
 
     public void ShowClonedEggs()
     {
-        if (!_isSourceEggMode)
+        if (!_isSourceEggMode || HasValidationErrors)
             return;
 
         _isSourceEggMode = false;
@@ -346,19 +326,10 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
 
     private void SyncSelectedOverrideColorText()
     {
-        if (SelectedOverrideRecord is null)
-        {
-            SelectedOverrideColor = Color.Transparent;
-            PreviewSprite = null;
-            return;
-        }
-
-        var color = SelectedOverrideRecord.IsClonedEgg
-            && _draft.OverrideColors.TryGetValue(SelectedOverrideRecord.EggId, out var selectedColor)
-                ? selectedColor
-                : Color.Transparent;
-
-        SelectedOverrideColor = color;
+        _selectedOverrideColor = SelectedOverrideRecord is { IsClonedEgg: true } record
+            && _draft.OverrideColors.TryGetValue(record.EggId, out var selectedColor)
+            ? selectedColor : Color.Transparent;
+        _selectedOverrideColorText = LmhColorsEditorService.FormatColor(_selectedOverrideColor);
         RefreshPreviewSprite();
     }
 
@@ -396,6 +367,8 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
                 _loadTilePreviewSprite?.Invoke(row.EggId),
                 () =>
                 {
+                    if (HasValidationErrors)
+                        return;
                     if (row.IsClonedEgg)
                         _selectedClonedEggId = row.EggId;
                     else
@@ -467,6 +440,8 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
 
     private void OpenAdjacentEgg(int delta)
     {
+        if (HasValidationErrors)
+            return;
         var currentIndex = GetSelectedOverrideIndex();
         if (currentIndex < 0 || OverrideRows.Count == 0)
             return;

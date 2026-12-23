@@ -24,7 +24,7 @@ internal sealed partial class RoosterCoordinator
     private const string EditorHubViewFile = "RoosterEditorHub";
 
     private StardewUiHost? _stardewUiHost;
-    private StardewUI.Framework.IMenuController? _editorHubController;
+    private StardewUiMenuHost? _editorHubMenuHost;
     private bool _stardewUiLayoutInitialized;
     private RoosterEditorHubTab _requestedHubTab = RoosterEditorHubTab.Compat;
     private RoosterType _requestedProduceRoosterType = RoosterType.White;
@@ -97,26 +97,22 @@ internal sealed partial class RoosterCoordinator
         _requestedProduceRoosterType = produceRoosterType;
         _requestedProduceSection = produceSection;
 
-        if (_editorHubController is not null)
-            return;
-
-        var controller = _stardewUiHost.CreateMenuController(EditorHubMenuId);
-        if (controller is null)
+        _editorHubMenuHost ??= _stardewUiHost.CreateMenuHost();
+        try
         {
-            Monitor.Log("Failed to create RoosterControl editor hub menu controller.", StardewModdingAPI.LogLevel.Error);
-            return;
+            if (_editorHubMenuHost.OpenAsActiveMenu(EditorHubMenuId) is null)
+                Monitor.Log("Failed to open RoosterControl StardewUI editor hub.", LogLevel.Error);
         }
-
-        _editorHubController = controller;
-        Game1.activeClickableMenu = controller.Menu;
+        catch (Exception ex)
+        {
+            Monitor.Log($"Failed to open RoosterControl StardewUI editor hub: {ex}", LogLevel.Error);
+        }
     }
 
     private void EnsureStardewUiLayoutInitialized()
     {
         if (_stardewUiHost is null || _stardewUiLayoutInitialized)
             return;
-
-        _stardewUiLayoutInitialized = true;
 
         _stardewUiHost.RebuildLayout(
             define: layout =>
@@ -127,16 +123,14 @@ internal sealed partial class RoosterCoordinator
                     {
                         var viewName = $"Mods/{ModManifest.UniqueID}/Views/{EditorHubViewFile}";
                         menu.View(viewName);
-                        menu.Context(CreateEditorHubViewModel);
+                        RoosterEditorHubViewModel? viewModel = null;
+                        menu.Context(() => viewModel = CreateEditorHubViewModel());
                         menu.ConfigureController(controller =>
                         {
                             controller.DimmingAmount = 0.6f;
                             controller.CloseOnOutsideClick = true;
                             controller.EnableCloseButton();
-                        });
-                        menu.OnClosed(() =>
-                        {
-                            _editorHubController = null;
+                            controller.CanClose = () => viewModel?.CanCloseMenu() ?? true;
                         });
                     });
             },
@@ -150,6 +144,13 @@ internal sealed partial class RoosterCoordinator
                 typeof(RoosterSettingsEditorViewModel),
                 typeof(RoosterDebugEditorViewModel),
             });
+        _stardewUiLayoutInitialized = true;
+    }
+
+    internal void DisposeStardewUiEditor()
+    {
+        _editorHubMenuHost?.Dispose();
+        _editorHubMenuHost = null;
     }
 
     private RoosterEditorHubViewModel CreateEditorHubViewModel()

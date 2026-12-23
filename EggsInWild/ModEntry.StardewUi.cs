@@ -79,6 +79,9 @@ public sealed partial class ModEntry
 
     private void OpenWildAnimalsEditor()
     {
+        if (!Context.IsWorldReady || _config is null)
+            return;
+
         if (_wildAnimalsStardewUiHost is null || !_wildAnimalsLayoutReady)
         {
             Monitor.Log("StardewUI isn't installed; WildAnimals editor unavailable.", LogLevel.Warn);
@@ -87,9 +90,15 @@ public sealed partial class ModEntry
 
         _pendingEditorsHubTab = WildAnimalsTabKey;
         _wildAnimalsMenuHost ??= _wildAnimalsStardewUiHost.CreateMenuHost();
-        var handle = _wildAnimalsMenuHost.OpenAsActiveMenu(EditorsHubMenuId);
-        if (handle is null)
-            Monitor.Log("Failed to open the WildAnimals StardewUI editor.", LogLevel.Error);
+        try
+        {
+            if (_wildAnimalsMenuHost.OpenAsActiveMenu(EditorsHubMenuId) is null)
+                Monitor.Log("Failed to open the WildAnimals StardewUI editor.", LogLevel.Error);
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log($"Failed to open the WildAnimals StardewUI editor: {ex}", LogLevel.Error);
+        }
     }
 
     private void OpenAnimalProgressionEditor()
@@ -99,9 +108,10 @@ public sealed partial class ModEntry
 
     private void DisposeWildAnimalsEditor()
     {
-        _wildAnimalsMenuHost?.DisposeAll();
         _wildAnimalsMenuHost?.Dispose();
         _wildAnimalsMenuHost = null;
+        _currentEditorsHubViewModel = null;
+        _currentWildAnimalsEditorViewModel = null;
     }
 
     private void SaveWildAnimalsDraft(ModConfig cfg, WildAnimalDraft draft, WildAnimalProgressionOverride? progression)

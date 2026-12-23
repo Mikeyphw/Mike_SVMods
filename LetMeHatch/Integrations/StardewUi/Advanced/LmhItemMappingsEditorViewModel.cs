@@ -59,8 +59,8 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<LmhItemMappingsGroupItemViewModel> MappingGroups { get; private set; } = Array.Empty<LmhItemMappingsGroupItemViewModel>();
     public IReadOnlyList<LmhItemMappingItemViewModel> CurrentMappings { get; private set; } = Array.Empty<LmhItemMappingItemViewModel>();
-    public bool CanSave => HasSelectedMapping && HasChanges;
-    public bool CanDiscard => HasSelectedMapping && HasChanges;
+    public bool CanSave => HasChanges;
+    public bool CanDiscard => HasChanges;
     public bool CanOpenPreviousMapping => GetSelectedMappingIndex() > 0;
     public bool CanOpenNextMapping => GetSelectedMappingIndex() >= 0 && GetSelectedMappingIndex() < CurrentMappings.Count - 1;
     public string BaseNormalItemText => string.IsNullOrWhiteSpace(SelectedMappingRecord?.BaseNormalItemId) ? "(none)" : SelectedMappingRecord.BaseNormalItemId;
@@ -94,6 +94,7 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
             if (_normalOverrideText == value)
                 return;
             _normalOverrideText = value;
+            UpdateSelectedDraftRow();
             NotifySelectionDetails();
         }
     }
@@ -106,6 +107,7 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
             if (_largeOverrideText == value)
                 return;
             _largeOverrideText = value;
+            UpdateSelectedDraftRow();
             NotifySelectionDetails();
         }
     }
@@ -139,10 +141,9 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
 
     public void Save()
     {
-        if (!HasSelectedMapping || SelectedGroupRecord is null || SelectedMappingRecord is null)
+        if (!CanSave)
             return;
 
-        UpdateSelectedDraftRow();
         _saveDraft(_draft);
         Reload();
     }

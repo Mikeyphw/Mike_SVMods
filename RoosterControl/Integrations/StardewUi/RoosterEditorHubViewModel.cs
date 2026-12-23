@@ -54,13 +54,13 @@ internal sealed class RoosterEditorHubViewModel : INotifyPropertyChanged
         false;
 #endif
 
-    public string CompatTabText => FormatTabText("Compat", IsCompatTab, Compat.CanSave);
+    public string CompatTabText => FormatTabText("Compat", IsCompatTab, Compat.CanDiscard);
 
-    public string ProduceTabText => FormatTabText("Produce", IsProduceTab, Produce.CanSave);
+    public string ProduceTabText => FormatTabText("Produce", IsProduceTab, Produce.CanDiscard);
 
-    public string SettingsTabText => FormatTabText("Settings", IsSettingsTab, Settings.CanSave);
+    public string SettingsTabText => FormatTabText("Settings", IsSettingsTab, Settings.CanDiscard);
 
-    public string DebugTabText => FormatTabText("Debug", IsDebugTab, Debug.CanSave);
+    public string DebugTabText => FormatTabText("Debug", IsDebugTab, Debug.CanDiscard);
 
     public void ShowCompatTab() => SetTab(RoosterEditorHubTab.Compat);
 
@@ -70,12 +70,9 @@ internal sealed class RoosterEditorHubViewModel : INotifyPropertyChanged
 
     public void ShowDebugTab() => SetTab(RoosterEditorHubTab.Debug);
 
-    public bool CanCloseMenu()
-        => !Compat.CanSave
-            && !Produce.CanSave
-            && !Settings.CanSave
-            && !Debug.CanSave
-            ;
+    public bool HasPendingChanges => Compat.CanDiscard || Produce.CanDiscard || Settings.CanDiscard || Debug.CanDiscard;
+
+    public bool CanCloseMenu() => !HasPendingChanges;
 
     private void SetTab(RoosterEditorHubTab tab)
     {
@@ -95,15 +92,10 @@ internal sealed class RoosterEditorHubViewModel : INotifyPropertyChanged
 
     private void OnChildPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!string.Equals(e.PropertyName, nameof(RoosterCompatEditorViewModel.CanSave), StringComparison.Ordinal)
-            && !string.Equals(e.PropertyName, nameof(RoosterProduceEditorViewModel.CanSave), StringComparison.Ordinal))
-        {
-            if (!string.Equals(e.PropertyName, nameof(RoosterSettingsEditorViewModel.CanSave), StringComparison.Ordinal)
-                && !string.Equals(e.PropertyName, nameof(RoosterDebugEditorViewModel.CanSave), StringComparison.Ordinal)
-                )
-                return;
-        }
+        if (e.PropertyName != "CanDiscard" && e.PropertyName != "CanSave")
+            return;
 
+        OnPropertyChanged(nameof(HasPendingChanges));
         OnPropertyChanged(nameof(CompatTabText));
         OnPropertyChanged(nameof(ProduceTabText));
         OnPropertyChanged(nameof(SettingsTabText));

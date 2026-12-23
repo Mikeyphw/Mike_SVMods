@@ -315,6 +315,7 @@ private NextTickScheduler _nextTick;
 
     public void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
     {
+        DisposeStardewUiEditor();
         HasDayStarted = false;
         InvalidateDailyPlanCache("returned to title");
 

@@ -48,6 +48,19 @@ public sealed class LmhItemMappingsEditorViewModelTests
         Assert.Equal("(O)556", saved.Mappings[CloneItemType.Egg]["Chicken"].LargeItemId);
     }
 
+    [Fact]
+    public void MappingDraft_SurvivesGroupChange()
+    {
+        LmhItemMappingsEditorDraft? saved = null;
+        var vm = CreateViewModel(draft => saved = draft);
+        vm.CurrentMappings[0].OpenMapping();
+        vm.NormalOverrideText = "(O)555";
+        vm.MappingGroups[1].OpenGroup();
+        Assert.True(vm.CanSave);
+        vm.Save();
+        Assert.Equal("(O)555", saved!.Mappings[CloneItemType.Egg]["Chicken"].NormalItemId);
+    }
+
     private static LmhItemMappingsEditorViewModel CreateViewModel(Action<LmhItemMappingsEditorDraft>? onSave = null)
         => new(
             new LmhItemMappingsEditorService(),

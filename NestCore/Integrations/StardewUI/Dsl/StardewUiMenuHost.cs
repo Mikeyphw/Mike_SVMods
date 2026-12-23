@@ -42,7 +42,12 @@ public sealed class StardewUiMenuHost : IDisposable
         if (_disposed)
             throw new ObjectDisposedException(nameof(StardewUiMenuHost));
 
+        if (_handles.TryGetValue(menuId, out var active) && ReferenceEquals(active.Menu, Game1.activeClickableMenu))
+            return active;
+
         CloseActiveIfOwned();
+        if (_handles.Values.Any(handle => ReferenceEquals(handle.Menu, Game1.activeClickableMenu)))
+            return null;
 
         if (_handles.TryGetValue(menuId, out var existing))
             existing.Dispose();
@@ -73,13 +78,11 @@ public sealed class StardewUiMenuHost : IDisposable
             return;
 
         // Check if the active menu is owned by any of our handles
-        foreach (var handle in _handles.Values)
+        foreach (var handle in _handles.Values.ToArray())
         {
             if (handle.Menu == Game1.activeClickableMenu)
             {
                 handle.Close();
-                Game1.activeClickableMenu = null;
-                handle.Dispose();
                 return;
             }
         }
@@ -113,6 +116,8 @@ public sealed class StardewUiMenuHost : IDisposable
 
         foreach (var handle in _handles.Values.ToArray())
         {
+            if (ReferenceEquals(Game1.activeClickableMenu, handle.Menu))
+                Game1.activeClickableMenu = null;
             handle.Dispose();
         }
     }
@@ -129,7 +134,7 @@ public sealed class StardewUiMenuHost : IDisposable
         if (_disposed)
             return;
 
-        _disposed = true;
         DisposeAll();
+        _disposed = true;
     }
 }

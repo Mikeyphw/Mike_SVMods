@@ -24,6 +24,8 @@
             </frame>
         </lane>
 
+        <label *if={HasPendingChanges} text="Unsaved changes: save or discard each marked tab before closing." margin="0,0,0,8" />
+
         <frame layout="stretch stretch"
                background={@Mods/StardewUI/Sprites/ControlBorder}
                padding="18,16,18,18">

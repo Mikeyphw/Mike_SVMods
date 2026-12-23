@@ -84,6 +84,7 @@ public sealed partial class ModEntry : Mod
         helper.Events.GameLoop.Saving += OnSaving;
         helper.Events.Player.Warped += OnWarped;
         helper.Events.Input.ButtonPressed += OnButtonPressed;
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => DisposeWildAnimalsEditor();
         helper.Events.Multiplayer.ModMessageReceived += OnModMessageReceived;
         helper.Events.Display.RenderedHud += OnRenderedHud;
         InitializeModAssetHandler();

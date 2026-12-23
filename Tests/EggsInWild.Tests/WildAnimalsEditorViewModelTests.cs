@@ -101,7 +101,7 @@ public sealed class WildAnimalsEditorViewModelTests
     }
 
     [Fact]
-    public void CanCloseMenu_WithDirtyDraftRequiresSecondConfirmation()
+    public void CanCloseMenu_WithDirtyDraftRequiresExplicitConfirmation()
     {
         var config = new ModConfig();
         var service = CreateService(config);
@@ -112,7 +112,13 @@ public sealed class WildAnimalsEditorViewModelTests
 
         Assert.False(viewModel.CanCloseMenu());
         Assert.True(viewModel.ShowCloseConfirmation);
+        Assert.False(viewModel.CanCloseMenu());
+        viewModel.CancelClose();
+        Assert.False(viewModel.CanCloseMenu());
+        viewModel.ConfirmClose();
         Assert.True(viewModel.CanCloseMenu());
+        selected.PriceText = "1000";
+        Assert.False(viewModel.CanCloseMenu());
     }
 
     [Fact]

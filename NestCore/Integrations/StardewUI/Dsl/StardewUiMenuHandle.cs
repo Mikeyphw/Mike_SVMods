@@ -23,6 +23,8 @@ public sealed class StardewUiMenuHandle : IDisposable
     {
         Controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _onDisposed = onDisposed;
+        Menu = controller.Menu;
+        Controller.Closed += OnClosed;
     }
 
     /// <summary>
@@ -33,17 +35,24 @@ public sealed class StardewUiMenuHandle : IDisposable
     /// <summary>
     /// Gets the underlying clickable menu.
     /// </summary>
-    public IClickableMenu Menu => Controller.Menu;
+    public IClickableMenu Menu { get; }
 
     /// <summary>
     /// Closes the menu.
     /// </summary>
     public void Close()
     {
+        if (!_disposed && Controller.CanClose?.Invoke() != false)
+            Controller.Close();
+    }
+
+    private void OnClosed()
+    {
         if (_disposed)
             return;
-
-        Controller.Close();
+        _disposed = true;
+        Controller.Closed -= OnClosed;
+        _onDisposed?.Invoke(this);
     }
 
     /// <inheritdoc />
@@ -53,7 +62,8 @@ public sealed class StardewUiMenuHandle : IDisposable
             return;
 
         _disposed = true;
-        Controller.Dispose();
-        _onDisposed?.Invoke(this);
+        Controller.Closed -= OnClosed;
+        try { Controller.Dispose(); }
+        finally { _onDisposed?.Invoke(this); }
     }
 }

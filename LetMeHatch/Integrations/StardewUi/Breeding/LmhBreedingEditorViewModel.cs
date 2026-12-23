@@ -59,8 +59,13 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
             if (string.IsNullOrWhiteSpace(value) || string.Equals(_selectedPackId, value, StringComparison.OrdinalIgnoreCase))
                 return;
 
+            if (CanDiscard)
+            {
+                OnPropertyChanged(nameof(SelectedPackOption));
+                return;
+            }
             _selectedPackId = value;
-            _selectedFemaleKey = null;
+            _selectedFemaleKey = SelectedPackRecord?.FemaleKeys.FirstOrDefault();
             _selectedMaleKey = null;
             _isOverviewTab = true;
             LoadSelectedFemale();
@@ -82,7 +87,8 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
                 return $"Packs: {Packs.Count}";
 
             var maleCount = SelectedFemaleRecord.Males.Count;
-            return $"{SelectedFemaleRecord.FemaleKey} | Males: {maleCount} | Pack: {SelectedPack}";
+            return CanDiscard ? "Save or discard this female before selecting another."
+                : $"{SelectedFemaleRecord.FemaleKey} | Males: {maleCount} | Pack: {SelectedPack}";
         }
     }
     public string SelectedFemaleSummaryText
@@ -103,7 +109,7 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
             return $"Male: {SelectedMaleRecord.DisplayName} | Enabled: {GetDraftEnabled(SelectedMaleRecord.MaleKey)} | Chance: {SelectedMaleChanceText} | Boost: {SelectedMaleBoostText}";
         }
     }
-    public bool HasValidationErrors => !TryParseDraftValues(out _, out _, out _, out _, out _);
+    public bool HasValidationErrors => Draft is not null && !TryParseDraftValues(out _, out _, out _, out _, out _);
     public string ValidationText => HasValidationErrors
         ? "One or more chance or boost values are invalid."
         : "All numeric values are valid.";
@@ -113,15 +119,15 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
     public IReadOnlyList<LmhBreedingMaleItemViewModel> Males { get; private set; } = Array.Empty<LmhBreedingMaleItemViewModel>();
 
     public string ApplyDailyLuckBoostLabel => Draft?.ApplyDailyLuckBoost == true ? "Daily boost: On" : "Daily boost: Off";
-    public string NormalEggChanceText { get => _normalEggChanceText; set { if (_normalEggChanceText != value) { _normalEggChanceText = value; OnPropertyChanged(nameof(NormalEggChanceText)); OnPropertyChanged(nameof(CanSave)); } } }
-    public string LargeEggChanceText { get => _largeEggChanceText; set { if (_largeEggChanceText != value) { _largeEggChanceText = value; OnPropertyChanged(nameof(LargeEggChanceText)); OnPropertyChanged(nameof(CanSave)); } } }
-    public string FertilizedEggChanceText { get => _fertilizedEggChanceText; set { if (_fertilizedEggChanceText != value) { _fertilizedEggChanceText = value; OnPropertyChanged(nameof(FertilizedEggChanceText)); OnPropertyChanged(nameof(CanSave)); } } }
+    public string NormalEggChanceText { get => _normalEggChanceText; set { if (_normalEggChanceText != value) { _normalEggChanceText = value; OnPropertyChanged(nameof(NormalEggChanceText)); NotifyDetailState(); } } }
+    public string LargeEggChanceText { get => _largeEggChanceText; set { if (_largeEggChanceText != value) { _largeEggChanceText = value; OnPropertyChanged(nameof(LargeEggChanceText)); NotifyDetailState(); } } }
+    public string FertilizedEggChanceText { get => _fertilizedEggChanceText; set { if (_fertilizedEggChanceText != value) { _fertilizedEggChanceText = value; OnPropertyChanged(nameof(FertilizedEggChanceText)); NotifyDetailState(); } } }
     public string SelectedMale => SelectedMaleRecord?.DisplayName ?? string.Empty;
     public bool HasSelectedMale => SelectedMaleRecord is not null;
     public string SelectedMaleEnabledLabel => SelectedMaleEnabled ? "Male enabled: On" : "Male enabled: Off";
     public string SelectedMaleAlternatePurchaseLabel => Draft?.AddAsAlternatePurchase == true ? "Alternate purchase: On" : "Alternate purchase: Off";
-    public string SelectedMaleChanceText { get => _selectedMaleChanceText; set { if (_selectedMaleChanceText != value) { _selectedMaleChanceText = value; OnPropertyChanged(nameof(SelectedMaleChanceText)); OnPropertyChanged(nameof(CanSave)); } } }
-    public string SelectedMaleBoostText { get => _selectedMaleBoostText; set { if (_selectedMaleBoostText != value) { _selectedMaleBoostText = value; OnPropertyChanged(nameof(SelectedMaleBoostText)); OnPropertyChanged(nameof(CanSave)); } } }
+    public string SelectedMaleChanceText { get => _selectedMaleChanceText; set { if (_selectedMaleChanceText != value) { _selectedMaleChanceText = value; OnPropertyChanged(nameof(SelectedMaleChanceText)); NotifyDetailState(); } } }
+    public string SelectedMaleBoostText { get => _selectedMaleBoostText; set { if (_selectedMaleBoostText != value) { _selectedMaleBoostText = value; OnPropertyChanged(nameof(SelectedMaleBoostText)); NotifyDetailState(); } } }
     public string SelectedMaleEggsText => SelectedMaleRecord is null
         ? string.Empty
         : string.Join(" | ", SelectedMaleRecord.EggIds.OrderBy(x => x.Key).Select(BuildEggSummary));
@@ -151,6 +157,15 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
             if (SelectedFemaleRecord is null || Draft is null)
                 return false;
 
+            if (!TryParseDraftValues(out var normal, out var large, out var fertilized, out var chanceInput, out var boostInput))
+                return true;
+            if (normal != Draft.EggChances[ItemType.Normal] || large != Draft.EggChances[ItemType.Large]
+                || fertilized != Draft.EggChances[ItemType.FertilizedEgg])
+                return true;
+            if (SelectedMaleRecord is not null && (chanceInput != GetDraftMaleChance(SelectedMaleRecord.MaleKey)
+                || boostInput != GetDraftBoostByMale(SelectedMaleRecord.MaleKey)))
+                return true;
+
             if (Draft.ApplyDailyLuckBoost != SelectedFemaleRecord.ApplyDailyLuckBoost)
                 return true;
 
@@ -176,6 +191,8 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
 
     public void OpenPack(LmhBreedingPackItemViewModel pack)
     {
+        if (CanDiscard || _selectedPackId == pack.ContentPackId)
+            return;
         _selectedPackId = pack.ContentPackId;
         var firstFemale = SelectedPackRecord?.FemaleKeys.FirstOrDefault();
         _selectedFemaleKey = firstFemale;
@@ -185,6 +202,8 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
 
     public void OpenFemale(LmhBreedingFemaleItemViewModel female)
     {
+        if (CanDiscard || _selectedFemaleKey == female.FemaleKey)
+            return;
         _selectedFemaleKey = female.FemaleKey;
         LoadSelectedFemale();
         RebuildLists();
@@ -192,6 +211,17 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
 
     public void OpenMale(LmhBreedingMaleItemViewModel male)
     {
+        if (_selectedMaleKey == male.MaleKey || Draft is null
+            || !TryParseDraftValues(out _, out _, out _, out var chance, out var boost))
+            return;
+        if (SelectedMaleRecord is not null)
+        {
+            var chances = new Dictionary<string, float>(Draft.MaleChance, StringComparer.OrdinalIgnoreCase)
+                { [SelectedMaleRecord.MaleKey] = chance };
+            var boosts = new Dictionary<string, float>(Draft.BoostByMale, StringComparer.OrdinalIgnoreCase)
+                { [SelectedMaleRecord.MaleKey] = boost };
+            _draft = Draft with { MaleChance = chances, BoostByMale = boosts };
+        }
         _selectedMaleKey = male.MaleKey;
         SyncSelectedMaleText();
         NotifyDetailState();
@@ -279,7 +309,10 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
     public void Reload()
     {
         _packRecords = _loadPacks().ToList();
-        _selectedPackId ??= _packRecords.FirstOrDefault()?.ContentPackId;
+        if (SelectedPackRecord is null)
+            _selectedPackId = _packRecords.FirstOrDefault()?.ContentPackId;
+        if (SelectedPackRecord?.FemaleKeys.Contains(_selectedFemaleKey ?? "") != true)
+            _selectedFemaleKey = SelectedPackRecord?.FemaleKeys.FirstOrDefault();
         LoadSelectedFemale();
         RebuildLists();
     }
@@ -366,9 +399,9 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
 
     private bool TryParseDraftValues(out float normal, out float large, out float fertilized, out float maleChance, out float maleBoost)
     {
-        var parsedNormal = float.TryParse(NormalEggChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out normal);
-        var parsedLarge = float.TryParse(LargeEggChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out large);
-        var parsedFertilized = float.TryParse(FertilizedEggChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out fertilized);
+        var parsedNormal = TryParseFinite(NormalEggChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out normal);
+        var parsedLarge = TryParseFinite(LargeEggChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out large);
+        var parsedFertilized = TryParseFinite(FertilizedEggChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out fertilized);
         var ok = parsedNormal && parsedLarge && parsedFertilized;
 
         maleChance = 0.5f;
@@ -376,8 +409,8 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
         if (SelectedMaleRecord is not null)
         {
             ok = ok &&
-                float.TryParse(SelectedMaleChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out maleChance) &&
-                float.TryParse(SelectedMaleBoostText, NumberStyles.Float, CultureInfo.InvariantCulture, out maleBoost);
+                TryParseFinite(SelectedMaleChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out maleChance) &&
+                TryParseFinite(SelectedMaleBoostText, NumberStyles.Float, CultureInfo.InvariantCulture, out maleBoost);
         }
 
         return ok;
@@ -386,7 +419,10 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
     private string GetDraftEnabled(string maleKey) => Draft is not null && Draft.Enabled.TryGetValue(maleKey, out var enabled) && enabled ? "enabled" : "disabled";
     private float GetDraftMaleChance(string maleKey) => Draft is not null && Draft.MaleChance.TryGetValue(maleKey, out var value) ? value : 0.5f;
     private float GetDraftBoostByMale(string maleKey) => Draft is not null && Draft.BoostByMale.TryGetValue(maleKey, out var value) ? value : 0.5f;
-    private static string FormatFloat(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    private static bool TryParseFinite(string value, NumberStyles styles, IFormatProvider provider, out float result)
+        => float.TryParse(value, styles, provider, out result) && float.IsFinite(result);
+
+    private static string FormatFloat(float value) => value.ToString("R", CultureInfo.InvariantCulture);
 
     private void NotifyTabState()
     {
