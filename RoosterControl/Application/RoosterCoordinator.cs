@@ -115,7 +115,7 @@ private NextTickScheduler _nextTick;
         _host = host;
         _saveData = saveData;
         _log = new SmapiLog(Monitor);
-        _i18n = new I18TranslationHelper(host.Helper);
+        _i18n = new I18TranslationHelper(host.Helper, Monitor);
         _catalogManager = new CatalogManager(_log);
         _nextTick = new NextTickScheduler(host.Helper, _log);
         _invalidations = new AssetInvalidationBatcher(host.Helper, _log, _nextTick);

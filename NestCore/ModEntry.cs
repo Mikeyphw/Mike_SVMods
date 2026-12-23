@@ -48,7 +48,7 @@ internal sealed class ModEntry : Mod
             defaultMod: Helpers.Logging.ScopedLogCatalog.ModNestCore,
             defaultCategory: Helpers.Logging.ScopedLogCatalog.CategoryGeneral);
 
-        var translation = new I18TranslationHelper(helper);
+        var translation = new I18TranslationHelper(helper, Monitor);
         Context = new CoreContext(helper, Monitor, ModManifest, translation, _log);
 
         helper.ConsoleCommands.Add(

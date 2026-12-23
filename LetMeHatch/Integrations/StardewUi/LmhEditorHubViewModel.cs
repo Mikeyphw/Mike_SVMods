@@ -88,7 +88,7 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
 
     public bool CanCloseMenu() => !HasPendingChanges;
 
-    internal LmhEditorHubViewModel AttachPreviewRefresh(IGameLoopEvents events, Func<long>? revision = null)
+    internal LmhEditorHubViewModel AttachPreviewRefresh(IGameLoopEvents events, Func<long>? revision = null, Func<string>? locale = null)
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(LmhEditorHubViewModel));
@@ -98,14 +98,26 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
         _previewEvents = events;
         _previewRevision = revision;
         _observedRevision = revision?.Invoke() ?? 0;
+        _locale = locale;
+        _observedLocale = locale?.Invoke();
         try { events.UpdateTicking += OnPreviewTick; }
         catch { Dispose(); throw; }
         return this;
     }
 
+    private Func<string>? _locale;
+    private string? _observedLocale;
+
     private void OnPreviewTick(object? sender, UpdateTickingEventArgs e)
     {
         if (_disposed || Context.ScreenId != _previewScreen) return;
+        var locale = _locale?.Invoke();
+        if (!string.Equals(locale, _observedLocale, StringComparison.OrdinalIgnoreCase))
+        {
+            _observedLocale = locale;
+            Colors.RefreshLocaleLabels();
+            Mappings.RefreshLocaleLabels();
+        }
         var current = _previewRevision?.Invoke() ?? 0;
         if (current != _observedRevision)
         {

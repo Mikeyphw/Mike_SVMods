@@ -59,7 +59,7 @@ public sealed class GmcmConfigHost<TConfig> : IDisposable
         IModHelper helper,
         IManifest manifest,
         SmapiConfigProvider<TConfig> configProvider,
-        I18TranslationHelper? translation = null,
+        I18TranslationHelper translation,
         Action? onSaved = null,
         string gmcmModId = "spacechase0.GenericModConfigMenu",
         string gmcmOptionsModId = "jltaylor-us.GMCMOptions")
@@ -90,7 +90,7 @@ public sealed class GmcmConfigHost<TConfig> : IDisposable
         Func<TConfig> getConfig,
         Action reset,
         Action save,
-        I18TranslationHelper? translation = null,
+        I18TranslationHelper translation,
         Action? onSaved = null,
         string gmcmModId = "spacechase0.GenericModConfigMenu",
         string gmcmOptionsModId = "jltaylor-us.GMCMOptions")

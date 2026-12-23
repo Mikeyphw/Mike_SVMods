@@ -90,6 +90,7 @@ public sealed partial class ModEntry : Mod
             _contentPipeline?.ResetPendingInvalidations();
             _incubatorRefresh.Reset();
         };
+        helper.Events.Content.LocaleChanged += OnContentLocaleChanged;
         helper.Events.Multiplayer.ModMessageReceived += OnModMessageReceived;
         helper.Events.Display.RenderedHud += OnRenderedHud;
         InitializeModAssetHandler();
@@ -122,6 +123,7 @@ public sealed partial class ModEntry : Mod
             helper: Helper,
             manifest: ModManifest,
             configProvider: _config,
+            translation: new I18TranslationHelper(Helper, Monitor),
             onSaved: OnGmcmSaved
         );
 

@@ -11,13 +11,13 @@ internal sealed class NativeGmcmFallback
 {
     private readonly IGmcmCoreApi _api;
     private readonly IManifest _manifest;
-    private readonly Func<string, string, string> _translate;
+    private readonly Func<string, string, object?, string> _translate;
     private readonly Action<string> _warn;
 
-    public NativeGmcmFallback(IGmcmCoreApi api, IManifest manifest, Func<string, string, string> translate, Action<string> warn)
+    public NativeGmcmFallback(IGmcmCoreApi api, IManifest manifest, Func<string, string, object?, string> translate, Action<string> warn)
         => (_api, _manifest, _translate, _warn) = (api, manifest, translate, warn);
 
-    private string T(string key, string fallback) => _translate("gmcm.fallback." + key, fallback);
+    private string T(string key, string fallback, object? tokens = null) => _translate("gmcm.fallback." + key, fallback, tokens);
     private static string Join(string? existing, string hint)
         => string.IsNullOrWhiteSpace(existing) ? hint : $"{existing}\n{hint}";
 
@@ -168,7 +168,9 @@ internal sealed class NativeGmcmFallback
         {
             if (!Available()) return Join(tooltip?.Invoke(), T("empty", "No choices available. Reopen the menu after the catalog changes."));
             var bound = max();
-            var hint = string.Format(CultureInfo.InvariantCulture, T("index", "Enter an index from 0 to {0}. Invalid input is ignored."), bound);
+            const string fallback = "Enter an index from 0 to {{maxIndex}}. Invalid input is ignored.";
+            var maxIndex = bound.ToString(CultureInfo.InvariantCulture);
+            var hint = T("index", fallback, new { maxIndex }).Replace("{{maxIndex}}", maxIndex);
             if (shown is uint selected && selected <= bound && label?.Invoke(selected) is string description)
                 hint = Join(hint, description);
             return Join(tooltip?.Invoke(), hint);

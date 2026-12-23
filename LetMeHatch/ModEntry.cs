@@ -80,12 +80,13 @@ namespace LetMeHatch
             Config = config;
 
             LoggerHelper = new Logger(monitor, Config);
-            TranslationHelper = new I18TranslationHelper(helper);
+            TranslationHelper = new I18TranslationHelper(helper, monitor);
             AssetHandler = new ModAssetHandler(manifest.UniqueID, monitor);
         }
 
         private static void BindEvents(IModHelper helper, LmhCoordinator coordinator)
         {
+            helper.Events.Content.LocaleChanged += coordinator.OnLocaleChanged;
             helper.Events.GameLoop.DayStarted += coordinator.OnDayStarted;
             helper.Events.GameLoop.DayEnding += coordinator.OnDayEnding;
             helper.Events.GameLoop.GameLaunched += coordinator.OnGameLaunched;

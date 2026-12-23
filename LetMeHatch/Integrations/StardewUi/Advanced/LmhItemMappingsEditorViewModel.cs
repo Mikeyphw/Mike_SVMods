@@ -245,6 +245,28 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
         RebuildCurrentMappings();
     }
 
+    internal void RefreshLocaleLabels()
+    {
+        var latest = _loadCatalog();
+        _catalog = _catalog with
+        {
+            Groups = _catalog.Groups.Select(group =>
+            {
+                var fresh = latest.Groups.FirstOrDefault(candidate => candidate.CloneType == group.CloneType);
+                if (fresh is null) return group;
+                var labels = fresh.Mappings.ToDictionary(row => row.AnimalKey, row => row.DisplayName, StringComparer.OrdinalIgnoreCase);
+                return group with
+                {
+                    DisplayName = fresh.DisplayName,
+                    Mappings = group.Mappings.Select(row => labels.TryGetValue(row.AnimalKey, out var label)
+                        ? row with { DisplayName = label } : row).ToList()
+                };
+            }).ToList()
+        };
+        RebuildCurrentMappings();
+        OnPropertyChanged(nameof(CurrentMappings));
+    }
+
     internal void RefreshStalePreviews()
     {
         RebuildCurrentMappings();

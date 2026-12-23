@@ -84,7 +84,8 @@ internal sealed partial class RoosterCoordinator
             manifest: ModManifest,
             getConfig: () => Config,
             reset: ResetConfig,
-            save: SaveConfig
+            save: SaveConfig,
+            translation: _i18n
         );
 
         if (_gmcmHost is null)

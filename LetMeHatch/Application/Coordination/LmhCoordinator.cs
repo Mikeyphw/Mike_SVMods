@@ -137,6 +137,12 @@ public sealed partial class LmhCoordinator
         _invalidation.Request(AssetNames.Machines);
     }
 
+    public void OnLocaleChanged(object? sender, LocaleChangedEventArgs e)
+    {
+        _invalidation.Request(AssetNames.FarmAnimals);
+        _invalidation.Request(AssetNames.Objects);
+    }
+
     public void OnDayStarted(object? sender, DayStartedEventArgs e)
     {
         if (_assetManager is null)

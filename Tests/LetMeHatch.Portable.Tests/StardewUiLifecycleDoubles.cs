@@ -125,9 +125,15 @@ namespace StardewModdingAPI
 {
     public interface IManifest { }
     public enum SButton { None }
-    public enum LogLevel { Debug }
+    public enum LogLevel { Trace, Debug, Info, Warn, Error }
+    public interface IMonitor { void Log(string message, LogLevel level); }
     public interface IModRegistry { T? GetApi<T>(string modId) where T : class; }
-    public interface IModHelper { Events.FakeEvents Events { get; } }
+    public interface IModHelper
+    {
+        Events.FakeEvents Events { get; }
+        ITranslationHelper Translation => throw new NotSupportedException();
+        string DirectoryPath => throw new NotSupportedException();
+    }
     public static class Context
     {
         public static int ScreenId { get; set; }

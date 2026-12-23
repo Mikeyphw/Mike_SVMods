@@ -509,6 +509,26 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
     // Called before updates on the owning game screen. Rebind only if a borrowed
     // resource was disposed or the game's white pixel changed (e.g. device reset).
     // Do not reload the catalog/draft or evict an atlas that another view uses.
+    internal void RefreshLocaleLabels()
+    {
+        if (_disposed) return;
+        var fresh = _loadCatalog();
+        static IReadOnlyList<LmhColorOverrideRecord> Relabel(IReadOnlyList<LmhColorOverrideRecord> existing,
+            IReadOnlyList<LmhColorOverrideRecord> latest)
+        {
+            var labels = latest.ToDictionary(row => row.EggId, row => row.Label, StringComparer.OrdinalIgnoreCase);
+            return existing.Select(row => labels.TryGetValue(row.EggId, out var label)
+                ? row with { Label = label } : row).ToList();
+        }
+        _catalog = _catalog with
+        {
+            SourceEggs = Relabel(_catalog.SourceEggs, fresh.SourceEggs),
+            ClonedEggs = Relabel(_catalog.ClonedEggs, fresh.ClonedEggs)
+        };
+        RebuildLists();
+        OnPropertyChanged(nameof(PreviewLabel));
+    }
+
     internal void RefreshStalePreviews()
     {
         if (_disposed) return;

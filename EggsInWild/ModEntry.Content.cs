@@ -174,7 +174,7 @@ private void InstallHarmonyBootstrap()
     {
         var config = _config?.Get() ?? new ModConfig();
         var log = _contentLog ?? new SmapiLog(Monitor);
-        var i18n = new I18TranslationHelper(Helper);
+        var i18n = new I18TranslationHelper(Helper, Monitor);
         var configProvider = _config ?? new SmapiConfigProvider<ModConfig>(Helper, Monitor);
         var dataLoader = _contentDataLoader ?? new ConfiguredModDataLoader(new ModDataLoader(JsonFileReaderFactory.Create(Helper), log), configProvider, log);
         return new ContentContext(
@@ -205,6 +205,13 @@ private void InstallHarmonyBootstrap()
         // A game-cache reload starts at the unpatched file; do not mutate the cached image
         // or try to reconstruct the fern from an already patched sprite.
         foreach (var name in IncubatorRefreshPolicy.Targets(Constants.ModId, includeRules))
+            _contentPipeline.RequestInvalidate(name);
+    }
+
+    private void OnContentLocaleChanged(object? sender, StardewModdingAPI.Events.LocaleChangedEventArgs e)
+    {
+        if (_contentPipeline is null) return;
+        foreach (var name in new[] { "Data/FarmAnimals", "Data/Objects", "Data/Mail", "Data/Quests" })
             _contentPipeline.RequestInvalidate(name);
     }
 

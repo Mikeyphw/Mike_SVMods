@@ -78,9 +78,9 @@ public sealed class QuestEditor : AssetEditorBase<ContentContext>
 
                 quests[questId] = CreateQuestString(
                     type: "ItemDelivery",
-                    title: T(context, "quest.NoteDelivery.titleWithAnimal", "{0}: {1}", baseTitle, ResolveFarmAnimalDisplayName(animalKey)),
-                    details: T(context, "quest.NoteDelivery.detailsWithAnimal", "{0}: {1}.", baseDetails, ResolveFarmAnimalDisplayName(animalKey)),
-                    hint: T(context, "quest.NoteDelivery.hintWithAnimal", "{0}: {1}.", baseHint, ResolveFarmAnimalDisplayName(animalKey)),
+                    title: T(context, "quest.NoteDelivery.titleWithAnimal", "{{text}}: {{animal}}", new { text = baseTitle, animal = ResolveFarmAnimalDisplayName(animalKey) }),
+                    details: T(context, "quest.NoteDelivery.detailsWithAnimal", "{{text}}: {{animal}}.", new { text = baseDetails, animal = ResolveFarmAnimalDisplayName(animalKey) }),
+                    hint: T(context, "quest.NoteDelivery.hintWithAnimal", "{{text}}: {{animal}}.", new { text = baseHint, animal = ResolveFarmAnimalDisplayName(animalKey) }),
                     solution: $"Marnie {noteId}",
                     gold: 0,
                     cancellable: false,
@@ -175,17 +175,8 @@ private static string CreateQuestString(
         return animalId;
     }
 
-    private static string T(ContentContext context, string key, string fallback, params object[] tokens)
-    {
-        var translated = tokens.Length == 0
-            ? context.I18n.GetString(key)
-            : context.I18n.GetString(key, tokens);
-
-        if (!string.IsNullOrWhiteSpace(translated) && !string.Equals(translated, key, StringComparison.OrdinalIgnoreCase))
-            return translated;
-
-        return tokens.Length == 0 ? fallback : string.Format(fallback, tokens);
-    }
+    private static string T(ContentContext context, string key, string fallback, object? tokens = null)
+        => context.I18n.GetOrDefault(key, fallback, tokens);
 
     private static string TranslateOrFallback(ContentContext context, string key, string fallback)
         => T(context, key, fallback);

@@ -118,7 +118,8 @@ class B11Localization(unittest.TestCase):
         self.assertIn("read-only", method)
         lookup = source.split("public bool TryGet(", 1)[1].split("#endregion", 1)[0]
         self.assertNotIn("_cache[key] = string.Empty", lookup)
-        self.assertIn("TryGet(key, out var result) ? result : defaultValue", source)
+        self.assertIn("translation.HasValue()", source)
+        self.assertNotIn("_cache", source)
 
     def test_consumer_example_uses_real_asset_and_tick_scheduler(self):
         example = ROOT / "examples/StardewUiConsumer"

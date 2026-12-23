@@ -14,7 +14,7 @@ This folder provides a small layer on top of **Generic Mod Config Menu (GMCM)** 
 - `GmcmIntegration`
   - discovers GMCM + GMCMOptions safely
   - registers/unregisters/rebuilds
-  - auto-rebuilds on **locale change** (because `I18TranslationHelper` caches strings)
+  - auto-rebuilds on **locale change** (to rebuild captured labels; translation lookups themselves are live)
 - `GmcmConfigHost<TConfig>`
   - binds a config source (e.g. `SmapiConfigProvider<TConfig>`) to the layout DSL
   - recommended entrypoint for mods

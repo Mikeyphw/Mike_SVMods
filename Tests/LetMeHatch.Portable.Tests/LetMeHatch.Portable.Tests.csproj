@@ -85,5 +85,8 @@
     <Compile Include="../../LetMeHatch/Infrastructure/Content/Loaders/CloneObjectSpriteSource.cs" Link="LetMeHatch/Infrastructure/Content/Loaders/CloneObjectSpriteSource.cs" />
     <Compile Include="CloneSpriteParityTests.cs" Link="Tests/LetMeHatch.Portable.Tests/CloneSpriteParityTests.cs" />
     <Compile Include="GmcmWidgetSafetyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/GmcmWidgetSafetyTests.cs" />
+    <Compile Include="../../NestCore/Helpers/I18TranslationHelper.cs" Link="NestCore/Helpers/I18TranslationHelper.cs" />
+    <Compile Include="../../NestCore/Helpers/Logging/ILog.cs" Link="NestCore/Helpers/Logging/ILog.cs" />
+    <Compile Include="TranslationServiceTests.cs" Link="Tests/LetMeHatch.Portable.Tests/TranslationServiceTests.cs" />
   </ItemGroup>
 </Project>

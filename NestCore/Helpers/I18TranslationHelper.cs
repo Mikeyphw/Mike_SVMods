@@ -1,8 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using StardewModdingAPI;
@@ -10,29 +14,28 @@ using Mikew.NestCore.Helpers.Logging;
 
 namespace Mikew.NestCore.Helpers
 {
-    /// <summary>
-    /// Enhanced translation helper with caching, thread safety, and convenience methods.
-    /// </summary>
-    public class I18TranslationHelper
+    /// <summary>Live SMAPI translations with explicit named tokens and read-only diagnostics.</summary>
+    public sealed class I18TranslationHelper
     {
         public sealed record MissingValueEntry(string Key, string Issue);
-
-        public sealed record ModI18nMissingValueReport(
-            string ModName,
-            string UniqueId,
-            string ModDirectory,
+        public sealed record ModI18nMissingValueReport(string ModName, string UniqueId, string ModDirectory,
             IReadOnlyList<MissingValueEntry> MissingValues);
 
-        private readonly IModHelper _helper;
-        private readonly ConcurrentDictionary<string, string> _cache = new();
-        private readonly ConcurrentDictionary<string, string> _usedKeys = new(StringComparer.OrdinalIgnoreCase);
-        private readonly ConcurrentDictionary<string, int> _pluralCounts = new();
-        private const string EnI18n = "i18n/default.json";
+        private sealed class Observations
+        {
+            internal readonly ConcurrentDictionary<string, byte> Keys = new(StringComparer.OrdinalIgnoreCase);
+            internal readonly HashSet<string> Warnings = new(StringComparer.OrdinalIgnoreCase);
+            internal string? Locale;
+        }
 
-        // Regex to find {0}, {1}, etc. placeholders
-        private static readonly Regex TokenPattern = new(@"\{(\d+)\}", RegexOptions.Compiled);
-        // Regex to find {{key}} nested keys
-        private static readonly Regex NestedKeyPattern = new(@"\{\{(\w+)\}\}", RegexOptions.Compiled);
+        private static readonly ConditionalWeakTable<IModHelper, Observations> States = new();
+        private static readonly Regex NamedToken = new(@"\{\{([ \w.\-]+)\}\}", RegexOptions.Compiled);
+        private static readonly Regex PositionalToken = new(@"(?<!\{)\{\d+(?:[, :][^{}]*)?\}(?!\})", RegexOptions.Compiled);
+        private readonly IModHelper _helper;
+        private readonly IMonitor _monitor;
+        private readonly Observations _state;
+        private readonly string _prefix;
+
         // Regexes for static GMCM ids in code (cross-mod i18n scan).
         private static readonly Regex GmcmOptionIdPattern = new(@"optionId\s*:\s*""([^""]+)""|\.Action\(\s*""([^""]+)""", RegexOptions.Compiled);
         private static readonly Regex GmcmElementPattern = new(@"\.(Page|Link|Section|SubHeader|Paragraph)\(\s*""([^""]+)""", RegexOptions.Compiled);
@@ -41,420 +44,194 @@ namespace Mikew.NestCore.Helpers
         private static readonly Regex QuotedIdPattern = new(@"""([^""]+)""", RegexOptions.Compiled);
         private static readonly Regex CommentOrStringPattern = new(@"//[^\n]*|/\*[\s\S]*?\*/|""(?:\\.|[^""\\])*""", RegexOptions.Compiled);
 
-        // Current prefix for fluent API
-        private string _currentPrefix = string.Empty;
+        public I18TranslationHelper(IModHelper helper, IMonitor monitor)
+            : this(helper, monitor, string.Empty) { }
 
-        /// <summary>
-        /// Creates a new translation helper.
-        /// </summary>
-        /// <param name="modHelper">The mod helper instance.</param>
-        public I18TranslationHelper(IModHelper modHelper)
+        private I18TranslationHelper(IModHelper helper, IMonitor monitor, string prefix)
         {
-            _helper = modHelper;
+            _helper = helper ?? throw new ArgumentNullException(nameof(helper));
+            _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
+            _state = States.GetValue(helper, _ => new Observations());
+            _prefix = prefix;
         }
+
+        public I18TranslationHelper WithPrefix(string prefix)
+            => new(_helper, _monitor, _prefix + prefix);
 
         #region Core Methods
 
-        /// <summary>
-        /// Gets a translation by key (original method, returns SMAPI Translation).
-        /// </summary>
-        public Translation Get(string key)
+        public string GetString(string key, object? tokens = null)
+            => Resolve(key, null, tokens, warnMissing: true, out _);
+
+        public string GetOrDefault(string key, string fallback, object? tokens = null)
+            => Resolve(key, fallback, tokens, warnMissing: false, out _);
+
+        public bool TryGet(string key, out string result, object? tokens = null)
         {
-            RecordKey(key);
-            return _helper.Translation.Get(key);
+            result = Resolve(key, string.Empty, tokens, warnMissing: false, out var found);
+            return found;
         }
 
-        /// <summary>
-        /// Gets a translation by key with named tokens.
-        /// </summary>
-        public Translation Get(string key, object? tokens)
-        {
-            RecordKey(key);
-            return _helper.Translation.Get(key, tokens);
-        }
+        /// <summary>Explicit two-form selection only; callers choose translator-owned keys.</summary>
+        public string GetPlural(string singularKey, string pluralKey, int count)
+            => GetString(count == 1 ? singularKey : pluralKey, new { count });
 
-        /// <summary>
-        /// Gets a translation as a string.
-        /// </summary>
-        /// <param name="key">The translation key.</param>
-        /// <returns>The translated string or a missing key placeholder.</returns>
-        public string GetString(string key)
+        private string Resolve(string key, string? fallback, object? tokens, bool warnMissing, out bool found)
         {
-            RecordKey(key);
-            
-            if (_cache.TryGetValue(key, out var cached))
-                return cached;
-
+            found = false;
+            if (string.IsNullOrWhiteSpace(key))
+                return fallback ?? string.Empty;
+            key = _prefix + key;
+            _state.Keys.TryAdd(key, 0);
             var translation = _helper.Translation.Get(key);
-            var result = translation.ToString();
-            
-            // Cache the result
-            if (!IsMissingKey(result, key))
-                _cache[key] = result;
-            return result;
+            var raw = translation.ToString();
+            found = translation.HasValue() && !string.IsNullOrWhiteSpace(raw);
+            if (!found && warnMissing)
+                Warn(key, "missing or empty translation");
+            var template = found ? raw : fallback ?? raw;
+            var values = NormalizeTokens(tokens, key);
+            var expected = NamedToken.Matches(template).Cast<Match>()
+                .Select(m => m.Groups[1].Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var name in expected)
+                if (!values.ContainsKey(name)) Warn(key, $"missing named token '{name}'");
+            foreach (var name in values.Keys)
+                if (!expected.Contains(name)) Warn(key, $"extra named token '{name}'");
+            if (PositionalToken.IsMatch(template))
+                Warn(key, "legacy positional format; use GetLegacyOrDefault or migrate the translation to named tokens");
+            // SMAPI owns locale resolution and substitution for actual translations.
+            return found
+                ? translation.Tokens(values).ToString()
+                : NamedToken.Replace(template, m => values.TryGetValue(m.Groups[1].Value.Trim(), out var value)
+                    ? value ?? string.Empty : m.Value);
         }
 
-        /// <summary>
-        /// Gets a translation with token interpolation.
-        /// </summary>
-        /// <param name="key">The translation key.</param>
-        /// <param name="tokens">Token values to interpolate.</param>
-        /// <returns>The translated string with tokens replaced.</returns>
-        public string GetString(string key, params object[] tokens)
+        private Dictionary<string, string?> NormalizeTokens(object? tokens, string key)
         {
-            var baseString = GetString(key);
-            
-            // Validate token count
-            ValidateTokens(key, tokens);
-            
-            // Replace tokens
-            return tokens.Length > 0 
-                ? string.Format(baseString, tokens) 
-                : baseString;
-        }
-
-        /// <summary>
-        /// Gets a translation with named token interpolation.
-        /// </summary>
-        public string GetString(string key, object? tokens)
-        {
-            RecordKey(key);
-            var translation = _helper.Translation.Get(key, tokens);
-            return translation.ToString();
-        }
-
-        /// <summary>
-        /// Gets a translation or returns a default value if missing.
-        /// </summary>
-        /// <param name="key">The translation key.</param>
-        /// <param name="defaultValue">The default value to return if key is missing.</param>
-        /// <returns>The translated string or default value.</returns>
-        public string GetOrDefault(string key, string defaultValue)
-        {
-            return TryGet(key, out var result) ? result : defaultValue;
-        }
-
-        /// <summary>
-        /// Gets a translation or returns empty string if missing.
-        /// </summary>
-        /// <param name="key">The translation key.</param>
-        /// <returns>The translated string or empty.</returns>
-        public string GetOrEmpty(string key)
-        {
-            return GetOrDefault(key, string.Empty);
-        }
-
-        /// <summary>
-        /// Tries to get a translation safely.
-        /// </summary>
-        /// <param name="key">The translation key.</param>
-        /// <param name="result">The result if found.</param>
-        /// <returns>True if the key exists and was retrieved.</returns>
-        public bool TryGet(string key, out string result)
-        {
-            if (string.IsNullOrEmpty(key))
+            var values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            void Add(string name, object? value)
             {
-                result = string.Empty;
-                return false;
+                name = name.Trim();
+                if (name.Length == 0 || !values.TryAdd(name, value?.ToString()))
+                    Warn(key, $"invalid or duplicate named token '{name}'");
             }
 
-            RecordKey(key);
-            
-            if (_cache.TryGetValue(key, out var cached) && cached is not null)
+            try
             {
-                result = cached;
+                if (tokens is IDictionary dictionary)
+                {
+                    foreach (DictionaryEntry pair in dictionary)
+                        if (pair.Key is string name) Add(name, pair.Value);
+                        else Warn(key, "named token dictionary requires string keys");
+                }
+                else if (tokens is not null)
+                {
+                    var type = tokens.GetType();
+                    if (type.IsPrimitive || type.IsEnum || tokens is string || tokens is IEnumerable)
+                        Warn(key, "named tokens require an object with public members or a dictionary");
+                    else
+                    {
+                        foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
+                            if (property.CanRead && property.GetIndexParameters().Length == 0)
+                                Add(property.Name, property.GetValue(tokens));
+                        foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public))
+                            Add(field.Name, field.GetValue(tokens));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Warn(key, $"could not read named tokens ({ex.GetType().Name})");
+            }
+            return values;
+        }
+
+        /// <summary>Explicit legacy composite formatting; never interpret named SMAPI tokens as composite braces.</summary>
+        public string GetLegacyOrDefault(string key, string fallback, params object[] arguments)
+        {
+            key = _prefix + key;
+            _state.Keys.TryAdd(key, 0);
+            var translation = _helper.Translation.Get(key);
+            var raw = translation.ToString();
+            if (translation.HasValue() && !string.IsNullOrWhiteSpace(raw)
+                && TryFormatLegacy(raw, arguments, out var formatted))
+                return formatted;
+            if (translation.HasValue()) Warn(key, "invalid legacy positional format or argument count");
+            if (TryFormatLegacy(fallback, arguments, out var safe)) return safe;
+            Warn(key, "invalid legacy fallback format or argument count");
+            return fallback;
+        }
+
+        public static bool TryFormatLegacy(string template, object[] arguments, out string result)
+        {
+            result = template;
+            if (NamedToken.IsMatch(template)) return false;
+            try
+            {
+                var indices = PositionalToken.Matches(template).Cast<Match>()
+                    .Select(m => Regex.Match(m.Value, @"\d+").Value)
+                    .Select(int.Parse).ToHashSet();
+                if (indices.Count != arguments.Length || indices.Any(i => i >= arguments.Length)) return false;
+                result = string.Format(CultureInfo.CurrentCulture, template, arguments);
                 return true;
             }
-
-            var translation = _helper.Translation.Get(key);
-            result = translation.ToString();
-            
-            if (IsMissingKey(result, key))
+            catch (Exception ex) when (ex is FormatException or OverflowException or ArgumentException)
             {
-                result = string.Empty;
                 return false;
             }
-            
-            _cache[key] = result;
-            return true;
         }
 
-        #endregion
-
-        #region Batch Operations
-
-        /// <summary>
-        /// Gets multiple translations at once.
-        /// </summary>
-        /// <param name="keys">The translation keys.</param>
-        /// <returns>Dictionary of key to translated string.</returns>
-        public Dictionary<string, string> GetMany(params string[] keys)
+        private void Warn(string key, string issue)
         {
-            var result = new Dictionary<string, string>();
-            
-            foreach (var key in keys)
+            var locale = _helper.Translation.Locale;
+            lock (_state.Warnings)
             {
-                result[key] = GetString(key);
+                if (!string.Equals(_state.Locale, locale, StringComparison.OrdinalIgnoreCase))
+                {
+                    _state.Locale = locale;
+                    _state.Warnings.Clear();
+                }
+                if (_state.Warnings.Count >= 512 || !_state.Warnings.Add(key + "\n" + issue))
+                    return;
             }
-            
-            return result;
+            _monitor.Log($"i18n [{locale}] {key}: {issue}", LogLevel.Warn);
         }
 
-        /// <summary>
-        /// Gets multiple translations with fallback defaults.
-        /// </summary>
-        /// <param name="defaults">Dictionary of key to default value.</param>
-        /// <returns>Dictionary of key to translated string (or default).</returns>
-        public Dictionary<string, string> GetManyOrDefaults(Dictionary<string, string> defaults)
-        {
-            var result = new Dictionary<string, string>();
-            
-            foreach (var (key, defaultValue) in defaults)
-            {
-                result[key] = GetOrDefault(key, defaultValue);
-            }
-            
-            return result;
-        }
-
-        #endregion
-
-        #region Pluralization
-
-        /// <summary>
-        /// Gets a translation with pluralization support.
-        /// Uses {count} token for the number.
-        /// </summary>
-        /// <param name="key">The translation key (singular form).</param>
-        /// <param name="count">The count to determine singular/plural.</param>
-        /// <param name="pluralSuffix">The suffix to append for plural form (default: "s").</param>
-        /// <returns>The appropriately pluralized translation.</returns>
-        public string GetPlural(string key, int count, string pluralSuffix = "s")
-        {
-            // Record usage for cleanup
-            _pluralCounts.AddOrUpdate(key, count, (_, old) => old + count);
-
-            if (count == 1)
-            {
-                return GetString(key);
-            }
-
-            // Try plural form first, fallback to singular + suffix
-            var pluralKey = key + pluralSuffix;
-            return TryGet(pluralKey, out var plural) ? plural : GetString(key) + pluralSuffix;
-        }
-
-        /// <summary>
-        /// Gets a translation with count interpolated.
-        /// </summary>
-        /// <param name="key">The translation key.</param>
-        /// <param name="count">The count value.</param>
-        /// <returns>The translation with count replaced.</returns>
-        public string GetWithCount(string key, int count)
-        {
-            return GetString(key, count);
-        }
-
-        #endregion
-
-        #region Fluent API - Prefix Support
-
-        /// <summary>
-        /// Creates a new helper with a prefix applied to all keys.
-        /// </summary>
-        /// <param name="prefix">The prefix to prepend to keys.</param>
-        /// <returns>A new helper instance with the prefix.</returns>
-        /// <example>
-        /// var obj = helper.WithPrefix("object.");
-        /// obj.Get("name"); // equivalent to helper.Get("object.name")
-        /// </example>
-        public I18TranslationHelper WithPrefix(string prefix)
-        {
-            var prefixed = new I18TranslationHelper(_helper)
-            {
-                _currentPrefix = _currentPrefix + prefix
-            };
-            return prefixed;
-        }
-
-        /// <summary>
-        /// Gets a translation with the current prefix applied.
-        /// </summary>
-        public string Get(string key, bool usePrefix = true)
-        {
-            var fullKey = usePrefix && !string.IsNullOrEmpty(_currentPrefix) 
-                ? _currentPrefix + key 
-                : key;
-            return GetString(fullKey);
-        }
-
-        #endregion
-
-        #region Dictionary-Style Access
-
-        /// <summary>
-        /// Dictionary-style access to translations.
-        /// </summary>
-        /// <param name="key">The translation key.</param>
-        /// <returns>The translated string.</returns>
-        public string this[string key] => GetString(key);
-
-        /// <summary>
-        /// Dictionary-style access with default value.
-        /// </summary>
-        /// <param name="key">The translation key.</param>
-        /// <param name="defaultValue">Default value if key is missing.</param>
-        /// <returns>The translated string or default.</returns>
-        public string this[string key, string defaultValue] => GetOrDefault(key, defaultValue);
-
-        #endregion
-
-        #region Utility Methods
-
-        /// <summary>
-        /// Clears the translation cache.
-        /// </summary>
-        public void ClearCache()
-        {
-            _cache.Clear();
-        }
-
-        /// <summary>
-        /// Gets all keys that have been used.
-        /// </summary>
-        /// <returns>List of used translation keys.</returns>
-        public IReadOnlyList<string> GetUsedKeys()
-        {
-            return _usedKeys.Keys.ToList();
-        }
-
-        /// <summary>
-        /// Checks if a key has been used.
-        /// </summary>
-        /// <param name="key">The key to check.</param>
-        /// <returns>True if the key has been used.</returns>
-        public bool HasBeenUsed(string key)
-        {
-            return _usedKeys.ContainsKey(key);
-        }
-
-        /// <summary>
-        /// Validates that token count matches placeholders in translation.
-        /// </summary>
-        private void ValidateTokens(string key, object[] tokens)
-        {
-            if (tokens.Length == 0)
-                return;
-
-            // Get the raw translation to check placeholder count
-            var raw = _helper.Translation.Get(key).ToString();
-            var matches = TokenPattern.Matches(raw);
-            var maxPlaceholder = 0;
-
-            foreach (Match match in matches)
-            {
-                var index = int.Parse(match.Groups[1].Value);
-                maxPlaceholder = Math.Max(maxPlaceholder, index);
-            }
-
-            // Warn if mismatch (0-indexed vs count)
-            if (maxPlaceholder >= tokens.Length)
-            {
-                // Could log warning here if monitor is available
-                // For now, just ensure we don't crash
-            }
-        }
-
-        /// <summary>
-        /// Checks if a result indicates a missing key.
-        /// </summary>
-        private bool IsMissingKey(string result, string key)
-        {
-            // SMAPI returns the key itself when not found
-            // Also check for common missing key patterns
-            return result == key || 
-                   result.StartsWith("[MISSING:", StringComparison.Ordinal) ||
-                   result.StartsWith("(no translation:", StringComparison.OrdinalIgnoreCase) ||
-                   string.IsNullOrWhiteSpace(result);
-        }
-
-        /// <summary>
-        /// Records a key as being used.
-        /// </summary>
-        private void RecordKey(string key)
-        {
-            if (!string.IsNullOrEmpty(key))
-            {
-                _usedKeys[key] = key;
-            }
-        }
+        public IReadOnlyList<string> GetUsedKeys() => _state.Keys.Keys.ToList();
 
         #endregion
 
         #region i18n File Management
 
-        /// <summary>
-        /// Reports missing observed keys without modifying translation files.
-        /// A key not observed in the current session is not necessarily unused.
-        /// </summary>
+        /// <summary>Read-only audit; an unobserved key is not necessarily unused.</summary>
         public void Checki18nKeys(ILog log, bool verbose = false)
         {
-            var i18nJson = ReadJson();
-            var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in i18nJson)
+            var directory = Path.Combine(_helper.DirectoryPath, "i18n");
+            var defaultPath = Path.Combine(directory, "default.json");
+            var defaults = TryReadI18nMap(defaultPath, out var issues);
+            if (!File.Exists(defaultPath))
+                log.Log("Missing default locale file.", LogLevel.Warn);
+            foreach (var issue in issues)
+                log.Log($"{issue.Key}: {issue.Issue}", LogLevel.Warn);
+            var locale = _helper.Translation.Locale;
+            var localePath = Path.Combine(directory, locale + ".json");
+            var local = TryReadI18nMap(localePath, out var localIssues);
+            foreach (var issue in localIssues)
+                log.Log($"{issue.Key}: {issue.Issue}", LogLevel.Warn);
+            var missing = 0;
+            foreach (var key in _state.Keys.Keys.OrderBy(key => key, StringComparer.OrdinalIgnoreCase))
             {
-                if (!keys.TryAdd(entry.Key, entry.Value))
-                    log.Log($"Duplicate observed i18n default key: {entry.Key}", LogLevel.Warn);
+                if (!defaults.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))
+                {
+                    missing++;
+                    log.Log($"Missing or empty observed i18n key in default.json: {key}", LogLevel.Warn);
+                }
+                if (!string.Equals(locale, "en", StringComparison.OrdinalIgnoreCase)
+                    && (!local.TryGetValue(key, out var localized) || string.IsNullOrWhiteSpace(localized)))
+                    log.Log($"Missing or empty in exact locale '{locale}': {key}; SMAPI locale-chain value available: {_helper.Translation.Get(key).HasValue()}", LogLevel.Debug);
             }
-            var missing = _usedKeys.Values
-                .Where(key => !keys.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))
-                .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            foreach (var key in missing)
-                log.Log($"Missing or empty observed i18n key: {key}", LogLevel.Warn);
-
             if (verbose)
-                log.Log($"Observed {_usedKeys.Count} translation keys; {keys.Count} default keys present.", LogLevel.Info);
-            log.Log($"i18n audit: {missing.Count} missing or empty observed keys (read-only).", LogLevel.Info);
-        }
-
-        private Dictionary<string, string> ReadJson()
-            => _helper.Data.ReadJsonFile<Dictionary<string, string>>(EnI18n) ?? new();
-
-        #endregion
-
-        #region Debug Helpers
-
-        /// <summary>
-        /// Gets a translation with debug wrapper if missing.
-        /// Wraps missing keys in [KEY_NAME] for visual identification.
-        /// </summary>
-        /// <param name="key">The translation key.</param>
-        /// <returns>Translated string or debug wrapper.</returns>
-        public string GetWithDebug(string key)
-        {
-            return TryGet(key, out var result) ? result : $"[MISSING: {key}]";
-        }
-
-        /// <summary>
-        /// Gets all translations, marking missing ones.
-        /// </summary>
-        /// <returns>Dictionary with debug info.</returns>
-        public Dictionary<string, (string Value, bool IsMissing)> GetAllWithDebug()
-        {
-            var result = new Dictionary<string, (string, bool)>();
-            var i18nJson = ReadJson();
-            
-            foreach (var key in _usedKeys.Values)
-            {
-                var value = GetString(key);
-                var isMissing = !i18nJson.Any(kvp => string.Equals(kvp.Key, key, StringComparison.OrdinalIgnoreCase)
-                    && !string.IsNullOrWhiteSpace(kvp.Value));
-                result[key] = (value, isMissing);
-            }
-            
-            return result;
+                log.Log($"Observed {_state.Keys.Count} translation keys; {defaults.Count} default keys present.", LogLevel.Info);
+            log.Log($"i18n audit: {missing} missing or empty observed keys (read-only).", LogLevel.Info);
         }
 
         #endregion
@@ -617,9 +394,10 @@ namespace Mikew.NestCore.Helpers
                     return map;
                 }
 
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var prop in doc.RootElement.EnumerateObject())
                 {
-                    if (map.ContainsKey(prop.Name))
+                    if (!seen.Add(prop.Name))
                         issues.Add(new MissingValueEntry(prop.Name, $"duplicate key in {fileName}"));
 
                     if (prop.Value.ValueKind == JsonValueKind.String)

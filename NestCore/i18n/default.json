@@ -11,7 +11,7 @@
   "gmcm.fallback.rgb": "Enter #RRGGBB (six hexadecimal digits). Existing alpha is retained; invalid input is ignored.",
   "gmcm.fallback.invalidChoice": "Selection no longer available; previous value retained.",
   "gmcm.fallback.keep": "Keep current selection",
-  "gmcm.fallback.index": "Enter an index from 0 to {0}. Invalid input is ignored.",
+  "gmcm.fallback.index": "Enter an index from 0 to {{maxIndex}}. Invalid input is ignored.",
   "gmcm.fallback.refresh": "Reopen this menu to refresh the text and layout.",
   "gmcm.action.unavailable": "Action unavailable with this GMCM version.",
   "gmcm.editor.closeFirst": "Set the editor keybind, save or cancel your GMCM changes, close all menus, then press the keybind in a loaded save.",
@@ -41,5 +41,5 @@
     "config.page.logging.roostercontrol.name": "Logging: RoosterControl",
     "config.page.logging.we.description": "EggsInWild log levels by category.",
     "config.page.logging.we.name": "Logging: EggsInWild",
-    "config.paragraph.page_id.text": "Page ID: {0}"
+    "config.paragraph.page_id.text": "Page ID: {{pageTitle}}"
 }

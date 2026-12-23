@@ -18,7 +18,6 @@ public sealed class GmcmIntegration : IDisposable
 {
     private readonly IModHelper _helper;
     private readonly IManifest _manifest;
-    private readonly I18TranslationHelper _i18n;
 
     private sealed record Definition(Action Reset, Action Save, Action<IGMCMOptionsHelper> Build, bool TitleOnly);
     private sealed record Request(Func<Definition> Prepare, bool Force, bool Locale, Func<bool>? Ready, int ReadyTicks);
@@ -51,7 +50,6 @@ public sealed class GmcmIntegration : IDisposable
     {
         _helper = helper;
         _manifest = manifest;
-        _i18n = i18n;
 
         _helper.Events.GameLoop.SaveLoaded += OnSessionChanged;
         _helper.Events.GameLoop.ReturnedToTitle += OnSessionChanged;
@@ -70,7 +68,7 @@ public sealed class GmcmIntegration : IDisposable
     public static GmcmIntegration? TryCreate(
         IModHelper helper,
         IManifest manifest,
-        I18TranslationHelper? translation = null,
+        I18TranslationHelper translation,
         string gmcmModId = "spacechase0.GenericModConfigMenu",
         string gmcmOptionsModId = "jltaylor-us.GMCMOptions")
     {
@@ -82,7 +80,7 @@ public sealed class GmcmIntegration : IDisposable
         var optionsDiscovery = new OptionalApiDiscovery($"{manifest.UniqueID}/{gmcmOptionsModId}",
             message => ModEntry.MonitorInstance?.Log(message, LogLevel.Debug));
         var extra = GmcmOptionsBindings.Discover(helper.ModRegistry, gmcmOptionsModId, optionsDiscovery);
-        return new GmcmIntegration(helper, manifest, translation ?? new I18TranslationHelper(helper), gmcm, extra);
+        return new GmcmIntegration(helper, manifest, translation, gmcm, extra);
     }
 
     /// <summary>Read-only capture of the publicly reported GMCM page and actual root/leaf.
@@ -269,7 +267,6 @@ public sealed class GmcmIntegration : IDisposable
 
     private void OnLocaleChanged(object? sender, LocaleChangedEventArgs e)
     {
-        _i18n.ClearCache();
         // A queued session-specific rebuild already uses the new locale.
         if (_pending is null && _lastRequest is not null && !_registration.IsUncertain)
             Schedule(_lastRequest with { Force = true });

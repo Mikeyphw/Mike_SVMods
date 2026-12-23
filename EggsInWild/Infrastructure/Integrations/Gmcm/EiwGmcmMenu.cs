@@ -238,9 +238,8 @@ public sealed class EiwGmcmMenu
         return ModEntry.Translate(
             i18n,
             "config.animalProgression.entry.tooltip",
-            $"Gate this animal behind Animal Notes progression. Default: {defaultState}. Key: {animalId}.",
-            defaultState,
-            animalId);
+            "Gate this animal behind Animal Notes progression. Default: {{defaultState}}. Key: {{animalId}}.",
+            new { defaultState, animalId });
     }
 
 #if WEGG_DEV

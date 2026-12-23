@@ -208,8 +208,8 @@ namespace LetMeHatch.Cloning
             var clonedEggData = new ObjectData
             {
                 Name = fertilizedEggID,
-                DisplayName = $"{TranslationHelper.Get("fertilizedEgg.name")}: {animalKey}",
-                Description = TranslationHelper.Get("fertilizedEgg.description"),
+                DisplayName = $"{TranslationHelper.GetString("fertilizedEgg.name")}: {animalKey}",
+                Description = TranslationHelper.GetString("fertilizedEgg.description"),
                 Type = "BasicType",
                 Category = StardewValley.Object.EggCategory,
                 Price = originalEggData.Price * FertilizedPriceMultiplier,

@@ -97,7 +97,7 @@ public sealed class MailEditor : AssetEditorBase<ContentContext>
             key: "mail.animalAvailable.banner",
             fallback: "**New Animal Available:**");
 
-        var title = T(context, "mail.animalAvailable.title", "{0} Available", animalName);
+        var title = T(context, "mail.animalAvailable.title", "{{animal}} Available", new { animal = animalName });
 
         return $"{body}^^{banner} {animalName}**[#]{title}";
     }
@@ -152,32 +152,9 @@ public sealed class MailEditor : AssetEditorBase<ContentContext>
         return animalId;
     }
 
-    private static string T(ContentContext context, string key, string fallback, params object[] tokens)
-    {
-        var translated = tokens.Length == 0
-            ? context.I18n.GetString(key)
-            : context.I18n.GetString(key, tokens);
+    private static string T(ContentContext context, string key, string fallback, object? tokens = null)
+        => context.I18n.GetOrDefault(key, fallback, tokens);
 
-        if (!string.IsNullOrWhiteSpace(translated) && !string.Equals(translated, key, StringComparison.OrdinalIgnoreCase))
-            return translated;
-
-        return tokens.Length == 0 ? fallback : string.Format(fallback, tokens);
-    }
-
-    private static string TAny(ContentContext context, IEnumerable<string> keys, string fallback, params object[] tokens)
-    {
-        foreach (var k in keys)
-        {
-            var translated = tokens.Length == 0
-                ? context.I18n.GetString(k)
-                : context.I18n.GetString(k, tokens);
-
-            if (!string.IsNullOrWhiteSpace(translated) && !string.Equals(translated, k, StringComparison.OrdinalIgnoreCase))
-                return translated;
-        }
-
-        return tokens.Length == 0 ? fallback : string.Format(fallback, tokens);
-    }
 
 
 private static string TranslateOrFallback(ContentContext context, string key, string fallback)

@@ -30,7 +30,7 @@ public sealed class IGMCMOptionsHelper
         => ModEntry.Context?.Translation.GetOrDefault(key, fallback) ?? fallback;
     private static void WidgetWarning(string message) => ModEntry.MonitorInstance?.Log(message, LogLevel.Warn);
     private NativeGmcmFallback? NativeFallback => _gmcm is null ? null : new(_gmcm, _manifest,
-        (key, fallback) => ModEntry.Context?.Translation.GetOrDefault(key, fallback) ?? fallback,
+        (key, fallback, tokens) => ModEntry.Context?.Translation.GetOrDefault(key, fallback, tokens) ?? fallback,
         message => ModEntry.MonitorInstance?.Log(message, LogLevel.Warn));
     private readonly IGmcmCoreApi? _gmcm;
     private readonly GmcmApiBindings _apis;
@@ -467,7 +467,7 @@ private Func<string> GetName(string optionName)
 
         if (!_apis.HasComplex || !SupportsCurrentMenu)
         {
-            _gmcm.AddParagraph(_manifest, () => $"{GetName(optionName)()} — {(ModEntry.HelperInstance?.Translation.Get("gmcm.action.unavailable").ToString() ?? "Action unavailable with this GMCM version.")}");
+            _gmcm.AddParagraph(_manifest, () => $"{GetName(optionName)()} — {(WidgetText("gmcm.action.unavailable", "Action unavailable with this GMCM version."))}");
             return;
         }
         var control = new GmcmActionControl(_actionHelper, _manifest, _apis, _actionPage,
@@ -540,7 +540,7 @@ public void AddSectionTitle(string sectionName, bool tooltip = false)
         _gmcm?.AddPage(_manifest, pageTitle, GetPageTitle(pageTitle));
         _actionPage = pageTitle;
         if (printID)
-            _gmcm?.AddParagraph(_manifest, () => string.Format(_i18n.GetString("config.paragraph.page_id.text"), pageTitle));
+            _gmcm?.AddParagraph(_manifest, () => _i18n.GetString("config.paragraph.page_id.text", new { pageTitle }));
     }
 
     public void AddPage(string pageId, Func<string>? pageTitle = null, bool printID = false)

@@ -41,4 +41,4 @@ class NativeFallbackContracts(unittest.TestCase):
             values = json.loads(self.read(f"NestCore/i18n/{lang}.json"))
             for key in ("empty", "invalidColor", "rgba", "rgb", "invalidChoice", "keep", "index", "refresh"):
                 self.assertTrue(values[f"gmcm.fallback.{key}"])
-            self.assertIn("{0}", values["gmcm.fallback.index"])
+            self.assertIn("{{maxIndex}}", values["gmcm.fallback.index"])

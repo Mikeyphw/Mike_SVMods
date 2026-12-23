@@ -11,7 +11,7 @@ public sealed class NativeGmcmFallbackTests
     private readonly IGmcmCoreApi _api = DispatchProxy.Create<IGmcmCoreApi, OptionalApiTests.Recorder>();
     private readonly List<string> _warnings = new();
     private OptionalApiTests.Recorder Recorder => (OptionalApiTests.Recorder)(object)_api;
-    private NativeGmcmFallback Fallback => new(_api, new Api.FakeHelper(), (_, fallback) => fallback, _warnings.Add);
+    private NativeGmcmFallback Fallback => new(_api, new Api.FakeHelper(), (_, fallback, _) => fallback, _warnings.Add);
     private object?[] Args => Recorder.LastArguments!;
     private Func<string> Read => (Func<string>)Args[1]!;
     private Action<string> Write => (Action<string>)Args[2]!;

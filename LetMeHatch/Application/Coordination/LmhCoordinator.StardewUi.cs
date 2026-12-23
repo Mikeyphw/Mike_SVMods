@@ -79,7 +79,7 @@ public sealed partial class LmhCoordinator
                         menu.View(EditorHubViewFile);
                         LmhEditorHubViewModel? viewModel = null;
                         menu.Context(() => viewModel = CreateEditorHubViewModel());
-                        menu.OwnResources(context => (context as LmhEditorHubViewModel)?.AttachPreviewRefresh(_core.Helper.Events.GameLoop, () => _textureRefresh.Revision));
+                        menu.OwnResources(context => (context as LmhEditorHubViewModel)?.AttachPreviewRefresh(_core.Helper.Events.GameLoop, () => _textureRefresh.Revision, () => _core.Helper.Translation.Locale));
                         menu.ConfigureController(controller =>
                         {
                             controller.DimmingAmount = 0.45f;

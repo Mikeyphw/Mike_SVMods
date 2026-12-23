@@ -68,17 +68,14 @@ public sealed class ObjectsEditor : AssetEditorBase<ContentContext>
         var displayName = T(
             context,
             "object.wildEgg.displayName",
-            "{0} {1}{2}{3}",
-            region,
-            largePrefix,
-            magicPrefix,
-            baseName).Trim();
+            "{{region}} {{largePrefix}}{{magicPrefix}}{{baseName}}",
+            new { region, largePrefix, magicPrefix, baseName }).Trim();
 
         var description = T(
             context,
             "object.wildEgg.description",
-            "A mysterious wild egg found in the {0}.",
-            region);
+            "A mysterious wild egg found in the {{region}}.",
+            new { region });
 
         var eggTypeName = EggTypeNameForContextTag(def.Kind);
         var colorTag = def.Kind.IsMagic() ? "color_purple" : "color_white";
@@ -167,9 +164,8 @@ public sealed class ObjectsEditor : AssetEditorBase<ContentContext>
             DisplayName = T(
                 context,
                 "object.JunimoNote.displayName",
-                "{0}: {1}",
-                T(context, "object.JunimoNote.name", "Leafwhisper Note"),
-                ResolveFarmAnimalDisplayName(animalKey)),
+                "{{note}}: {{animal}}",
+                new { note = T(context, "object.JunimoNote.name", "Leafwhisper Note"), animal = ResolveFarmAnimalDisplayName(animalKey) }),
             Description = T(context, "object.JunimoNote.description", "A worn parchment, penned by the Junimos."),
             Type = "Basic",
             Category = 0,
@@ -291,17 +287,8 @@ public sealed class ObjectsEditor : AssetEditorBase<ContentContext>
         return animalId;
     }
 
-    private static string T(ContentContext context, string key, string fallback, params object[] tokens)
-    {
-        var translated = tokens.Length == 0
-            ? context.I18n.GetString(key)
-            : context.I18n.GetString(key, tokens);
-
-        if (!string.IsNullOrWhiteSpace(translated) && !string.Equals(translated, key, StringComparison.OrdinalIgnoreCase))
-            return translated;
-
-        return tokens.Length == 0 ? fallback : string.Format(fallback, tokens);
-    }
+    private static string T(ContentContext context, string key, string fallback, object? tokens = null)
+        => context.I18n.GetOrDefault(key, fallback, tokens);
 
     private static IReadOnlyList<EggDefinition> GetEggDefinitions(ContentContext context)
     {

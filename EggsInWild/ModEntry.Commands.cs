@@ -48,7 +48,7 @@ public sealed partial class ModEntry
             return;
 
         var log = new SmapiLog(Monitor);
-        var i18n = new I18TranslationHelper(helper);
+        var i18n = new I18TranslationHelper(helper, Monitor);
         var saveData = new SmapiSaveDataStore(helper, Monitor);
         var game = new GameStateReader();
         var world = new WorldLocations();
