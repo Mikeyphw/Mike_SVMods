@@ -35,7 +35,7 @@ Contract:
         <lane layout="stretch stretch">
             <scrollable layout="340px stretch" peeking="48">
                 <lane orientation="vertical">
-                    <label text="Palette groups" />
+                    <label text={#ui.label.palette-groups} />
                     <lane *repeat={:PaletteGroups} orientation="vertical">
                         <button layout="stretch content"
                                 text={:ButtonText}
@@ -47,27 +47,27 @@ Contract:
 
             <scrollable layout="stretch stretch" peeking="48">
                 <lane orientation="vertical">
-                    <label text="Selected palette group" />
+                    <label text={#ui.label.selected-palette-group} />
                     <label text={SelectedPaletteGroup} />
-                    <button text="Toggle group for selected egg" click=|ToggleSelectedPaletteGroup()| />
-                    <label text="Selected override color (hex)" />
+                    <button text={#ui.label.toggle-group-for-selected-egg} click=|ToggleSelectedPaletteGroup()| />
+                    <label text={#ui.label.selected-override-color-hex} />
                     <textinput layout="220px 54px" text={<>SelectedOverrideColorText} />
-                    <label text="Override rows" />
+                    <label text={#ui.label.override-rows} />
                     <lane *repeat={:OverrideRows} orientation="vertical">
                         <button layout="stretch content"
                                 text={:ButtonText}
                                 click=|SelectOverrideRow()| />
                         <label text={:DescriptionText} />
-                        <button text="Reset override" click=|ResetOverride()| />
+                        <button text={#ui.label.reset-override} click=|ResetOverride()| />
                     </lane>
                 </lane>
             </scrollable>
         </lane>
 
         <lane layout="stretch content">
-            <button text="Save" click=|Save()| />
-            <button text="Discard" click=|Discard()| />
-            <button text="Reload" click=|Reload()| />
+            <button text={#ui.label.save} click=|Save()| />
+            <button text={#ui.label.discard} click=|Discard()| />
+            <button text={#ui.label.reload} click=|Reload()| />
         </lane>
     </lane>
 </frame>

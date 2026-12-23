@@ -1,3 +1,4 @@
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using System;
 using System.ComponentModel;
 using RoosterControl.Integrations.StardewUi.Compat;
@@ -7,6 +8,19 @@ namespace RoosterControl.Integrations.StardewUi;
 
 internal sealed class RoosterEditorHubViewModel : INotifyPropertyChanged
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(CompatTabText));
+        OnPropertyChanged(nameof(ProduceTabText));
+        OnPropertyChanged(nameof(SettingsTabText));
+        OnPropertyChanged(nameof(DebugTabText));
+        Compat.RefreshEditorLocale();
+        Produce.RefreshEditorLocale();
+        Settings.RefreshEditorLocale();
+        Debug.RefreshEditorLocale();
+    }
+
     private RoosterEditorHubTab _selectedTab;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -29,7 +43,7 @@ internal sealed class RoosterEditorHubViewModel : INotifyPropertyChanged
         Debug.PropertyChanged += OnChildPropertyChanged;
     }
 
-    public string Title => "RoosterControl Editor";
+    public string Title => UiText("ui.label.roostercontrol-editor", "RoosterControl Editor");
 
     public RoosterCompatEditorViewModel Compat { get; }
 
@@ -54,13 +68,13 @@ internal sealed class RoosterEditorHubViewModel : INotifyPropertyChanged
         false;
 #endif
 
-    public string CompatTabText => FormatTabText("Compat", IsCompatTab, Compat.CanDiscard);
+    public string CompatTabText => FormatTabText(UiText("ui.label.compat", "Compat"), IsCompatTab, Compat.CanDiscard);
 
-    public string ProduceTabText => FormatTabText("Produce", IsProduceTab, Produce.CanDiscard);
+    public string ProduceTabText => FormatTabText(UiText("ui.label.produce", "Produce"), IsProduceTab, Produce.CanDiscard);
 
-    public string SettingsTabText => FormatTabText("Settings", IsSettingsTab, Settings.CanDiscard);
+    public string SettingsTabText => FormatTabText(UiText("ui.label.settings", "Settings"), IsSettingsTab, Settings.CanDiscard);
 
-    public string DebugTabText => FormatTabText("Debug", IsDebugTab, Debug.CanDiscard);
+    public string DebugTabText => FormatTabText(UiText("ui.label.debug", "Debug"), IsDebugTab, Debug.CanDiscard);
 
     public void ShowCompatTab() => SetTab(RoosterEditorHubTab.Compat);
 

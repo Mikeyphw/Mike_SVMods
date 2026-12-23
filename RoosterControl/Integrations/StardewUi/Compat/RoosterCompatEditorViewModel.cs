@@ -1,3 +1,4 @@
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -13,6 +14,14 @@ namespace RoosterControl.Integrations.StardewUi.Compat;
 /// </summary>
 internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(SelectedEggGroupName));
+        OnPropertyChanged(nameof(SelectedProviderName));
+    }
+
     private readonly RoosterCompatEditorService _service;
     private readonly CompatSelectionState _state;
     private readonly Func<IDictionary<string, FarmAnimalData>> _getAnimalData;
@@ -39,11 +48,11 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
         RefreshSnapshot();
     }
 
-    public string Title => "Compat Editor";
+    public string Title => UiText("ui.label.compat-editor", "Compat Editor");
 
     public string SummaryText => _snapshot is not null
         ? _service.BuildSummaryText(_state, _getAnimalData())
-        : "Loading...";
+        : UiText("ui.label.loading", "Loading...");
 
     public string ValidationText { get; private set; } = string.Empty;
 
@@ -53,7 +62,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
 
     public RoosterCompatEggGroupViewModel? SelectedEggGroup { get; private set; }
     public bool HasSelectedEggGroup => SelectedEggGroup is not null;
-    public string SelectedEggGroupName => SelectedEggGroup?.Category ?? "(none)";
+    public string SelectedEggGroupName => SelectedEggGroup?.ButtonText ?? UiText("ui.label.none", "(none)");
 
     public IReadOnlyList<RoosterCompatProviderViewModel> ProviderOptions { get; private set; } = Array.Empty<RoosterCompatProviderViewModel>();
 
@@ -61,7 +70,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
     public string SelectedProviderName => SelectedProvider?.DisplayName
         ?? ((_draft.ProviderChoice ?? ProviderSelectionPolicy.Current(_state.EnabledRoosterSources,
             ProviderOptions.Select(p => p.ProviderId))) == ProviderSelectionPolicy.All
-            ? "All providers" : "Current provider selection (custom or unavailable)");
+            ? UiText("ui.label.all-providers", "All providers") : UiText("ui.label.current-provider-selection-custom-or-unavailable", "Current provider selection (custom or unavailable)"));
 
     public bool CanSave => HasChanges;
 
@@ -189,21 +198,21 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
 
         if (!ProviderSelectionPolicy.SameState(_state, _baseline))
         {
-            ValidationText = "Compatibility state changed. Discard and reopen the editor.";
+            ValidationText = UiText("ui.label.compatibility-state-changed-discard-and-reopen-the-editor", "Compatibility state changed. Discard and reopen the editor.");
             OnPropertyChanged(nameof(ValidationText));
             OnPropertyChanged(nameof(HasValidation));
             return;
         }
         if (!_service.TryPrepareDraft(_state, _draft, out var candidate, out var error))
         {
-            ValidationText = error ?? "Invalid compatibility selection.";
+            ValidationText = error ?? UiText("ui.label.invalid-compatibility-selection", "Invalid compatibility selection.");
             OnPropertyChanged(nameof(ValidationText));
             OnPropertyChanged(nameof(HasValidation));
             return;
         }
         if (!ProviderSelectionPolicy.SameState(_state, candidate) && !_saveChanges(candidate))
         {
-            ValidationText = "Compatibility selection could not be saved.";
+            ValidationText = UiText("ui.label.compatibility-selection-could-not-be-saved", "Compatibility selection could not be saved.");
             OnPropertyChanged(nameof(ValidationText));
             OnPropertyChanged(nameof(HasValidation));
             return;
@@ -298,8 +307,14 @@ internal sealed class RoosterCompatEggGroupViewModel
 
     public string Category { get; }
     public string Section { get; }
-    public string ButtonText => Category;
-    public string MetaText => $"{Kinds.Count} kinds";
+    public string ButtonText => Category switch
+    {
+        "Standard Eggs" => UiText("ui.label.standard-eggs", "Standard Eggs"),
+        "Large Eggs" => UiText("ui.label.large-eggs", "Large Eggs"),
+        "Special Eggs" => UiText("ui.label.special-eggs", "Special Eggs"),
+        _ => Category
+    };
+    public string MetaText => UiText("ui.message.kinds", "{{kindsCount}} kinds", ("kindsCount", Kinds.Count));
 
     public IReadOnlyList<RoosterCompatEggKindViewModel> Kinds { get; }
 
@@ -374,7 +389,7 @@ internal sealed class RoosterCompatProviderViewModel
     public bool IsEnabled { get; }
 
     public string ButtonText => DisplayName;
-    public string DescriptionText => IsEnabled ? "Enabled" : "Disabled";
+    public string DescriptionText => IsEnabled ? UiText("ui.label.enabled", "Enabled") : UiText("ui.label.disabled", "Disabled");
 
     public void SelectProvider() => _onSelect(this);
 }

@@ -1,3 +1,4 @@
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -61,7 +62,7 @@ internal sealed class RoosterCompatEditorService
         if (!ProviderSelectionPolicy.TryResolve(choice, offered, catalog,
                 state.EnabledRoosterSources, out var enabled))
         {
-            error = "Rooster provider catalog changed or selection is invalid. Reopen the editor.";
+            error = UiText("ui.label.rooster-provider-catalog-changed-or-selection-is-invalid-reopen-the-editor", "Rooster provider catalog changed or selection is invalid. Reopen the editor.");
             return false;
         }
         candidate.EnabledRoosterSources = enabled.ToList();
@@ -91,12 +92,12 @@ internal sealed class RoosterCompatEditorService
 
         var enabledProviders = state.EnabledRoosterSources?.Count ?? 0;
         var roosterKeys = _selectionService.GetEnabledRoosterFarmAnimalKeys(state);
-        var roosterPart = $"roosters=providers:{enabledProviders} keys:{roosterKeys.Count}";
+        var roosterPart = UiText("ui.message.roosters-providers-keys", "roosters=providers:{{enabledProviders}} keys:{{roosterKeysCount}}", ("enabledProviders", enabledProviders), ("roosterKeysCount", roosterKeys.Count));
         parts.Add(roosterPart);
 
-        var summary = $"Compat sources: {string.Join(", ", parts)}";
+        var summary = UiText("ui.message.compat-sources", "Compat sources: {{value}}", ("value", string.Join(", ", parts)));
         if (errors > 0)
-            summary += $" (errors:{errors})";
+            summary += UiText("ui.message.errors", " (errors:{{errors}})", ("errors", errors));
 
         return summary;
     }

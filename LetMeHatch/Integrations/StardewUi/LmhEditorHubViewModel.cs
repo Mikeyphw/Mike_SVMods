@@ -1,3 +1,4 @@
+using static LetMeHatch.Integrations.StardewUi.EditorStrings;
 using System;
 using System.ComponentModel;
 using StardewModdingAPI;
@@ -42,7 +43,7 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
         Debug.PropertyChanged += OnChildPropertyChanged;
     }
 
-    public string Title => "LetMeHatch Editor";
+    public string Title => UiText("ui.label.letmehatch-editor", "LetMeHatch Editor");
 
     public LmhBreedingEditorViewModel Breeding { get; }
 
@@ -64,15 +65,15 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
 
     public bool IsDebugTab => _selectedTab == LmhEditorHubTab.Debug;
 
-    public string BreedingTabText => FormatTabText("Breeding", IsBreedingTab, Breeding.CanDiscard);
+    public string BreedingTabText => FormatTabText(UiText("ui.label.breeding", "Breeding"), IsBreedingTab, Breeding.CanDiscard);
 
-    public string ColorsTabText => FormatTabText("Colors", IsColorsTab, Colors.CanDiscard);
+    public string ColorsTabText => FormatTabText(UiText("ui.label.colors", "Colors"), IsColorsTab, Colors.CanDiscard);
 
-    public string MappingsTabText => FormatTabText("Mappings", IsMappingsTab, Mappings.CanDiscard);
+    public string MappingsTabText => FormatTabText(UiText("ui.label.mappings", "Mappings"), IsMappingsTab, Mappings.CanDiscard);
 
-    public string SettingsTabText => FormatTabText("Settings", IsSettingsTab, Settings.CanDiscard);
+    public string SettingsTabText => FormatTabText(UiText("ui.label.settings", "Settings"), IsSettingsTab, Settings.CanDiscard);
 
-    public string DebugTabText => FormatTabText("Debug", IsDebugTab, Debug.CanDiscard);
+    public string DebugTabText => FormatTabText(UiText("ui.label.debug", "Debug"), IsDebugTab, Debug.CanDiscard);
 
     public void ShowBreedingTab() => SetTab(LmhEditorHubTab.Breeding);
 
@@ -117,6 +118,16 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
             _observedLocale = locale;
             Colors.RefreshLocaleLabels();
             Mappings.RefreshLocaleLabels();
+            Breeding.RefreshEditorLocale();
+            Colors.RefreshEditorLocale();
+            Mappings.RefreshEditorLocale();
+            Settings.RefreshEditorLocale();
+            OnPropertyChanged(nameof(Title));
+            OnPropertyChanged(nameof(BreedingTabText));
+            OnPropertyChanged(nameof(ColorsTabText));
+            OnPropertyChanged(nameof(MappingsTabText));
+            OnPropertyChanged(nameof(SettingsTabText));
+            OnPropertyChanged(nameof(DebugTabText));
         }
         var current = _previewRevision?.Invoke() ?? 0;
         if (current != _observedRevision)

@@ -1,3 +1,4 @@
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -71,17 +72,17 @@ internal sealed class RoosterProduceEditorService
         return section switch
         {
             RoosterProduceSection.Normal when mode == ProduceMode.KeepOriginalProduce.ToString()
-                => "Normal produce uses the game's original produce table.",
+                => UiText("ui.label.normal-produce-uses-the-game-s-original-produce-table", "Normal produce uses the game's original produce table."),
             RoosterProduceSection.Deluxe when mode == DeluxeProduceMode.Off.ToString()
-                => "Deluxe produce is disabled.",
+                => UiText("ui.label.deluxe-produce-is-disabled", "Deluxe produce is disabled."),
             RoosterProduceSection.Deluxe when mode == DeluxeProduceMode.KeepOriginalProduce.ToString()
-                => "Deluxe produce uses the game's original deluxe produce table.",
-            _ => "Custom weighted slots are active for this section."
+                => UiText("ui.label.deluxe-produce-uses-the-game-s-original-deluxe-produce-table", "Deluxe produce uses the game's original deluxe produce table."),
+            _ => UiText("ui.label.custom-weighted-slots-are-active-for-this-section", "Custom weighted slots are active for this section.")
         };
     }
 
     public string BuildModeSummary(RoosterProduceRoosterDraft rooster)
-        => $"Normal: {rooster.ProduceMode} | Deluxe: {rooster.DeluxeProduceMode}";
+        => UiText("ui.message.normal-deluxe", "Normal: {{produceMode}} | Deluxe: {{deluxeProduceMode}}", ("produceMode", UiChoice(rooster.ProduceMode.ToString())), ("deluxeProduceMode", UiChoice(rooster.DeluxeProduceMode.ToString())));
 
     public IReadOnlyList<string> GetProduceModeOptions()
         => Enum.GetNames(typeof(ProduceMode));
@@ -108,17 +109,17 @@ internal sealed class RoosterProduceEditorService
         normalizedItemId = string.IsNullOrWhiteSpace(itemId) ? string.Empty : itemId.Trim();
         if (string.IsNullOrWhiteSpace(normalizedItemId))
         {
-            message = "Enter an item ID to validate.";
+            message = UiText("ui.label.enter-an-item-id-to-validate", "Enter an item ID to validate.");
             return false;
         }
 
         if (ItemRegistry.GetData(normalizedItemId) is not null)
         {
-            message = $"Valid item ID: {normalizedItemId}";
+            message = UiText("ui.message.valid-item-id", "Valid item ID: {{normalizedItemId}}", ("normalizedItemId", normalizedItemId));
             return true;
         }
 
-        message = $"Unknown item ID: {normalizedItemId}";
+        message = UiText("ui.message.unknown-item-id", "Unknown item ID: {{normalizedItemId}}", ("normalizedItemId", normalizedItemId));
         return false;
     }
 

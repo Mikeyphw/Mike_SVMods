@@ -1,3 +1,4 @@
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using System;
 using System.ComponentModel;
 using System.Globalization;
@@ -13,6 +14,8 @@ internal sealed class RoosterDebugEditorViewModel : INotifyPropertyChanged
     private RoosterDebugDraft _snapshot;
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    internal void RefreshEditorLocale() => OnPropertyChanged(nameof(ValidationText));
 
     public RoosterDebugEditorViewModel(RoosterControlConfig config, Action saveChanges)
     {
@@ -112,20 +115,20 @@ internal sealed class RoosterDebugEditorViewModel : INotifyPropertyChanged
         {
 #if RCTRL_DEV
             if (!IsFiniteNumber(_draft.BonusCalculationMultiplierText))
-                return "Bonus calculation multiplier must be numeric.";
+                return UiText("ui.label.bonus-calculation-multiplier-must-be-numeric", "Bonus calculation multiplier must be numeric.");
             if (!IsFiniteNumber(_draft.SuperUnluckyBonusMultiplierText))
-                return "Super unlucky multiplier must be numeric.";
+                return UiText("ui.label.super-unlucky-multiplier-must-be-numeric", "Super unlucky multiplier must be numeric.");
             if (!IsFiniteNumber(_draft.SuperLuckyBonusMultiplierText))
-                return "Super lucky multiplier must be numeric.";
+                return UiText("ui.label.super-lucky-multiplier-must-be-numeric", "Super lucky multiplier must be numeric.");
             if (!IsFiniteNumber(_draft.LuckAdjustmentOffsetText))
-                return "Luck adjustment offset must be numeric.";
+                return UiText("ui.label.luck-adjustment-offset-must-be-numeric", "Luck adjustment offset must be numeric.");
 #endif
             return string.Empty;
         }
     }
 
     private static bool IsFiniteNumber(string raw)
-        => float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && float.IsFinite(value);
+        => UiTryFloat(raw, out var value) && float.IsFinite(value);
 
     public bool CanSave => _draft.HasChangesComparedTo(_snapshot) && string.IsNullOrEmpty(ValidationText);
     public bool CanDiscard => _draft.HasChangesComparedTo(_snapshot);
@@ -199,10 +202,10 @@ internal sealed class RoosterDebugDraft
             VerboseLogging = config.VerboseLogging,
             TestingLogging = config.TestingLogging,
 #if RCTRL_DEV
-            BonusCalculationMultiplierText = config.DebugKnobs.BonusCalculationMultiplier.ToString(CultureInfo.InvariantCulture),
-            SuperUnluckyBonusMultiplierText = config.DebugKnobs.SuperUnluckyBonusMultiplier.ToString(CultureInfo.InvariantCulture),
-            SuperLuckyBonusMultiplierText = config.DebugKnobs.SuperLuckyBonusMultiplier.ToString(CultureInfo.InvariantCulture),
-            LuckAdjustmentOffsetText = config.DebugKnobs.LuckAdjustmentOffset.ToString(CultureInfo.InvariantCulture),
+            BonusCalculationMultiplierText = config.DebugKnobs.BonusCalculationMultiplier.ToString(UiCulture),
+            SuperUnluckyBonusMultiplierText = config.DebugKnobs.SuperUnluckyBonusMultiplier.ToString(UiCulture),
+            SuperLuckyBonusMultiplierText = config.DebugKnobs.SuperLuckyBonusMultiplier.ToString(UiCulture),
+            LuckAdjustmentOffsetText = config.DebugKnobs.LuckAdjustmentOffset.ToString(UiCulture),
 #else
             BonusCalculationMultiplierText = "0",
             SuperUnluckyBonusMultiplierText = "0",
@@ -240,10 +243,10 @@ internal sealed class RoosterDebugDraft
         config.VerboseLogging = VerboseLogging;
         config.TestingLogging = TestingLogging;
 #if RCTRL_DEV
-        config.DebugKnobs.BonusCalculationMultiplier = float.Parse(BonusCalculationMultiplierText, CultureInfo.InvariantCulture);
-        config.DebugKnobs.SuperUnluckyBonusMultiplier = float.Parse(SuperUnluckyBonusMultiplierText, CultureInfo.InvariantCulture);
-        config.DebugKnobs.SuperLuckyBonusMultiplier = float.Parse(SuperLuckyBonusMultiplierText, CultureInfo.InvariantCulture);
-        config.DebugKnobs.LuckAdjustmentOffset = float.Parse(LuckAdjustmentOffsetText, CultureInfo.InvariantCulture);
+        config.DebugKnobs.BonusCalculationMultiplier = UiParseFloat(BonusCalculationMultiplierText);
+        config.DebugKnobs.SuperUnluckyBonusMultiplier = UiParseFloat(SuperUnluckyBonusMultiplierText);
+        config.DebugKnobs.SuperLuckyBonusMultiplier = UiParseFloat(SuperLuckyBonusMultiplierText);
+        config.DebugKnobs.LuckAdjustmentOffset = UiParseFloat(LuckAdjustmentOffsetText);
 #endif
     }
 }

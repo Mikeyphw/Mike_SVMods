@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Mikew.NestCore.Helpers;
+using Mikew.NestCore.Helpers.Localization;
 using Mikew.NestCore.Helpers.Logging;
 using StardewModdingAPI;
 using Xunit;
@@ -61,6 +62,32 @@ public sealed class TranslationServiceTests
         public void VerboseLog(string message, LogLevel level, bool enabled) { }
         public void TestingLog(string message, LogLevel level, bool enabled) { }
         public void LogException(Exception exception, string message, LogLevel level, bool enabled) { }
+    }
+
+    [Fact]
+    public void EditorLocalizerReevaluatesLocaleAndFormatsNumericTokens()
+    {
+        var provider = new Provider();
+        provider.Default["ui.chance"] = "Chance: {{value}}";
+        provider.Portuguese["ui.chance"] = "Probabilidade: {{value}}";
+        var editor = new EditorLocalization();
+        editor.Bind(new I18TranslationHelper(new Host(provider), new TestLog()), () => provider.Locale);
+        Assert.Equal("Chance: 0.5", editor.Text("ui.chance", "Chance: {{value}}", ("value", 0.5f)));
+        provider.Locale = "pt-BR";
+        Assert.Equal("Probabilidade: 0,5", editor.Text("ui.chance", "Chance: {{value}}", ("value", 0.5f)));
+        Assert.Equal("Fallback 3", editor.Text("missing", "Fallback {{count}}", ("count", 3)));
+    }
+
+    [Fact]
+    public void EditorNumericDraftsAcceptBothDecimalMarksButRejectGroupingAndNonFiniteValues()
+    {
+        var editor = new EditorLocalization();
+        Assert.True(editor.TryFloat("0.5", out var dot));
+        Assert.True(editor.TryFloat("0,5", out var comma));
+        Assert.Equal(dot, comma);
+        Assert.Equal(0.5f, comma);
+        foreach (var invalid in new[] { "1,234.5", "1.234,5", "1,2,3", "NaN", "Infinity", "1e999", "" })
+            Assert.False(editor.TryFloat(invalid, out _));
     }
 
     [Fact]

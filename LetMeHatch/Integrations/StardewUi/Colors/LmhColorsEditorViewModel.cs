@@ -1,3 +1,4 @@
+using static LetMeHatch.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -11,6 +12,19 @@ namespace LetMeHatch.Integrations.StardewUi.Colors;
 
 public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposable
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(SourceEggsTabText));
+        OnPropertyChanged(nameof(ClonedEggsTabText));
+        OnPropertyChanged(nameof(PreviewLabel));
+        OnPropertyChanged(nameof(PreviewStatusText));
+        OnPropertyChanged(nameof(SelectedEggSummaryText));
+        OnPropertyChanged(nameof(SelectedPaletteGroupSummaryText));
+        OnPropertyChanged(nameof(SelectedColorPreviewText));
+        OnPropertyChanged(nameof(EnabledPaletteGroupsText));
+    }
+
     private readonly LmhColorsEditorService _service;
     private readonly Func<LmhColorsEditorCatalog> _loadCatalog;
     private readonly Action<LmhColorsEditorDraft> _saveDraft;
@@ -18,7 +32,7 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
     private readonly Func<string, Tuple<Texture2D, Rectangle>?>? _loadTilePreviewSprite;
     private readonly Func<string, Color, Texture2D?, (Tuple<Texture2D, Rectangle>? Sprite, Texture2D? Buffer, string Status)>? _loadDraftClonePreview;
     private Texture2D? _ownedPreviewBuffer;
-    private string _renderStatus = "Source preview (untinted)";
+    private string _renderStatus = UiText("ui.label.source-preview-untinted", "Source preview (untinted)");
     private bool _disposed;
     private Texture2D? _observedSwatchTexture;
 
@@ -55,24 +69,24 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
         Reload();
     }
 
-    public string Title => "Colors Editor";
-    public string SourceEggsTabText => "Source Eggs";
-    public string ClonedEggsTabText => "Cloned Eggs";
+    public string Title => UiText("ui.label.colors-editor", "Colors Editor");
+    public string SourceEggsTabText => UiText("ui.label.source-eggs", "Source Eggs");
+    public string ClonedEggsTabText => UiText("ui.label.cloned-eggs", "Cloned Eggs");
     public bool IsSourceEggMode => _isSourceEggMode;
     public bool IsClonedEggMode => !_isSourceEggMode;
     public string SelectedPaletteGroup => SelectedPaletteGroupRecord?.DisplayName ?? string.Empty;
     public string SelectedEggId => SelectedOverrideRecord?.EggId ?? string.Empty;
     public bool IsBrowsing => _isBrowsing;
     public bool IsShowingDetail => !_isBrowsing && SelectedOverrideRecord is not null;
-    public string PreviewLabel => SelectedOverrideRecord?.Label ?? "Select an egg";
+    public string PreviewLabel => SelectedOverrideRecord?.Label ?? UiText("ui.label.select-an-egg", "Select an egg");
     public string PreviewStatusText
     {
         get
         {
             if (HasValidationErrors)
-                return "Enter a valid six-digit hex color or clear the override.";
+                return UiText("ui.label.enter-a-valid-six-digit-hex-color-or-clear-the-override", "Enter a valid six-digit hex color or clear the override.");
             if (SelectedOverrideRecord is null)
-                return $"Eggs: {OverrideRows.Count}";
+                return UiText("ui.message.eggs", "Eggs: {{overrideRowsCount}}", ("overrideRowsCount", OverrideRows.Count));
 
             if (IsSourceEggMode)
             {
@@ -81,27 +95,27 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
                     .Select(x => x.Key)
                     .OrderBy(x => x, StringComparer.OrdinalIgnoreCase);
                 var groupsText = string.Join(", ", selectedGroups);
-                return $"Automatic palette groups: {groupsText}";
+                return UiText("ui.message.automatic-palette-groups", "Automatic palette groups: {{groupsText}}", ("groupsText", groupsText));
             }
 
-            var colorText = _selectedOverrideColor == Color.Transparent ? "none" : LmhColorsEditorService.FormatColor(_selectedOverrideColor);
-            return $"Manual override color: {colorText}";
+            var colorText = _selectedOverrideColor == Color.Transparent ? UiText("ui.label.none", "none") : LmhColorsEditorService.FormatColor(_selectedOverrideColor);
+            return UiText("ui.message.manual-override-color", "Manual override color: {{colorText}}", ("colorText", colorText));
         }
     }
 
     public string SelectedEggSummaryText
         => SelectedOverrideRecord is null
             ? (IsSourceEggMode
-                ? "Select a source egg to edit the palette groups used for automatic clone coloring."
-                : "Select a cloned egg to edit its explicit manual color override.")
-            : $"Egg: {PreviewLabel} | Egg Id: {SelectedEggId}";
+                ? UiText("ui.label.select-a-source-egg-to-edit-the-palette-groups-used-for-automatic-clone-coloring", "Select a source egg to edit the palette groups used for automatic clone coloring.")
+                : UiText("ui.label.select-a-cloned-egg-to-edit-its-explicit-manual-color-override", "Select a cloned egg to edit its explicit manual color override."))
+            : UiText("ui.message.egg-egg-id", "Egg: {{previewLabel}} | Egg Id: {{selectedEggId}}", ("previewLabel", PreviewLabel), ("selectedEggId", SelectedEggId));
 
-    public string SelectedPaletteGroupSummaryText => $"Selected group: {SelectedPaletteGroup}";
+    public string SelectedPaletteGroupSummaryText => UiText("ui.message.selected-group", "Selected group: {{selectedPaletteGroup}}", ("selectedPaletteGroup", SelectedPaletteGroup));
 
     public string SelectedColorPreviewText
         => _selectedOverrideColor == Color.Transparent
-            ? "Preview color: none"
-            : $"Preview color: {LmhColorsEditorService.FormatColor(_selectedOverrideColor)}";
+            ? UiText("ui.label.preview-color-none", "Preview color: none")
+            : UiText("ui.message.preview-color", "Preview color: {{value}}", ("value", LmhColorsEditorService.FormatColor(_selectedOverrideColor)));
 
     public Tuple<Texture2D, Rectangle>? PreviewSprite
     {
@@ -127,8 +141,8 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
                 .Select(x => x.Key)
                 .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            var text = groups.Count == 0 ? "(none)" : string.Join(", ", groups);
-            return $"Enabled groups: {text}";
+            var text = groups.Count == 0 ? UiText("ui.label.none.552e4230", "(none)") : string.Join(", ", groups);
+            return UiText("ui.message.enabled-groups", "Enabled groups: {{text}}", ("text", text));
         }
     }
 
@@ -363,7 +377,7 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
         }
         else
         {
-            _renderStatus = IsClonedEggMode ? "Committed clone preview" : "Source preview (untinted)";
+            _renderStatus = IsClonedEggMode ? UiText("ui.label.committed-clone-preview", "Committed clone preview") : UiText("ui.label.source-preview-untinted", "Source preview (untinted)");
             PreviewSprite = _loadPreviewSprite(SelectedOverrideRecord.EggId);
         }
         OnPropertyChanged(nameof(RenderStatus));
@@ -378,7 +392,7 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
             .Select(group => new LmhColorPaletteGroupItemViewModel(
                 group.Key,
                 group.DisplayName,
-                $"{_catalog.SourceEggs.Count(x => GetPaletteMap(x.EggId).TryGetValue(group.Key, out var enabled) && enabled)} eggs enabled",
+                UiText("ui.message.eggs-enabled", "{{value}} eggs enabled", ("value", _catalog.SourceEggs.Count(x => GetPaletteMap(x.EggId).TryGetValue(group.Key, out var enabled) && enabled))),
                 group.RepresentativeColor,
                 () =>
                 {
@@ -415,12 +429,12 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposab
         {
             var color = _draft.OverrideColors.TryGetValue(row.EggId, out var overrideColor) ? LmhColorsEditorService.FormatColor(overrideColor) : string.Empty;
             return string.IsNullOrWhiteSpace(color)
-                ? "Manual override: none"
-                : $"Manual override: {color}";
+                ? UiText("ui.label.manual-override-none", "Manual override: none")
+                : UiText("ui.message.manual-override", "Manual override: {{color}}", ("color", color));
         }
 
         var groupCount = GetPaletteMap(row.EggId).Count(x => x.Value);
-        return $"{groupCount} palette groups enabled";
+        return UiText("ui.message.palette-groups-enabled", "{{groupCount}} palette groups enabled", ("groupCount", groupCount));
     }
 
     private void NotifyAll()

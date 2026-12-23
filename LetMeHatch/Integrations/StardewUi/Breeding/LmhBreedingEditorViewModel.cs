@@ -1,3 +1,4 @@
+using static LetMeHatch.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -11,6 +12,22 @@ namespace LetMeHatch.Integrations.StardewUi.Breeding;
 
 public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
 {
+    internal void RefreshEditorLocale()
+    {
+        RebuildLists();
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(PackFormat));
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(SelectedFemaleSummaryText));
+        OnPropertyChanged(nameof(EggChanceSummaryText));
+        OnPropertyChanged(nameof(SelectedMaleSummaryText));
+        OnPropertyChanged(nameof(ValidationText));
+        OnPropertyChanged(nameof(ApplyDailyLuckBoostLabel));
+        OnPropertyChanged(nameof(SelectedMaleEnabledLabel));
+        OnPropertyChanged(nameof(SelectedMaleAlternatePurchaseLabel));
+        OnPropertyChanged(nameof(SelectedMaleEggsText));
+    }
+
     private readonly LmhBreedingEditorService _service;
     private readonly Func<IReadOnlyList<LmhBreedingPackRecord>> _loadPacks;
     private readonly Func<string, string, LmhBreedingFemaleRecord?> _loadFemale;
@@ -48,9 +65,10 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
         Reload();
     }
 
-    public string Title => "Breeding Editor";
+    public string Title => UiText("ui.label.breeding-editor", "Breeding Editor");
     public string SelectedPack => SelectedPackRecord?.DisplayName ?? string.Empty;
     public IReadOnlyList<string> PackOptions => _packRecords.Select(x => x.ContentPackId).ToList();
+    public Func<string, string> PackFormat => value => _packRecords.FirstOrDefault(p => p.ContentPackId == value)?.DisplayName ?? value;
     public string SelectedPackOption
     {
         get => _selectedPackId ?? string.Empty;
@@ -84,48 +102,48 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
         get
         {
             if (SelectedFemaleRecord is null)
-                return $"Packs: {Packs.Count}";
+                return UiText("ui.message.packs", "Packs: {{packsCount}}", ("packsCount", Packs.Count));
 
             var maleCount = SelectedFemaleRecord.Males.Count;
-            return CanDiscard ? "Save or discard this female before selecting another."
-                : $"{SelectedFemaleRecord.FemaleKey} | Males: {maleCount} | Pack: {SelectedPack}";
+            return CanDiscard ? UiText("ui.label.save-or-discard-this-female-before-selecting-another", "Save or discard this female before selecting another.")
+                : UiText("ui.message.males-pack", "{{femaleKey}} | Males: {{maleCount}} | Pack: {{selectedPack}}", ("femaleKey", SelectedFemaleRecord.FemaleKey), ("maleCount", maleCount), ("selectedPack", SelectedPack));
         }
     }
     public string SelectedFemaleSummaryText
         => SelectedFemaleRecord is null
-            ? "Select a female to edit breeding rules."
-            : $"Pack: {SelectedPack} | Female: {SelectedFemaleRecord.FemaleKey} | Adjustable eggs: {(SelectedFemaleRecord.AdjustableEggChances ? "Yes" : "No")}";
+            ? UiText("ui.label.select-a-female-to-edit-breeding-rules", "Select a female to edit breeding rules.")
+            : UiText("ui.message.pack-female-adjustable-eggs", "Pack: {{selectedPack}} | Female: {{femaleKey}} | Adjustable eggs: {{state}}", ("selectedPack", SelectedPack), ("femaleKey", SelectedFemaleRecord.FemaleKey), ("state", (SelectedFemaleRecord.AdjustableEggChances ? UiText("ui.label.yes", "Yes") : UiText("ui.label.no", "No"))));
     public string EggChanceSummaryText
         => Draft is null
             ? string.Empty
-            : $"Normal: {NormalEggChanceText} | Large: {LargeEggChanceText} | Fertilized: {FertilizedEggChanceText}";
+            : UiText("ui.message.normal-large-fertilized", "Normal: {{normalEggChanceText}} | Large: {{largeEggChanceText}} | Fertilized: {{fertilizedEggChanceText}}", ("normalEggChanceText", NormalEggChanceText), ("largeEggChanceText", LargeEggChanceText), ("fertilizedEggChanceText", FertilizedEggChanceText));
     public string SelectedMaleSummaryText
     {
         get
         {
             if (SelectedMaleRecord is null)
-                return "Select a male to edit male-specific rules.";
+                return UiText("ui.label.select-a-male-to-edit-male-specific-rules", "Select a male to edit male-specific rules.");
 
-            return $"Male: {SelectedMaleRecord.DisplayName} | Enabled: {GetDraftEnabled(SelectedMaleRecord.MaleKey)} | Chance: {SelectedMaleChanceText} | Boost: {SelectedMaleBoostText}";
+            return UiText("ui.message.male-enabled-chance-boost", "Male: {{displayName}} | Enabled: {{value}} | Chance: {{selectedMaleChanceText}} | Boost: {{selectedMaleBoostText}}", ("displayName", SelectedMaleRecord.DisplayName), ("value", GetDraftEnabled(SelectedMaleRecord.MaleKey)), ("selectedMaleChanceText", SelectedMaleChanceText), ("selectedMaleBoostText", SelectedMaleBoostText));
         }
     }
     public bool HasValidationErrors => Draft is not null && !TryParseDraftValues(out _, out _, out _, out _, out _);
     public string ValidationText => HasValidationErrors
-        ? "One or more chance or boost values are invalid."
-        : "All numeric values are valid.";
+        ? UiText("ui.label.one-or-more-chance-or-boost-values-are-invalid", "One or more chance or boost values are invalid.")
+        : UiText("ui.label.all-numeric-values-are-valid", "All numeric values are valid.");
 
     public IReadOnlyList<LmhBreedingPackItemViewModel> Packs { get; private set; } = Array.Empty<LmhBreedingPackItemViewModel>();
     public IReadOnlyList<LmhBreedingFemaleItemViewModel> Females { get; private set; } = Array.Empty<LmhBreedingFemaleItemViewModel>();
     public IReadOnlyList<LmhBreedingMaleItemViewModel> Males { get; private set; } = Array.Empty<LmhBreedingMaleItemViewModel>();
 
-    public string ApplyDailyLuckBoostLabel => Draft?.ApplyDailyLuckBoost == true ? "Daily boost: On" : "Daily boost: Off";
+    public string ApplyDailyLuckBoostLabel => Draft?.ApplyDailyLuckBoost == true ? UiText("ui.label.daily-boost-on", "Daily boost: On") : UiText("ui.label.daily-boost-off", "Daily boost: Off");
     public string NormalEggChanceText { get => _normalEggChanceText; set { if (_normalEggChanceText != value) { _normalEggChanceText = value; OnPropertyChanged(nameof(NormalEggChanceText)); NotifyDetailState(); } } }
     public string LargeEggChanceText { get => _largeEggChanceText; set { if (_largeEggChanceText != value) { _largeEggChanceText = value; OnPropertyChanged(nameof(LargeEggChanceText)); NotifyDetailState(); } } }
     public string FertilizedEggChanceText { get => _fertilizedEggChanceText; set { if (_fertilizedEggChanceText != value) { _fertilizedEggChanceText = value; OnPropertyChanged(nameof(FertilizedEggChanceText)); NotifyDetailState(); } } }
     public string SelectedMale => SelectedMaleRecord?.DisplayName ?? string.Empty;
     public bool HasSelectedMale => SelectedMaleRecord is not null;
-    public string SelectedMaleEnabledLabel => SelectedMaleEnabled ? "Male enabled: On" : "Male enabled: Off";
-    public string SelectedMaleAlternatePurchaseLabel => Draft?.AddAsAlternatePurchase == true ? "Alternate purchase: On" : "Alternate purchase: Off";
+    public string SelectedMaleEnabledLabel => SelectedMaleEnabled ? UiText("ui.label.male-enabled-on", "Male enabled: On") : UiText("ui.label.male-enabled-off", "Male enabled: Off");
+    public string SelectedMaleAlternatePurchaseLabel => Draft?.AddAsAlternatePurchase == true ? UiText("ui.label.alternate-purchase-on", "Alternate purchase: On") : UiText("ui.label.alternate-purchase-off", "Alternate purchase: Off");
     public string SelectedMaleChanceText { get => _selectedMaleChanceText; set { if (_selectedMaleChanceText != value) { _selectedMaleChanceText = value; OnPropertyChanged(nameof(SelectedMaleChanceText)); NotifyDetailState(); } } }
     public string SelectedMaleBoostText { get => _selectedMaleBoostText; set { if (_selectedMaleBoostText != value) { _selectedMaleBoostText = value; OnPropertyChanged(nameof(SelectedMaleBoostText)); NotifyDetailState(); } } }
     public string SelectedMaleEggsText => SelectedMaleRecord is null
@@ -147,7 +165,7 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
             return $"{pair.Key}: {pair.Value ?? "-"}";
 
         var values = string.Join(", ", pool);
-        return $"{pair.Key}: random from [{values}]";
+        return UiText("ui.message.random-from", "{{key}}: random from [{{values}}]", ("key", pair.Key), ("values", values));
     }
 
     private bool HasChanges
@@ -355,21 +373,21 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
     private void RebuildLists()
     {
         Packs = _packRecords
-            .Select(record => new LmhBreedingPackItemViewModel(record.ContentPackId, record.DisplayName, $"{record.FemaleKeys.Count} females", OpenPack))
+            .Select(record => new LmhBreedingPackItemViewModel(record.ContentPackId, record.DisplayName, UiText("ui.message.females", "{{femaleKeysCount}} females", ("femaleKeysCount", record.FemaleKeys.Count)), OpenPack))
             .ToList();
 
         Females = SelectedPackRecord?.FemaleKeys
             .Select(key => new LmhBreedingFemaleItemViewModel(
                 key,
                 key,
-                "Open female rules",
+                UiText("ui.label.open-female-rules", "Open female rules"),
                 _loadPreviewSprite?.Invoke(key),
                 OpenFemale))
             .ToList()
             ?? new List<LmhBreedingFemaleItemViewModel>();
 
         Males = SelectedFemaleRecord?.Males
-            .Select(record => new LmhBreedingMaleItemViewModel(record.MaleKey, record.DisplayName, $"{GetDraftEnabled(record.MaleKey)} | chance {GetDraftMaleChance(record.MaleKey).ToString("0.##", CultureInfo.InvariantCulture)}", OpenMale))
+            .Select(record => new LmhBreedingMaleItemViewModel(record.MaleKey, record.DisplayName, UiText("ui.message.chance", "{{value}} | chance {{value2}}", ("value", GetDraftEnabled(record.MaleKey)), ("value2", GetDraftMaleChance(record.MaleKey).ToString("0.##", UiCulture))), OpenMale))
             .ToList()
             ?? new List<LmhBreedingMaleItemViewModel>();
 
@@ -401,9 +419,9 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
 
     private bool TryParseDraftValues(out float normal, out float large, out float fertilized, out float maleChance, out float maleBoost)
     {
-        var parsedNormal = TryParseFinite(NormalEggChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out normal);
-        var parsedLarge = TryParseFinite(LargeEggChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out large);
-        var parsedFertilized = TryParseFinite(FertilizedEggChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out fertilized);
+        var parsedNormal = UiTryFloat(NormalEggChanceText, out normal);
+        var parsedLarge = UiTryFloat(LargeEggChanceText, out large);
+        var parsedFertilized = UiTryFloat(FertilizedEggChanceText, out fertilized);
         var ok = parsedNormal && parsedLarge && parsedFertilized;
 
         maleChance = 0.5f;
@@ -411,20 +429,18 @@ public sealed class LmhBreedingEditorViewModel : INotifyPropertyChanged
         if (SelectedMaleRecord is not null)
         {
             ok = ok &&
-                TryParseFinite(SelectedMaleChanceText, NumberStyles.Float, CultureInfo.InvariantCulture, out maleChance) &&
-                TryParseFinite(SelectedMaleBoostText, NumberStyles.Float, CultureInfo.InvariantCulture, out maleBoost);
+                UiTryFloat(SelectedMaleChanceText, out maleChance) &&
+                UiTryFloat(SelectedMaleBoostText, out maleBoost);
         }
 
         return ok;
     }
 
-    private string GetDraftEnabled(string maleKey) => Draft is not null && Draft.Enabled.TryGetValue(maleKey, out var enabled) && enabled ? "enabled" : "disabled";
+    private string GetDraftEnabled(string maleKey) => Draft is not null && Draft.Enabled.TryGetValue(maleKey, out var enabled) && enabled ? UiText("ui.label.enabled", "enabled") : UiText("ui.label.disabled", "disabled");
     private float GetDraftMaleChance(string maleKey) => Draft is not null && Draft.MaleChance.TryGetValue(maleKey, out var value) ? value : 0.5f;
     private float GetDraftBoostByMale(string maleKey) => Draft is not null && Draft.BoostByMale.TryGetValue(maleKey, out var value) ? value : 0.5f;
-    private static bool TryParseFinite(string value, NumberStyles styles, IFormatProvider provider, out float result)
-        => float.TryParse(value, styles, provider, out result) && float.IsFinite(result);
 
-    private static string FormatFloat(float value) => value.ToString("R", CultureInfo.InvariantCulture);
+    private static string FormatFloat(float value) => value.ToString("R", UiCulture);
 
     private void NotifyTabState()
     {

@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Localization;
 using System;
 using EggsInWild.Infrastructure.Config;
 using EggsInWild.Infrastructure.Integrations.StardewUi;
@@ -57,6 +58,8 @@ public sealed partial class ModEntry
                                 _pendingEditorsHubTab);
                             return viewModel;
                         });
+                        menu.OwnResources(context => context is EggsInWildEditorHubViewModel hub
+                            ? new EditorLocaleWatch(Helper.Events.GameLoop, () => Helper.Translation.Locale, hub.RefreshEditorLocale) : null);
                         menu.ConfigureController(controller =>
                         {
                             controller.DimmingAmount = 0.45f;

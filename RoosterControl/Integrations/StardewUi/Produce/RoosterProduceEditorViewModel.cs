@@ -1,3 +1,4 @@
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -13,6 +14,20 @@ namespace RoosterControl.Integrations.StardewUi.Produce;
 
 internal sealed class RoosterProduceEditorViewModel : INotifyPropertyChanged
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(SelectedRoosterName));
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(ModeSummaryText));
+        OnPropertyChanged(nameof(ActiveSectionSummary));
+        OnPropertyChanged(nameof(NormalTabText));
+        OnPropertyChanged(nameof(DeluxeTabText));
+        OnPropertyChanged(nameof(ProduceModeFormat));
+        OnPropertyChanged(nameof(DeluxeModeFormat));
+        foreach (var slot in CurrentSlots) slot.RefreshEditorLocale();
+    }
+
     private readonly RoosterProduceEditorService _service;
     private readonly RoosterControlConfig _config;
     private readonly Action _saveChanges;
@@ -51,19 +66,21 @@ internal sealed class RoosterProduceEditorViewModel : INotifyPropertyChanged
         RebuildState();
     }
 
-    public string Title => "Produce Editor";
+    public string Title => UiText("ui.label.produce-editor", "Produce Editor");
 
     public IReadOnlyList<RoosterProduceRoosterItemViewModel> Roosters { get; private set; } = Array.Empty<RoosterProduceRoosterItemViewModel>();
 
     public IReadOnlyList<string> ProduceModeOptions => _service.GetProduceModeOptions();
+    public Func<string, string> ProduceModeFormat => UiChoice;
 
     public IReadOnlyList<string> DeluxeModeOptions => _service.GetDeluxeProduceModeOptions();
+    public Func<string, string> DeluxeModeFormat => UiChoice;
 
-    public string SelectedRoosterName => CurrentRooster.DisplayName;
+    public string SelectedRoosterName => UiChoice(CurrentRooster.DisplayName);
     public Tuple<Texture2D, Rectangle>? SelectedRoosterSprite => _loadRoosterPreviewSprite?.Invoke(CurrentRooster.Type.ToString());
     public bool HasSelectedRoosterSprite => SelectedRoosterSprite is not null;
 
-    public string SummaryText => $"{CurrentRooster.DisplayName} rooster | {ModeSummaryText}";
+    public string SummaryText => UiText("ui.message.rooster", "{{displayName}} rooster | {{modeSummaryText}}", ("displayName", SelectedRoosterName), ("modeSummaryText", ModeSummaryText));
 
     public string ModeSummaryText => _service.BuildModeSummary(CurrentRooster);
 
@@ -73,9 +90,9 @@ internal sealed class RoosterProduceEditorViewModel : INotifyPropertyChanged
 
     public bool IsDeluxeSection => _selectedSection == RoosterProduceSection.Deluxe;
 
-    public string NormalTabText => IsNormalSection ? "[Normal Produce]" : "Normal Produce";
+    public string NormalTabText => IsNormalSection ? UiText("ui.label.normal-produce", "[Normal Produce]") : UiText("ui.label.normal-produce.301890c6", "Normal Produce");
 
-    public string DeluxeTabText => IsDeluxeSection ? "[Deluxe Produce]" : "Deluxe Produce";
+    public string DeluxeTabText => IsDeluxeSection ? UiText("ui.label.deluxe-produce", "[Deluxe Produce]") : UiText("ui.label.deluxe-produce.7089f315", "Deluxe Produce");
 
     public string SelectedProduceMode
     {
@@ -300,6 +317,13 @@ internal sealed class RoosterProduceRoosterItemViewModel
 
 internal sealed class RoosterProduceSlotViewModel : INotifyPropertyChanged
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(SlotTitle));
+        OnPropertyChanged(nameof(Category));
+        OnPropertyChanged(nameof(ChoiceFormat));
+    }
+
     private const int ExistingItemPickerLimit = 120;
 
     private readonly RoosterProduceSlotDraft _draft;
@@ -330,9 +354,10 @@ internal sealed class RoosterProduceSlotViewModel : INotifyPropertyChanged
         _loadObjectPreviewSprite = loadObjectPreviewSprite;
     }
 
-    public string SlotTitle => $"Slot {_draft.Slot}";
+    public string SlotTitle => UiText("ui.message.slot", "Slot {{slot}}", ("slot", _draft.Slot));
 
     public IReadOnlyList<string> Choices => _choiceOptions.Select(option => option.Key).ToList();
+    public Func<string, string> ChoiceFormat => value => _choiceOptions.FirstOrDefault(o => o.Key == value)?.DisplayLabel ?? value;
 
     public string SelectedChoice
     {
@@ -399,7 +424,13 @@ internal sealed class RoosterProduceSlotViewModel : INotifyPropertyChanged
 
     public string DisplayLabel => _draft.DisplayLabel;
 
-    public string Category => _draft.Category;
+    public string Category => _draft.Category switch
+    {
+        "Custom" => UiText("ui.label.custom", "Custom"),
+        "Animal Product" => UiText("ui.label.animal-product", "Animal Product"),
+        "Random Group" => UiText("ui.label.random-group", "Random Group"),
+        _ => _draft.Category
+    };
 
     public string StableKey => _draft.StableKey;
     public string PreviewItemId => IsCustom ? CustomItemName : StableKey;

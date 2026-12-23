@@ -1,3 +1,4 @@
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -21,7 +22,7 @@ public sealed class WhiteRoosterProduceEditorViewModel
 
         EnsureProduceEntriesNormalized(settings.ProduceEntries);
 
-        Title = "White Rooster Produce Editor";
+        Title = UiText("ui.label.white-rooster-produce-editor", "White Rooster Produce Editor");
         Choices = AllowedChoices;
         FormatProbability = value => ((int)MathF.Round(value)).ToString();
 
@@ -90,7 +91,7 @@ public sealed class ProduceSlotViewModel : INotifyPropertyChanged
     public ProduceSlotViewModel(int slot, ProduceEntry entry)
     {
         _entry = entry ?? throw new ArgumentNullException(nameof(entry));
-        SlotTitle = $"Slot {slot}";
+        SlotTitle = UiText("ui.message.slot", "Slot {{slot}}", ("slot", slot));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

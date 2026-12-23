@@ -1,3 +1,4 @@
+using static EggsInWild.Infrastructure.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -65,7 +66,7 @@ public sealed class WildAnimalsEditorService
             var preview = WildAnimalPreviewResolver.TryResolvePreview(wildAnimalKey, wildAnimal, helper.ModRegistry, farmAnimals);
             return preview is null
                 ? null
-                : new WildAnimalsEditorPreviewRecord(preview.FarmAnimalKey, preview.TexturePath, preview.SourceRect, true, $"Preview: {preview.FarmAnimalKey}");
+                : new WildAnimalsEditorPreviewRecord(preview.FarmAnimalKey, preview.TexturePath, preview.SourceRect, true, UiText("ui.message.preview", "Preview: {{farmAnimalKey}}", ("farmAnimalKey", preview.FarmAnimalKey)));
         };
         _loadTexture = texturePath =>
         {
@@ -92,7 +93,7 @@ public sealed class WildAnimalsEditorService
         _getConfig = getConfig ?? throw new ArgumentNullException(nameof(getConfig));
         _saveDefinitions = saveDefinitions;
         _loadFarmAnimals = loadFarmAnimals ?? (() => new Dictionary<string, FarmAnimalData>(StringComparer.OrdinalIgnoreCase));
-        _resolvePreview = resolvePreview ?? ((key, _) => new WildAnimalsEditorPreviewRecord(null, null, null, false, $"No preview available for {key}."));
+        _resolvePreview = resolvePreview ?? ((key, _) => new WildAnimalsEditorPreviewRecord(null, null, null, false, UiText("ui.message.no-preview-available-for", "No preview available for {{key}}.", ("key", key))));
         _loadTexture = loadTexture ?? (_ => null);
     }
 
@@ -258,7 +259,7 @@ public sealed class WildAnimalsEditorService
                     : pair.Value.DisplayName!.ToString();
                 var suggestedModId = InferSuggestedModId(pair.Key, definitions);
                 var tooltip = referenced.Contains(pair.Key)
-                    ? $"{displayName}\n{pair.Key}\nAlready referenced"
+                    ? UiText("ui.message.already-referenced", "{{displayName}}\n{{key}}\nAlready referenced", ("displayName", displayName), ("key", pair.Key))
                     : $"{displayName}\n{pair.Key}";
 
                 return new WildAnimalFarmAnimalPickerItemRecord(
@@ -271,7 +272,7 @@ public sealed class WildAnimalsEditorService
                         pair.Value.Texture,
                         new Rectangle(0, 0, pair.Value.SpriteWidth, pair.Value.SpriteHeight),
                         !string.IsNullOrWhiteSpace(pair.Value.Texture) && pair.Value.SpriteWidth > 0 && pair.Value.SpriteHeight > 0,
-                        $"Preview: {displayName}"));
+                        UiText("ui.message.preview.797716d9", "Preview: {{displayName}}", ("displayName", displayName))));
             })
             .ToList();
     }
@@ -428,7 +429,7 @@ public sealed class WildAnimalsEditorService
     private WildAnimalsEditorPreviewRecord ResolvePreview(string wildAnimalKey, WildAnimalJson wildAnimal)
     {
         return _resolvePreview(wildAnimalKey, wildAnimal)
-            ?? new WildAnimalsEditorPreviewRecord(null, null, null, false, $"No preview available for {wildAnimalKey}.");
+            ?? new WildAnimalsEditorPreviewRecord(null, null, null, false, UiText("ui.message.no-preview-available-for.3860d88a", "No preview available for {{wildAnimalKey}}.", ("wildAnimalKey", wildAnimalKey)));
     }
 
     private static IReadOnlyList<string> BuildWarnings(
@@ -438,10 +439,10 @@ public sealed class WildAnimalsEditorService
     {
         var warnings = new List<string>();
         foreach (var group in modGroups.Where(group => group.HasWarnings))
-            warnings.Add($"{group.ModId}: unknown farm animal keys [{string.Join(", ", group.UnknownEffectiveKeys)}]");
+            warnings.Add(UiText("ui.message.unknown-farm-animal-keys", "{{modId}}: unknown farm animal keys [{{value}}]", ("modId", group.ModId), ("value", string.Join(", ", group.UnknownEffectiveKeys))));
 
         if (!preview.HasPreview)
-            warnings.Add($"No farm-animal sprite preview could be resolved for {key}.");
+            warnings.Add(UiText("ui.message.no-farm-animal-sprite-preview-could-be-resolved-for", "No farm-animal sprite preview could be resolved for {{key}}.", ("key", key)));
 
         return warnings;
     }
@@ -453,10 +454,10 @@ public sealed class WildAnimalsEditorService
     {
         var warnings = new List<string>();
         foreach (var group in modGroups.Where(group => group.HasWarnings))
-            warnings.Add($"{group.ModId}: unknown farm animal keys [{string.Join(", ", group.UnknownKeys)}]");
+            warnings.Add(UiText("ui.message.unknown-farm-animal-keys", "{{modId}}: unknown farm animal keys [{{value}}]", ("modId", group.ModId), ("value", string.Join(", ", group.UnknownKeys))));
 
         if (!preview.HasPreview)
-            warnings.Add($"No farm-animal sprite preview could be resolved for {key}.");
+            warnings.Add(UiText("ui.message.no-farm-animal-sprite-preview-could-be-resolved-for", "No farm-animal sprite preview could be resolved for {{key}}.", ("key", key)));
 
         return warnings;
     }

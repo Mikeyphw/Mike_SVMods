@@ -24,7 +24,7 @@
             </frame>
         </lane>
 
-        <label *if={HasPendingChanges} text="Unsaved changes: save or discard each marked tab before closing." margin="0,0,0,8" />
+        <label *if={HasPendingChanges} text={#ui.label.unsaved-changes-save-or-discard-each-marked-tab-before-closing} margin="0,0,0,8" />
 
         <frame layout="stretch stretch"
                background={@Mods/StardewUI/Sprites/ControlBorder}
@@ -32,15 +32,16 @@
             <lane *if={IsBreedingTab} *context={:Breeding} layout="stretch stretch" orientation="vertical">
                 <label text={SummaryText} margin="0,0,0,8" />
                 <lane layout="stretch content" margin="0,0,0,12">
-                    <label layout="220px content" text="Pack" />
+                    <label layout="220px content" text={#ui.label.pack} />
                     <dropdown layout="420px content"
                               options={:PackOptions}
+                              option-format={PackFormat}
                               selected-option={<>SelectedPackOption} />
                 </lane>
                 <lane layout="stretch stretch" orientation="horizontal">
                     <scrollable layout="360px stretch" peeking="48">
                         <lane orientation="vertical">
-                            <label text="Females" />
+                            <label text={#ui.label.females} />
                             <label text={SelectedPack} margin="0,0,0,8" />
                             <grid layout="stretch content" item-layout="length: 92">
                                 <lane *repeat={:Females}
@@ -79,15 +80,15 @@
                                    margin="0,20,0,0"
                                    padding="20,16">
                                 <lane orientation="vertical">
-                                    <label text="Female rules" />
+                                    <label text={#ui.label.female-rules} />
                                     <label text={ApplyDailyLuckBoostLabel} margin="0,8,0,0" />
-                                    <button layout="220px content" text="Toggle daily boost" click=|ToggleApplyDailyLuckBoost()| />
+                                    <button layout="220px content" text={#ui.label.toggle-daily-boost} click=|ToggleApplyDailyLuckBoost()| />
                                     <label text={EggChanceSummaryText} margin="0,16,0,0" />
-                                    <label text="Normal egg chance" margin="0,8,0,0" />
+                                    <label text={#ui.label.normal-egg-chance} margin="0,8,0,0" />
                                     <textinput layout="180px 54px" text={<>NormalEggChanceText} />
-                                    <label text="Large egg chance" margin="0,8,0,0" />
+                                    <label text={#ui.label.large-egg-chance} margin="0,8,0,0" />
                                     <textinput layout="180px 54px" text={<>LargeEggChanceText} />
-                                    <label text="Fertilized egg chance" margin="0,8,0,0" />
+                                    <label text={#ui.label.fertilized-egg-chance} margin="0,8,0,0" />
                                     <textinput layout="180px 54px" text={<>FertilizedEggChanceText} />
                                 </lane>
                             </frame>
@@ -97,16 +98,16 @@
                                    margin="0,20,0,0"
                                    padding="20,16">
                                 <lane orientation="vertical">
-                                    <label text="Male rules" />
+                                    <label text={#ui.label.male-rules} />
                                     <label text={SelectedMaleSummaryText} margin="0,8,0,0" />
                                     <label text={SelectedMaleEggsText} />
                                     <label text={SelectedMaleEnabledLabel} margin="0,8,0,0" />
-                                    <button layout="220px content" text="Toggle male enabled" click=|ToggleSelectedMaleEnabled()| />
+                                    <button layout="220px content" text={#ui.label.toggle-male-enabled} click=|ToggleSelectedMaleEnabled()| />
                                     <label text={SelectedMaleAlternatePurchaseLabel} margin="0,8,0,0" />
-                                    <button layout="220px content" text="Toggle alternate purchase" click=|ToggleSelectedMaleAlternatePurchase()| />
-                                    <label text="Male chance" margin="0,8,0,0" />
+                                    <button layout="220px content" text={#ui.label.toggle-alternate-purchase} click=|ToggleSelectedMaleAlternatePurchase()| />
+                                    <label text={#ui.label.male-chance} margin="0,8,0,0" />
                                     <textinput layout="180px 54px" text={<>SelectedMaleChanceText} />
-                                    <label text="Boost by male" margin="0,8,0,0" />
+                                    <label text={#ui.label.boost-by-male} margin="0,8,0,0" />
                                     <textinput layout="180px 54px" text={<>SelectedMaleBoostText} />
                                 </lane>
                             </frame>
@@ -114,9 +115,9 @@
                     </scrollable>
                 </lane>
                 <lane layout="stretch content" margin="0,12,0,0">
-                    <button text="Save" click=|Save()| />
-                    <button text="Discard" click=|Discard()| />
-                    <button text="Reload" click=|Reload()| />
+                    <button text={#ui.label.save} click=|Save()| />
+                    <button text={#ui.label.discard} click=|Discard()| />
+                    <button text={#ui.label.reload} click=|Reload()| />
                 </lane>
             </lane>
 
@@ -132,9 +133,9 @@
                     </frame>
                 </lane>
                 <lane layout="stretch content" margin="0,0,0,12">
-                    <button text="Save" click=|Save()| />
-                    <button text="Discard" click=|Discard()| />
-                    <button text="Reload" click=|Reload()| />
+                    <button text={#ui.label.save} click=|Save()| />
+                    <button text={#ui.label.discard} click=|Discard()| />
+                    <button text={#ui.label.reload} click=|Reload()| />
                 </lane>
 
                 <scrollable *if={IsBrowsing} layout="stretch stretch" peeking="48">
@@ -161,10 +162,10 @@
                 <scrollable *if={IsShowingDetail} layout="stretch stretch" peeking="48">
                     <lane orientation="vertical">
                         <lane layout="stretch content" orientation="horizontal">
-                            <button layout="220px content" text="Back to eggs" click=|BackToBrowser()| />
+                            <button layout="220px content" text={#ui.label.back-to-eggs} click=|BackToBrowser()| />
                             <lane layout="stretch content" orientation="horizontal" horizontal-content-alignment="end">
-                                <button text="Previous" click=|OpenPreviousEgg()| />
-                                <button text="Next" click=|OpenNextEgg()| />
+                                <button text={#ui.label.previous} click=|OpenPreviousEgg()| />
+                                <button text={#ui.label.next} click=|OpenNextEgg()| />
                             </lane>
                         </lane>
 
@@ -175,7 +176,7 @@
                             <lane orientation="vertical" horizontal-content-alignment="middle">
                                 <label font="dialogue" text={PreviewLabel} />
                                 <image *if={HasPreviewSprite} layout="96px 96px" sprite={PreviewSprite} tint={PreviewTint} margin="0,12,0,12" />
-                                <label *if={MissingPreviewSprite} text="No egg preview available." margin="0,8,0,8" />
+                                <label *if={MissingPreviewSprite} text={#ui.label.no-egg-preview-available} margin="0,8,0,8" />
                                 <label text={SelectedEggSummaryText} />
                                 <label text={SelectedColorPreviewText} />
                                 <label text={RenderStatus} />
@@ -187,7 +188,7 @@
                                margin="0,20,0,0"
                                padding="20,16">
                             <lane *if={IsSourceEggMode} orientation="vertical">
-                                <label text="Palette Groups" />
+                                <label text={#ui.label.palette-groups.4cb5dd57} />
                                 <label text={SelectedPaletteGroupSummaryText} margin="0,8,0,0" />
                                 <label text={EnabledPaletteGroupsText} tooltip={PreviewStatusText} margin="0,0,0,8" />
                                 <grid layout="stretch content" item-layout="length: 92">
@@ -209,11 +210,11 @@
                                                 click=|OpenPaletteGroup()| />
                                     </lane>
                                 </grid>
-                                <button layout="260px content" text="Toggle selected group" click=|ToggleSelectedPaletteGroup()| />
+                                <button layout="260px content" text={#ui.label.toggle-selected-group} click=|ToggleSelectedPaletteGroup()| />
                             </lane>
                             <lane *if={IsClonedEggMode} orientation="vertical">
-                                <label text="Palette policy comes from the source egg." />
-                                <label text="Cloned eggs only expose explicit final color override here." margin="0,8,0,0" />
+                                <label text={#ui.label.palette-policy-comes-from-the-source-egg} />
+                                <label text={#ui.label.cloned-eggs-only-expose-explicit-final-color-override-here} margin="0,8,0,0" />
                             </lane>
                         </frame>
 
@@ -222,18 +223,18 @@
                                margin="0,20,0,0"
                                padding="20,16">
                             <lane orientation="vertical">
-                                <label text="Override" />
-                                <label *if={IsSourceEggMode} text="Source eggs only define palette groups for automatic clone coloring." margin="0,8,0,0" />
-                                <label *if={IsClonedEggMode} text="Use the picker or hex field to force a final cloned-egg color." margin="0,8,0,0" />
+                                <label text={#ui.label.override} />
+                                <label *if={IsSourceEggMode} text={#ui.label.source-eggs-only-define-palette-groups-for-automatic-clone-coloring} margin="0,8,0,0" />
+                                <label *if={IsClonedEggMode} text={#ui.label.use-the-picker-or-hex-field-to-force-a-final-cloned-egg-color} margin="0,8,0,0" />
                                 <textinput layout="220px 54px" text={<>SelectedOverrideColorText} />
-                                <button layout="180px content" text="Reset override" click=|ResetOverride()| margin="0,8,0,0" />
+                                <button layout="180px content" text={#ui.label.reset-override} click=|ResetOverride()| margin="0,8,0,0" />
                             </lane>
                         </frame>
 
                         <lane layout="stretch content" margin="0,20,0,0">
-                            <button text="Save" click=|Save()| />
-                            <button text="Discard" click=|Discard()| />
-                            <button text="Reload" click=|Reload()| />
+                            <button text={#ui.label.save} click=|Save()| />
+                            <button text={#ui.label.discard} click=|Discard()| />
+                            <button text={#ui.label.reload} click=|Reload()| />
                         </lane>
                     </lane>
                 </scrollable>
@@ -242,9 +243,9 @@
             <lane *if={IsMappingsTab} *context={:Mappings} layout="stretch stretch" orientation="vertical">
                 <label text={SummaryText} margin="0,0,0,8" />
                 <lane layout="stretch content" margin="0,0,0,12">
-                    <button text="Save" click=|Save()| />
-                    <button text="Discard" click=|Discard()| />
-                    <button text="Reload" click=|Reload()| />
+                    <button text={#ui.label.save} click=|Save()| />
+                    <button text={#ui.label.discard} click=|Discard()| />
+                    <button text={#ui.label.reload} click=|Reload()| />
                 </lane>
 
                 <lane layout="stretch content" orientation="horizontal" margin="0,0,0,12">
@@ -304,10 +305,10 @@
                 <scrollable *if={IsShowingDetail} layout="stretch stretch" peeking="48">
                     <lane orientation="vertical">
                         <lane layout="stretch content" orientation="horizontal">
-                            <button layout="240px content" text="Back to mappings" click=|BackToBrowser()| />
+                            <button layout="240px content" text={#ui.label.back-to-mappings} click=|BackToBrowser()| />
                             <lane layout="stretch content" orientation="horizontal" horizontal-content-alignment="end">
-                                <button text="Previous" click=|OpenPreviousMapping()| />
-                                <button text="Next" click=|OpenNextMapping()| />
+                                <button text={#ui.label.previous} click=|OpenPreviousMapping()| />
+                                <button text={#ui.label.next} click=|OpenNextMapping()| />
                             </lane>
                         </lane>
 
@@ -326,10 +327,10 @@
                                margin="0,20,0,0"
                                padding="20,16">
                             <lane orientation="vertical">
-                                <label text="Base values" />
-                                <label text="Normal" margin="0,8,0,0" />
+                                <label text={#ui.label.base-values} />
+                                <label text={#ui.label.normal} margin="0,8,0,0" />
                                 <label text={BaseNormalItemText} />
-                                <label text="Large" margin="0,8,0,0" />
+                                <label text={#ui.label.large} margin="0,8,0,0" />
                                 <label text={BaseLargeItemText} />
                             </lane>
                         </frame>
@@ -339,10 +340,10 @@
                                margin="0,20,0,0"
                                padding="20,16">
                             <lane orientation="vertical">
-                                <label text="Effective values" />
-                                <label text="Normal" margin="0,8,0,0" />
+                                <label text={#ui.label.effective-values} />
+                                <label text={#ui.label.normal} margin="0,8,0,0" />
                                 <label text={EffectiveNormalItemText} />
-                                <label text="Large" margin="0,8,0,0" />
+                                <label text={#ui.label.large} margin="0,8,0,0" />
                                 <label text={EffectiveLargeItemText} />
                             </lane>
                         </frame>
@@ -352,19 +353,19 @@
                                margin="0,20,0,0"
                                padding="20,16">
                             <lane orientation="vertical">
-                                <label text="Configured overrides" />
-                                <label text="Normal item id" margin="0,8,0,0" />
+                                <label text={#ui.label.configured-overrides} />
+                                <label text={#ui.label.normal-item-id} margin="0,8,0,0" />
                                 <textinput layout="320px 54px" text={<>NormalOverrideText} />
-                                <label text="Large item id" margin="0,8,0,0" />
+                                <label text={#ui.label.large-item-id} margin="0,8,0,0" />
                                 <textinput layout="320px 54px" text={<>LargeOverrideText} />
-                                <button layout="200px content" text="Reset mapping" click=|ResetMapping()| margin="0,12,0,0" />
+                                <button layout="200px content" text={#ui.label.reset-mapping} click=|ResetMapping()| margin="0,12,0,0" />
                             </lane>
                         </frame>
 
                         <lane layout="stretch content" margin="0,20,0,0">
-                            <button text="Save" click=|Save()| />
-                            <button text="Discard" click=|Discard()| />
-                            <button text="Reload" click=|Reload()| />
+                            <button text={#ui.label.save} click=|Save()| />
+                            <button text={#ui.label.discard} click=|Discard()| />
+                            <button text={#ui.label.reload} click=|Reload()| />
                         </lane>
                     </lane>
                 </scrollable>
@@ -376,15 +377,15 @@
                            background={@Mods/StardewUI/Sprites/ControlBorder}
                            padding="20,16">
                         <lane orientation="vertical">
-                            <label font="dialogue" text="Overview" />
+                            <label font="dialogue" text={#ui.label.overview} />
                             <label text={SummaryText} margin="0,8,0,0" />
-                            <label text="Breeding editor keybind" margin="0,12,0,0" />
+                            <label text={#ui.label.breeding-editor-keybind} margin="0,12,0,0" />
                             <label text={BreedingKeybindText} />
                             <label text={BreedingAvailabilityText} />
-                            <label text="Colors editor keybind" margin="0,12,0,0" />
+                            <label text={#ui.label.colors-editor-keybind} margin="0,12,0,0" />
                             <label text={ColorsKeybindText} />
                             <label text={ColorsAvailabilityText} />
-                            <label text="Mappings editor keybind" margin="0,12,0,0" />
+                            <label text={#ui.label.mappings-editor-keybind} margin="0,12,0,0" />
                             <label text={MappingsKeybindText} />
                             <label text={MappingsAvailabilityText} />
                         </lane>
@@ -395,10 +396,10 @@
                            margin="0,16,0,0"
                            padding="20,16">
                         <lane orientation="vertical">
-                            <label font="dialogue" text="General" />
-                            <checkbox label-text="Edit egg list by name" is-checked={<>EditEggListByName} />
-                            <checkbox label-text="Edit birth text" is-checked={<>EditBirthText} margin="0,8,0,0" />
-                            <checkbox label-text="Alternate birth text" is-checked={<>AlternateBirthText} margin="0,8,0,0" />
+                            <label font="dialogue" text={#ui.label.general} />
+                            <checkbox label-text={#ui.label.edit-egg-list-by-name} is-checked={<>EditEggListByName} />
+                            <checkbox label-text={#ui.label.edit-birth-text} is-checked={<>EditBirthText} margin="0,8,0,0" />
+                            <checkbox label-text={#ui.label.alternate-birth-text} is-checked={<>AlternateBirthText} margin="0,8,0,0" />
                         </lane>
                     </frame>
 
@@ -407,15 +408,16 @@
                            margin="0,16,0,0"
                            padding="20,16">
                         <lane orientation="vertical">
-                            <label font="dialogue" text="Edits" />
-                            <label text="Animal" margin="0,10,0,0" />
+                            <label font="dialogue" text={#ui.label.edits} />
+                            <label text={#ui.label.animal} margin="0,10,0,0" />
                             <dropdown layout="420px content"
                                       options={:AnimalOptionKeys}
+                                      option-format={AnimalFormat}
                                       selected-option={<>SelectedAnimalKey} />
                             <label text={SelectedAnimalLabel} margin="0,8,0,10" />
-                            <checkbox label-text="Enable egg list edits" is-checked={<>EnableEggListEdit} />
-                            <checkbox label-text="Enable birth text edits" is-checked={<>EnableBirthTextEdit} margin="0,8,0,0" />
-                            <checkbox label-text="Enable clone eggs edits" is-checked={<>EnableCloneEggsEdit} margin="0,8,0,0" />
+                            <checkbox label-text={#ui.label.enable-egg-list-edits} is-checked={<>EnableEggListEdit} />
+                            <checkbox label-text={#ui.label.enable-birth-text-edits} is-checked={<>EnableBirthTextEdit} margin="0,8,0,0" />
+                            <checkbox label-text={#ui.label.enable-clone-eggs-edits} is-checked={<>EnableCloneEggsEdit} margin="0,8,0,0" />
                         </lane>
                     </frame>
 
@@ -424,18 +426,19 @@
                            margin="0,16,0,0"
                            padding="20,16">
                         <lane orientation="vertical">
-                            <label font="dialogue" text="Cloning" />
-                            <checkbox label-text="Clone vanilla eggs" is-checked={<>CloneVanillaEggs} />
-                            <checkbox label-text="Dino egg as artifact" is-checked={<>DinoEggAsArtifact} margin="0,8,0,0" />
-                            <checkbox label-text="Clone machine rules" is-checked={<>CloneMachineRules} margin="0,8,0,0" />
-                            <checkbox label-text="Use dynamic clone textures" is-checked={<>UseDynamicCloneTextures} margin="0,8,0,0" />
-                            <label text="Dynamic clone tint mode" margin="0,10,0,0" />
+                            <label font="dialogue" text={#ui.label.cloning} />
+                            <checkbox label-text={#ui.label.clone-vanilla-eggs} is-checked={<>CloneVanillaEggs} />
+                            <checkbox label-text={#ui.label.dino-egg-as-artifact} is-checked={<>DinoEggAsArtifact} margin="0,8,0,0" />
+                            <checkbox label-text={#ui.label.clone-machine-rules} is-checked={<>CloneMachineRules} margin="0,8,0,0" />
+                            <checkbox label-text={#ui.label.use-dynamic-clone-textures} is-checked={<>UseDynamicCloneTextures} margin="0,8,0,0" />
+                            <label text={#ui.label.dynamic-clone-tint-mode} margin="0,10,0,0" />
                             <dropdown layout="320px content"
                                       options={:DynamicCloneTintModeOptions}
+                                      option-format={TintModeFormat}
                                       selected-option={<>SelectedDynamicCloneTintMode} />
-                            <checkbox label-text="Only fertilized eggs" is-checked={<>OnlyFertilizedEggs} margin="0,10,0,0" />
-                            <checkbox label-text="Color cloned milk" is-checked={<>ColorClonedMilk} margin="0,8,0,0" />
-                            <checkbox label-text="Exclusive rabbit wool" is-checked={<>ExclusiveRabbitWool} margin="0,8,0,0" />
+                            <checkbox label-text={#ui.label.only-fertilized-eggs} is-checked={<>OnlyFertilizedEggs} margin="0,10,0,0" />
+                            <checkbox label-text={#ui.label.color-cloned-milk} is-checked={<>ColorClonedMilk} margin="0,8,0,0" />
+                            <checkbox label-text={#ui.label.exclusive-rabbit-wool} is-checked={<>ExclusiveRabbitWool} margin="0,8,0,0" />
                         </lane>
                     </frame>
 
@@ -444,16 +447,16 @@
                            margin="0,16,0,0"
                            padding="20,16">
                         <lane orientation="vertical">
-                            <label font="dialogue" text="Breeding Globals" />
-                            <checkbox label-text="Breeding system enabled" is-checked={<>BreedingSystemEnabled} />
-                            <checkbox label-text="Deterministic breeding RNG" is-checked={<>DeterministicBreedingRng} margin="0,8,0,0" />
-                            <label text="Daily luck bonus" margin="0,10,0,0" />
+                            <label font="dialogue" text={#ui.label.breeding-globals} />
+                            <checkbox label-text={#ui.label.breeding-system-enabled} is-checked={<>BreedingSystemEnabled} />
+                            <checkbox label-text={#ui.label.deterministic-breeding-rng} is-checked={<>DeterministicBreedingRng} margin="0,8,0,0" />
+                            <label text={#ui.label.daily-luck-bonus} margin="0,10,0,0" />
                             <textinput layout="180px 54px" text={<>DailyLuckBonusText} />
-                            <label text="Normal egg chance" margin="0,10,0,0" />
+                            <label text={#ui.label.normal-egg-chance} margin="0,10,0,0" />
                             <textinput layout="180px 54px" text={<>NormalEggChanceText} />
-                            <label text="Large egg chance" margin="0,10,0,0" />
+                            <label text={#ui.label.large-egg-chance} margin="0,10,0,0" />
                             <textinput layout="180px 54px" text={<>LargeEggChanceText} />
-                            <label text="Fertilized egg chance" margin="0,10,0,0" />
+                            <label text={#ui.label.fertilized-egg-chance} margin="0,10,0,0" />
                             <textinput layout="180px 54px" text={<>FertilizedEggChanceText} />
                         </lane>
                     </frame>
@@ -466,9 +469,9 @@
                     </frame>
 
                     <lane layout="stretch content" margin="0,16,0,0">
-                        <button text="Save" click=|Save()| />
-                        <button text="Discard" click=|Discard()| />
-                        <button text="Reload" click=|Reload()| />
+                        <button text={#ui.label.save} click=|Save()| />
+                        <button text={#ui.label.discard} click=|Discard()| />
+                        <button text={#ui.label.reload} click=|Reload()| />
                     </lane>
                 </lane>
             </scrollable>
@@ -478,18 +481,18 @@
                        background={@Mods/StardewUI/Sprites/ControlBorder}
                        padding="20,16">
                     <lane orientation="vertical">
-                        <label font="dialogue" text="Debug" />
-                        <checkbox label-text="Show edits" is-checked={<>ShowEdits} />
-                        <checkbox label-text="Show animal keys" is-checked={<>ShowAnimalKeys} margin="0,8,0,0" />
-                        <checkbox label-text="Verbose logging" is-checked={<>VerboseLogging} margin="0,8,0,0" />
-                        <checkbox label-text="Testing logging" is-checked={<>TestingLogging} margin="0,8,0,0" />
+                        <label font="dialogue" text={#ui.label.debug} />
+                        <checkbox label-text={#ui.label.show-edits} is-checked={<>ShowEdits} />
+                        <checkbox label-text={#ui.label.show-animal-keys} is-checked={<>ShowAnimalKeys} margin="0,8,0,0" />
+                        <checkbox label-text={#ui.label.verbose-logging} is-checked={<>VerboseLogging} margin="0,8,0,0" />
+                        <checkbox label-text={#ui.label.testing-logging} is-checked={<>TestingLogging} margin="0,8,0,0" />
                     </lane>
                 </frame>
 
                 <lane layout="stretch content" margin="0,16,0,0">
-                    <button text="Save" click=|Save()| />
-                    <button text="Discard" click=|Discard()| />
-                    <button text="Reload" click=|Reload()| />
+                    <button text={#ui.label.save} click=|Save()| />
+                    <button text={#ui.label.discard} click=|Discard()| />
+                    <button text={#ui.label.reload} click=|Reload()| />
                 </lane>
             </lane>
         </frame>

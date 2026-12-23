@@ -1,3 +1,4 @@
+using static LetMeHatch.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using LetMeHatch.GameAssetManagement;
@@ -109,18 +110,18 @@ public sealed partial class LmhCoordinator
 
     public string GetBreedingEditorAvailabilityText()
         => HasStardewUiAvailable()
-            ? "StardewUI editor hub is available and can open the Breeding tab."
-            : "StardewUI editor hub requires StardewUI.";
+            ? UiText("ui.message.editor-available", "StardewUI editor hub is available and can open the {{tab}} tab.", ("tab", UiText("ui.label.breeding", "Breeding")))
+            : UiText("ui.label.editor-unavailable", "StardewUI editor hub requires StardewUI.");
 
     public string GetColorsEditorAvailabilityText()
         => HasStardewUiAvailable()
-            ? "StardewUI editor hub is available and can open the Colors tab."
-            : "StardewUI editor hub requires StardewUI.";
+            ? UiText("ui.message.editor-available", "StardewUI editor hub is available and can open the {{tab}} tab.", ("tab", UiText("ui.label.colors", "Colors")))
+            : UiText("ui.label.editor-unavailable", "StardewUI editor hub requires StardewUI.");
 
     public string GetAdvancedMappingsEditorAvailabilityText()
         => HasStardewUiAvailable()
-            ? "StardewUI editor hub is available and can open the Mappings tab."
-            : "StardewUI editor hub requires StardewUI.";
+            ? UiText("ui.message.editor-available", "StardewUI editor hub is available and can open the {{tab}} tab.", ("tab", UiText("ui.label.mappings", "Mappings")))
+            : UiText("ui.label.editor-unavailable", "StardewUI editor hub requires StardewUI.");
 
     public void OpenBreedingEditor()
         => OpenEditorHub(LmhEditorHubTab.Breeding);
@@ -310,22 +311,22 @@ public sealed partial class LmhCoordinator
             var dependencies = new HashSet<string>();
             var inputs = DynamicCloneObjectTextureLoader.ResolveRenderInputs(cloneId, draftOverride, dependencies);
             _textureRefresh.TrackPreviewSources(dependencies);
-            if (inputs is null) return (null, buffer, "Clone source unavailable (transparent in game).");
+            if (inputs is null) return (null, buffer, UiText("ui.label.clone-source-unavailable", "Clone source unavailable (transparent in game)."));
             if (inputs.Mode == DynamicCloneTintMode.None)
-                return (Tuple.Create(inputs.Source.Texture, inputs.Source.Region), buffer, "Clone preview: tint disabled");
+                return (Tuple.Create(inputs.Source.Texture, inputs.Source.Region), buffer, UiText("ui.label.clone-tint-disabled", "Clone preview: tint disabled"));
             var pixels = inputs.Pixels();
             if (buffer is { IsDisposed: false })
                 buffer.SetData(pixels);
             else
                 buffer = CloneObjectSpriteSource.Upload(pixels);
             return (Tuple.Create(buffer, new Rectangle(0, 0, 16, 16)), buffer,
-                $"Clone preview: {inputs.Mode} — #{inputs.Tint.R:X2}{inputs.Tint.G:X2}{inputs.Tint.B:X2}");
+                UiText("ui.message.clone-preview", "Clone preview: {{mode}} — {{color}}", ("mode", UiChoice(inputs.Mode.ToString())), ("color", $"#{inputs.Tint.R:X2}{inputs.Tint.G:X2}{inputs.Tint.B:X2}")));
         }
         catch (Exception ex)
         {
             if (_failedEggPreview.ShouldReport(DateTimeOffset.UtcNow))
                 _log.Log($"Draft clone preview failed for '{cloneId}': {ex.Message}", LogLevel.Warn);
-            return (null, buffer, "Clone preview unavailable.");
+            return (null, buffer, UiText("ui.label.clone-preview-unavailable", "Clone preview unavailable."));
         }
     }
 

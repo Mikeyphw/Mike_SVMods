@@ -1,3 +1,5 @@
+using Mikew.NestCore.Helpers.Localization;
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using Mikew.NestCore.Integrations.Gmcm;
 using Mikew.NestCore.Integrations.StardewUI;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
@@ -61,13 +63,13 @@ internal sealed partial class RoosterCoordinator
 
     internal string GetCompatEditorAvailabilityText()
         => HasStardewUiAvailable()
-            ? "StardewUI editor hub is available and can open the Compat tab."
-            : "StardewUI editor hub requires StardewUI.";
+            ? UiText("ui.message.editor-available", "StardewUI editor hub is available and can open the {{tab}} tab.", ("tab", UiText("ui.label.compat", "Compat")))
+            : UiText("ui.label.editor-unavailable", "StardewUI editor hub requires StardewUI.");
 
     internal string GetProduceEditorAvailabilityText()
         => HasStardewUiAvailable()
-            ? "StardewUI editor hub is available and can open the Produce tab."
-            : "StardewUI editor hub requires StardewUI.";
+            ? UiText("ui.message.editor-available", "StardewUI editor hub is available and can open the {{tab}} tab.", ("tab", UiText("ui.label.produce", "Produce")))
+            : UiText("ui.label.editor-unavailable", "StardewUI editor hub requires StardewUI.");
 
     internal void TryOpenCompatEditor()
         => TryOpenEditorHub(RoosterEditorHubTab.Compat, RoosterType.White, RoosterProduceSection.Normal);
@@ -135,6 +137,8 @@ internal sealed partial class RoosterCoordinator
                         menu.View(viewName);
                         RoosterEditorHubViewModel? viewModel = null;
                         menu.Context(() => viewModel = CreateEditorHubViewModel());
+                        menu.OwnResources(context => context is RoosterEditorHubViewModel hub
+                            ? new EditorLocaleWatch(Helper.Events.GameLoop, () => Helper.Translation.Locale, hub.RefreshEditorLocale) : null);
                         menu.ConfigureController(controller =>
                         {
                             controller.DimmingAmount = 0.6f;

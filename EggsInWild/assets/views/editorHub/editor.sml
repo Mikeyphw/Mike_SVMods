@@ -17,59 +17,61 @@
                         <label text={VisibilitySummary} />
                     </lane>
                     <lane layout="420px content" orientation="vertical" margin="24,0,0,0">
-                        <label text="Status" />
+                        <label text={#ui.label.status} />
                         <label text={DirtyStatusText} />
                     </lane>
                 </lane>
 
                 <lane layout="stretch content" orientation="vertical" margin="0,12,0,0">
-                    <label text="Search" />
+                    <label text={#ui.label.search} />
                     <textinput layout="420px 54px" text={<>SearchText} />
                 </lane>
 
                 <lane layout="stretch content" orientation="horizontal" margin="0,12,0,0">
                     <lane layout="190px content" orientation="vertical">
-                        <label text="Magic filter" />
+                        <label text={#ui.label.magic-filter} />
                         <dropdown layout="stretch content"
                                   options={:MagicFilterOptions}
+                                  option-format={MagicFilterFormat}
                                   selected-option={<>SelectedMagicFilter} />
                     </lane>
                     <lane layout="190px content" orientation="vertical" margin="20,0,0,0">
-                        <label text="Size filter" />
+                        <label text={#ui.label.size-filter} />
                         <dropdown layout="stretch content"
                                   options={:SizeFilterOptions}
+                                  option-format={SizeFilterFormat}
                                   selected-option={<>SelectedSizeFilter} />
                     </lane>
                     <lane layout="stretch content" orientation="horizontal" margin="24,24,0,0">
-                        <checkbox label-text="Overridden" is-checked={<>FilterOverridden} />
-                        <checkbox label-text="Disabled" is-checked={<>FilterDisabled} />
-                        <checkbox label-text="Warnings" is-checked={<>FilterWarnings} />
-                        <checkbox label-text="Show invalid groups" is-checked={<>ShowInvalidAnimals} />
+                        <checkbox label-text={#ui.label.overridden} is-checked={<>FilterOverridden} />
+                        <checkbox label-text={#ui.label.disabled} is-checked={<>FilterDisabled} />
+                        <checkbox label-text={#ui.label.warnings} is-checked={<>FilterWarnings} />
+                        <checkbox label-text={#ui.label.show-invalid-groups} is-checked={<>ShowInvalidAnimals} />
                     </lane>
                 </lane>
 
                 <lane layout="stretch content" orientation="horizontal" margin="0,8,0,0">
-                    <button text="Save" click=|Save()| />
-                    <button text="Discard" click=|Discard()| />
-                    <button text="Reload" click=|Reload()| />
-                    <button text="Add Wild Animal" click=|StartAddWildAnimal()| />
+                    <button text={#ui.label.save} click=|Save()| />
+                    <button text={#ui.label.discard} click=|Discard()| />
+                    <button text={#ui.label.reload} click=|Reload()| />
+                    <button text={#ui.label.add-wild-animal} click=|StartAddWildAnimal()| />
                 </lane>
 
                 <label text={StatusText} margin="0,8,0,0" />
 
                 <lane *if={ShowSelectionConfirmation} layout="stretch content" orientation="vertical">
-                    <label text="Unsaved changes detected. Confirm before switching animals." />
+                    <label text={#ui.label.unsaved-changes-detected-confirm-before-switching-animals} />
                     <lane orientation="horizontal">
-                        <button text="Switch anyway" click=|ConfirmSelectionChange()| />
-                        <button text="Stay here" click=|CancelSelectionChange()| />
+                        <button text={#ui.label.switch-anyway} click=|ConfirmSelectionChange()| />
+                        <button text={#ui.label.stay-here} click=|CancelSelectionChange()| />
                     </lane>
                 </lane>
 
                 <lane *if={ShowCloseConfirmation} layout="stretch content" orientation="vertical">
-                    <label text="Unsaved changes detected. Confirm discard, then close the menu again." />
+                    <label text={#ui.label.unsaved-changes-detected-confirm-discard-then-close-the-menu-again} />
                     <lane orientation="horizontal">
-                        <button text="Discard changes" click=|ConfirmClose()| />
-                        <button text="Keep editing" click=|CancelClose()| />
+                        <button text={#ui.label.discard-changes} click=|ConfirmClose()| />
+                        <button text={#ui.label.keep-editing} click=|CancelClose()| />
                     </lane>
                 </lane>
 
@@ -77,9 +79,9 @@
                     <scrollable layout="stretch stretch" peeking="48">
                         <lane layout="stretch content" orientation="vertical">
                             <lane layout="stretch content" orientation="horizontal">
-                                <button layout="220px content" text="Back to animals" click=|CancelAuthoring()| />
+                                <button layout="220px content" text={#ui.label.back-to-animals} click=|CancelAuthoring()| />
                                 <lane layout="stretch content" orientation="horizontal" horizontal-content-alignment="end">
-                                    <button text="Confirm" click=|ConfirmAuthoring()| />
+                                    <button text={#ui.label.confirm} click=|ConfirmAuthoring()| />
                                 </lane>
                             </lane>
 
@@ -90,11 +92,11 @@
                                 <lane orientation="vertical">
                                     <label font="dialogue" text={AuthoringTitle} />
                                     <label text={AuthoringHelpText} margin="0,8,0,0" />
-                                    <label *if={IsAuthoringNewAnimal} text="Wild animal key" margin="0,12,0,0" />
+                                    <label *if={IsAuthoringNewAnimal} text={#ui.label.wild-animal-key} margin="0,12,0,0" />
                                     <textinput *if={IsAuthoringNewAnimal} layout="420px 54px" text={<>NewWildAnimalKey} />
-                                    <label *if={IsAuthoringNewGroup} text="Mod group id" margin="0,12,0,0" />
+                                    <label *if={IsAuthoringNewGroup} text={#ui.label.mod-group-id} margin="0,12,0,0" />
                                     <textinput *if={IsAuthoringNewGroup} layout="420px 54px" text={<>AuthoringModGroupId} />
-                                    <label text="Search farm animals" margin="0,12,0,0" />
+                                    <label text={#ui.label.search-farm-animals} margin="0,12,0,0" />
                                     <textinput layout="420px 54px" text={<>PickerSearchText} />
                                     <label text={PickerSummary} margin="0,12,0,0" />
                                     <label *if={HasAuthoringError} text={AuthoringErrorText} margin="0,8,0,0" />
@@ -117,8 +119,8 @@
                             </grid>
 
                             <lane layout="stretch content" orientation="horizontal" margin="0,20,0,0">
-                                <button text="Confirm" click=|ConfirmAuthoring()| />
-                                <button text="Cancel" click=|CancelAuthoring()| />
+                                <button text={#ui.label.confirm} click=|ConfirmAuthoring()| />
+                                <button text={#ui.label.cancel} click=|CancelAuthoring()| />
                             </lane>
                         </lane>
                     </scrollable>
@@ -127,8 +129,8 @@
                 <lane *if={IsBrowsingWithoutAuthoring} layout="stretch stretch" margin="0,16,0,0">
                     <scrollable layout="stretch stretch" peeking="48">
                         <lane layout="stretch content" orientation="vertical">
-                            <label *if={ShowEmptyState} text="No animals match the current search and filters." />
-                            <label *if={HasHiddenSelection} text="Selected animal is hidden by the current filters." />
+                            <label *if={ShowEmptyState} text={#ui.label.no-animals-match-the-current-search-and-filters} />
+                            <label *if={HasHiddenSelection} text={#ui.label.selected-animal-is-hidden-by-the-current-filters} />
                             <grid layout="stretch content" item-layout="length: 108">
                                 <lane *repeat={:VisibleAnimals}
                                       layout="stretch content"
@@ -155,10 +157,10 @@
                     <scrollable *context={SelectedAnimal} layout="stretch stretch" peeking="48">
                         <lane layout="stretch content" orientation="vertical">
                         <lane layout="stretch content" orientation="horizontal">
-                            <button layout="220px content" text="Back to animals" click=|^BackToBrowser()| />
+                            <button layout="220px content" text={#ui.label.back-to-animals} click=|^BackToBrowser()| />
                             <lane layout="stretch content" orientation="horizontal" horizontal-content-alignment="end">
-                                <button text="Previous" click=|^OpenPreviousAnimal()| />
-                                <button text="Next" click=|^OpenNextAnimal()| />
+                                <button text={#ui.label.previous} click=|^OpenPreviousAnimal()| />
+                                <button text={#ui.label.next} click=|^OpenNextAnimal()| />
                             </lane>
                         </lane>
 
@@ -166,27 +168,27 @@
                             <lane layout="200px content" orientation="vertical">
                                 <label font="dialogue" text={Key} margin="0,0,0,8" />
                                 <image *if={HasPreviewSprite} layout="144px 144px" sprite={PreviewSprite} />
-                                <label *if={MissingPreviewSprite} text="No preview sprite available." />
+                                <label *if={MissingPreviewSprite} text={#ui.label.no-preview-sprite-available} />
                             </lane>
                             <frame layout="stretch content"
                                    margin="24,0,0,0"
                                    padding="20,16"
                                    background={@Mods/StardewUI/Sprites/ControlBorder}>
                                 <lane orientation="vertical">
-                                    <label text="Overview" />
-                                    <label text="Status:" margin="0,8,0,0" />
+                                    <label text={#ui.label.overview} />
+                                    <label text={#ui.label.status.colon} margin="0,8,0,0" />
                                     <label text={HeaderStatus} />
-                                    <label text="Draft:" margin="0,8,0,0" />
+                                    <label text={#ui.label.draft.colon} margin="0,8,0,0" />
                                     <label text={DirtySummary} />
-                                    <label text="Preview:" margin="0,8,0,0" />
+                                    <label text={#ui.label.preview.colon} margin="0,8,0,0" />
                                     <label text={PreviewStatus} />
-                                    <label text="Enabled:" margin="0,8,0,0" />
+                                    <label text={#ui.label.enabled.colon} margin="0,8,0,0" />
                                     <label text={EnabledText} />
-                                    <label text="Large Egg:" margin="0,8,0,0" />
+                                    <label text={#ui.label.large-egg.colon} margin="0,8,0,0" />
                                     <label text={LargeEggText} />
-                                    <label text="Magic:" margin="0,8,0,0" />
+                                    <label text={#ui.label.magic.colon} margin="0,8,0,0" />
                                     <label text={MagicText} />
-                                    <label text="Price:" margin="0,8,0,0" />
+                                    <label text={#ui.label.price.colon} margin="0,8,0,0" />
                                     <label text={PriceText} />
                                 </lane>
                             </frame>
@@ -197,15 +199,15 @@
                                 <label text={ProgressionSectionLabel} />
                                 <label text={ProgressionSummaryText} margin="0,8,0,0" />
                                 <lane *if={HasProgressionSettings} orientation="horizontal" margin="0,12,0,0">
-                                    <button text="Use default" click=|UseDefaultProgression()| />
-                                    <button text="Force enabled" click=|ForceProgressionEnabled()| />
-                                    <button text="Force disabled" click=|ForceProgressionDisabled()| />
+                                    <button text={#ui.label.use-default} click=|UseDefaultProgression()| />
+                                    <button text={#ui.label.force-enabled} click=|ForceProgressionEnabled()| />
+                                    <button text={#ui.label.force-disabled} click=|ForceProgressionDisabled()| />
                                 </lane>
-                                <label *if={HasProgressionSettings} text="Default mode" margin="0,10,0,0" />
+                                <label *if={HasProgressionSettings} text={#ui.label.default-mode} margin="0,10,0,0" />
                                 <label *if={HasProgressionSettings} text={ProgressionDefaultText} />
-                                <label *if={HasProgressionSettings} text="Current mode" margin="0,8,0,0" />
+                                <label *if={HasProgressionSettings} text={#ui.label.current-mode} margin="0,8,0,0" />
                                 <label *if={HasProgressionSettings} text={ProgressionCurrentText} />
-                                <label *if={HasProgressionSettings} text="Effective mode" margin="0,8,0,0" />
+                                <label *if={HasProgressionSettings} text={#ui.label.effective-mode} margin="0,8,0,0" />
                                 <label *if={HasProgressionSettings} text={ProgressionEffectiveText} />
                             </lane>
                         </frame>
@@ -214,24 +216,24 @@
                             <lane orientation="vertical">
                                 <label text={ScalarSectionLabel} />
                                 <lane orientation="horizontal" margin="0,10,0,0">
-                                    <checkbox label-text="Enabled" is-checked={<>Enabled} />
-                                    <button text="Reset" click=|ResetEnabled()| />
+                                    <checkbox label-text={#ui.label.enabled} is-checked={<>Enabled} />
+                                    <button text={#ui.label.reset} click=|ResetEnabled()| />
                                 </lane>
                                 <label text={EnabledComparison} />
                                 <lane orientation="horizontal" margin="0,8,0,0">
-                                    <checkbox label-text="Large egg" is-checked={<>LargeEgg} />
-                                    <button text="Reset" click=|ResetLargeEgg()| />
+                                    <checkbox label-text={#ui.label.large-egg} is-checked={<>LargeEgg} />
+                                    <button text={#ui.label.reset} click=|ResetLargeEgg()| />
                                 </lane>
                                 <label text={LargeEggComparison} />
                                 <lane orientation="horizontal" margin="0,8,0,0">
-                                    <checkbox label-text="Magic egg" is-checked={<>IsMagic} />
-                                    <button text="Reset" click=|ResetIsMagic()| />
+                                    <checkbox label-text={#ui.label.magic-egg} is-checked={<>IsMagic} />
+                                    <button text={#ui.label.reset} click=|ResetIsMagic()| />
                                 </lane>
                                 <label text={MagicComparison} />
-                                <label text="Price" margin="0,8,0,0" />
+                                <label text={#ui.label.price} margin="0,8,0,0" />
                                 <lane orientation="horizontal">
                                     <textinput layout="220px 54px" text={<>PriceText} />
-                                    <button text="Reset" click=|ResetPrice()| />
+                                    <button text={#ui.label.reset} click=|ResetPrice()| />
                                 </lane>
                                 <label text={PriceComparison} />
                                 <label *if={HasValidationErrors} text={PriceError} />
@@ -250,8 +252,8 @@
                         <frame layout="stretch content" background={@Mods/StardewUI/Sprites/ControlBorder} margin="0,20,0,0" padding="20,16">
                             <lane orientation="vertical">
                                 <label text={ModGroupsSectionLabel} />
-                                <label text="Technical fields and base values are available in tooltips." />
-                                <button text="Add Group" click=|^StartAddModGroup()| margin="0,12,0,0" />
+                                <label text={#ui.label.technical-fields-and-base-values-are-available-in-tooltips} />
+                                <button text={#ui.label.add-group} click=|^StartAddModGroup()| margin="0,12,0,0" />
                                 <frame *repeat={:ModGroups}
                                        layout="stretch content"
                                        background={@Mods/StardewUI/Sprites/ControlBorder}
@@ -262,31 +264,31 @@
                                         <label text={EffectiveLabel} />
                                         <textinput layout="stretch 54px" text={<>KeysText} tooltip={WarningText} margin="0,8,0,8" />
                                         <lane orientation="horizontal">
-                                            <button text="Reset to base" click=|ResetToBase()| />
-                                            <button text="Clear override" click=|ClearOverride()| />
-                                            <button text="Remove group" click=|RemoveGroup()| />
+                                            <button text={#ui.label.reset-to-base} click=|ResetToBase()| />
+                                            <button text={#ui.label.clear-override} click=|ClearOverride()| />
+                                            <button text={#ui.label.remove-group} click=|RemoveGroup()| />
                                         </lane>
                                     </lane>
                                 </frame>
-                                <label text="Add custom mod group" margin="0,12,0,0" />
+                                <label text={#ui.label.add-custom-mod-group} margin="0,12,0,0" />
                                 <lane orientation="horizontal">
                                     <textinput layout="stretch 54px" text={<>NewModGroupId} />
-                                    <button text="Add" click=|AddModGroup()| />
+                                    <button text={#ui.label.add} click=|AddModGroup()| />
                                 </lane>
                             </lane>
                         </frame>
 
                         <frame layout="stretch content" background={@Mods/StardewUI/Sprites/ControlBorder} margin="0,20,0,0" padding="20,16">
                             <lane orientation="vertical">
-                                <label text="Warnings" />
+                                <label text={#ui.label.warnings} />
                                 <label text={WarningSummary} />
                             </lane>
                         </frame>
 
                         <lane layout="stretch content" orientation="horizontal" margin="0,20,0,0">
-                            <button text="Save" click=|^Save()| />
-                            <button text="Discard" click=|^Discard()| />
-                            <button text="Reload" click=|^Reload()| />
+                            <button text={#ui.label.save} click=|^Save()| />
+                            <button text={#ui.label.discard} click=|^Discard()| />
+                            <button text={#ui.label.reload} click=|^Reload()| />
                         </lane>
                         </lane>
                     </scrollable>

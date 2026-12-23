@@ -52,7 +52,7 @@ Contract:
         <lane layout="stretch stretch">
             <scrollable layout="300px stretch" peeking="48">
                 <lane orientation="vertical">
-                    <label text="Packs" />
+                    <label text={#ui.label.packs} />
                     <lane *repeat={:Packs} orientation="vertical">
                         <button layout="stretch content"
                                 text={:ButtonText}
@@ -64,9 +64,9 @@ Contract:
 
             <scrollable layout="320px stretch" peeking="48">
                 <lane orientation="vertical">
-                    <label text="Selected pack" />
+                    <label text={#ui.label.selected-pack} />
                     <label text={SelectedPack} />
-                    <label text="Females" />
+                    <label text={#ui.label.females} />
                     <lane *repeat={:Females} orientation="vertical">
                         <button layout="stretch content"
                                 text={:ButtonText}
@@ -78,16 +78,16 @@ Contract:
 
             <scrollable layout="stretch stretch" peeking="48">
                 <lane *if={HasSelectedFemale} orientation="vertical">
-                    <label text="Selected female" />
+                    <label text={#ui.label.selected-female} />
                     <label text={SelectedFemale} />
                     <lane>
-                        <button text="Overview" click=|ShowOverviewTab()| />
-                        <button text="Rules" click=|ShowRulesTab()| />
+                        <button text={#ui.label.overview} click=|ShowOverviewTab()| />
+                        <button text={#ui.label.rules} click=|ShowRulesTab()| />
                     </lane>
                     <lane *if={IsOverviewTab} orientation="vertical">
                         <label text={ApplyDailyLuckBoostLabel} />
-                        <button text="Toggle daily boost" click=|ToggleApplyDailyLuckBoost()| />
-                        <label text="Males" />
+                        <button text={#ui.label.toggle-daily-boost} click=|ToggleApplyDailyLuckBoost()| />
+                        <label text={#ui.label.males} />
                         <lane *repeat={:Males} orientation="vertical">
                             <button layout="stretch content"
                                     text={:ButtonText}
@@ -96,25 +96,25 @@ Contract:
                         </lane>
                     </lane>
                     <lane *if={IsRulesTab} orientation="vertical">
-                        <label text="Egg chances" />
-                        <label text="Normal" />
+                        <label text={#ui.label.egg-chances} />
+                        <label text={#ui.label.normal} />
                         <textinput layout="180px 54px" text={<>NormalEggChanceText} />
-                        <label text="Large" />
+                        <label text={#ui.label.large} />
                         <textinput layout="180px 54px" text={<>LargeEggChanceText} />
-                        <label text="Fertilized" />
+                        <label text={#ui.label.fertilized} />
                         <textinput layout="180px 54px" text={<>FertilizedEggChanceText} />
 
                         <lane *if={HasSelectedMale} orientation="vertical">
-                            <label text="Selected male" />
+                            <label text={#ui.label.selected-male} />
                             <label text={SelectedMale} />
                             <label text={SelectedMaleEggsText} />
                             <label text={SelectedMaleEnabledLabel} />
-                            <button text="Toggle male enabled" click=|ToggleSelectedMaleEnabled()| />
+                            <button text={#ui.label.toggle-male-enabled} click=|ToggleSelectedMaleEnabled()| />
                             <label text={SelectedMaleAlternatePurchaseLabel} />
-                            <button text="Toggle alternate purchase" click=|ToggleSelectedMaleAlternatePurchase()| />
-                            <label text="Male chance" />
+                            <button text={#ui.label.toggle-alternate-purchase} click=|ToggleSelectedMaleAlternatePurchase()| />
+                            <label text={#ui.label.male-chance} />
                             <textinput layout="180px 54px" text={<>SelectedMaleChanceText} />
-                            <label text="Boost by male" />
+                            <label text={#ui.label.boost-by-male} />
                             <textinput layout="180px 54px" text={<>SelectedMaleBoostText} />
                         </lane>
                     </lane>
@@ -123,9 +123,9 @@ Contract:
         </lane>
 
         <lane layout="stretch content">
-            <button text="Save" click=|Save()| />
-            <button text="Discard" click=|Discard()| />
-            <button text="Reload" click=|Reload()| />
+            <button text={#ui.label.save} click=|Save()| />
+            <button text={#ui.label.discard} click=|Discard()| />
+            <button text={#ui.label.reload} click=|Reload()| />
         </lane>
     </lane>
 </frame>

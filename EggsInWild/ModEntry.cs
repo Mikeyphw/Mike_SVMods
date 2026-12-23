@@ -69,6 +69,7 @@ public sealed partial class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         _config = new SmapiConfigProvider<ModConfig>(helper, Monitor);
+        Infrastructure.Integrations.StardewUi.EditorStrings.Bind(new I18TranslationHelper(helper, Monitor), () => helper.Translation.Locale);
         _config.ConfigUpdated += OnConfigUpdated;
 
         DebugKnobs.Initialize(() => _config.Get());
