@@ -66,6 +66,10 @@ namespace Mikew.NestCore.Helpers
         public string GetOrDefault(string key, string fallback, object? tokens = null)
             => Resolve(key, fallback, tokens, warnMissing: false, out _);
 
+        /// <summary>Player-facing text must not expose incomplete named or legacy placeholders.</summary>
+        public string GetPlayerText(string key, string fallback, object? tokens = null)
+            => Resolve(key, fallback, tokens, warnMissing: false, out _, requireComplete: true);
+
         public bool TryGet(string key, out string result, object? tokens = null)
         {
             result = Resolve(key, string.Empty, tokens, warnMissing: false, out var found);
@@ -76,7 +80,7 @@ namespace Mikew.NestCore.Helpers
         public string GetPlural(string singularKey, string pluralKey, int count)
             => GetString(count == 1 ? singularKey : pluralKey, new { count });
 
-        private string Resolve(string key, string? fallback, object? tokens, bool warnMissing, out bool found)
+        private string Resolve(string key, string? fallback, object? tokens, bool warnMissing, out bool found, bool requireComplete = false)
         {
             found = false;
             if (string.IsNullOrWhiteSpace(key))
@@ -99,10 +103,24 @@ namespace Mikew.NestCore.Helpers
             if (PositionalToken.IsMatch(template))
                 Warn(key, "legacy positional format; use GetLegacyOrDefault or migrate the translation to named tokens");
             // SMAPI owns locale resolution and substitution for actual translations.
-            return found
-                ? translation.Tokens(values).ToString()
-                : NamedToken.Replace(template, m => values.TryGetValue(m.Groups[1].Value.Trim(), out var value)
-                    ? value ?? string.Empty : m.Value);
+            string Render(string text, bool omitMissing = false) => NamedToken.Replace(text,
+                m => values.TryGetValue(m.Groups[1].Value.Trim(), out var value)
+                    ? value ?? string.Empty : omitMissing ? string.Empty : m.Value);
+            var rendered = found ? translation.Tokens(values).ToString() : Render(template);
+            if (!requireComplete) return rendered;
+            var fallbackTemplate = fallback ?? string.Empty;
+            var required = NamedToken.Matches(fallbackTemplate).Cast<Match>()
+                .Select(m => m.Groups[1].Value.Trim());
+            if ((!string.IsNullOrWhiteSpace(fallbackTemplate) && string.IsNullOrWhiteSpace(rendered))
+                || rendered.Contains("{{", StringComparison.Ordinal) || PositionalToken.IsMatch(rendered)
+                || (found && required.Any(name => !expected.Contains(name))))
+            {
+                Warn(key, "incomplete player-facing text; using explicit fallback");
+                rendered = Render(fallbackTemplate, omitMissing: true);
+            }
+            // A malformed fallback or token value is never displayed as a raw placeholder.
+            return PositionalToken.Replace(Regex.Replace(rendered, @"\{\{[^{}]*\}\}", string.Empty), string.Empty)
+                .Replace("{{", string.Empty).Replace("}}", string.Empty);
         }
 
         private Dictionary<string, string?> NormalizeTokens(object? tokens, string key)

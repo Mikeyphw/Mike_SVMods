@@ -293,8 +293,8 @@ private void ApplyChosenEggs(
         if (string.IsNullOrWhiteSpace(animal.ShopDescription))
         {
             var i18nKey = $"shop.description.{key}";
-            var translated = context.I18n.Get(i18nKey).ToString();
-            if (!string.Equals(translated, i18nKey, StringComparison.OrdinalIgnoreCase))
+            var translated = context.I18n.GetPlayerText(i18nKey, string.Empty);
+            if (!string.IsNullOrWhiteSpace(translated))
                 animal.ShopDescription = translated;
         }
 

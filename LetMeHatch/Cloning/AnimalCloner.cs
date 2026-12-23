@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Localization;
 using LetMeHatch.Models;
 using LetMeHatch.Core.Cloning;
 using LetMeHatch.Core.Placeholders;
@@ -107,7 +108,8 @@ namespace LetMeHatch.Cloning
                             contentPack,
                             ref clone.DisplayName,
                             original.DisplayName,
-                            decision.Decision
+                            decision.Decision,
+                            fallback: OriginalName(original.DisplayName)
                         );
                         break;
 
@@ -117,7 +119,8 @@ namespace LetMeHatch.Cloning
                             contentPack,
                             ref clone.ShopDisplayName,
                             original.ShopDisplayName,
-                            decision.Decision
+                            decision.Decision,
+                            fallback: OriginalName(original.ShopDisplayName ?? original.DisplayName)
                         );
                         break;
 
@@ -154,12 +157,18 @@ namespace LetMeHatch.Cloning
             }
         }
 
+        private static string OriginalName(string? value)
+            => string.IsNullOrWhiteSpace(value) || DisplayTextPolicy.HasPackToken(value)
+                ? ModEntry.TranslationHelper.GetPlayerText("gameplay.fallback.animal", "Animal")
+                : value;
+
         private static void ApplyTextDecision(
             IContentStringEvaluator evaluator,
             IContentPack contentPack,
             ref string currentValue,
             string originalValue,
-            PlaceholderStringDecision decision
+            PlaceholderStringDecision decision,
+            string? fallback = null
         )
         {
             if (decision.UseOriginal)
@@ -168,10 +177,7 @@ namespace LetMeHatch.Cloning
                 return;
             }
 
-            if (decision.I18nKey != null)
-            {
-                currentValue = evaluator.TranslateAndEvaluateTokens(contentPack, decision.I18nKey);
-            }
+            currentValue = evaluator.Resolve(contentPack, currentValue, fallback ?? originalValue)!;
         }
 
         private static bool IsEggCategoryObjectId(string itemId)

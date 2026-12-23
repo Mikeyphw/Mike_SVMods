@@ -863,7 +863,7 @@
   "config.value.only Fertilized Eggs": "Only Fertilized Eggs",
   "config.value.original": "Original",
   "egg.fertilized.description": "A fresh egg from the coop with a chick inside, ready to hatch!",
-  "egg.fertilized.name": "Fertilized",
+  "egg.fertilized.name": "{{eggName}} (Fertilized)",
   "shop.gold.description": "Buy Gold Rooster!",
   "shop.gold.displayname": "Gold Rooster",
   "shop.void.description": "Buy Void Roosters!",
@@ -880,5 +880,6 @@
   "config.compat.reset.resetRoosterProviders.name": "Reset rooster providers",
   "config.compat.reset.resetRoosterProviders.description": "On Save, resets enabled rooster providers to defaults (enable all if available).",
   "config.section.compat.validation.text": "Validation",
-  "config.paragraph.compat.validation.help.text": "Shows the latest validation result for your per-save compat selections. Validation runs on save-load and when you click Save in GMCM. Missing optional mods/packs are WARN. For details, run: ra_compat validate"
+  "config.paragraph.compat.validation.help.text": "Shows the latest validation result for your per-save compat selections. Validation runs on save-load and when you click Save in GMCM. Missing optional mods/packs are WARN. For details, run: ra_compat validate",
+    "gameplay.fallback.egg": "Egg"
 }

@@ -2,7 +2,7 @@
     "config.cloning.onlyFertilizedEggs.description": "Generate only fertilized offspring eggs, instead of normal and large cloned eggs.",
     "config.breeding.addAsAlternatePurchase.description": "Show this clone as alternate purchase in shops.",
     "config.breeding.addAsAlternatePurchase.name": "Alternate Purchase",
-    "config.general.alternateBirthText.description": "Alternate Birth Text: A new animal was born: {animalName}!",
+    "config.general.alternateBirthText.description": "Use the alternate egg hatching message.",
     "config.general.alternateBirthText.name": "Alternate Birth Text",
     "config.breeding.applyDailyBoost.description": "Enable daily luck adjustments for this female.",
     "config.breeding.applyDailyBoost.name": "ApplyDaily Boost",
@@ -43,7 +43,7 @@
     "config.breeding.deterministicRng.name": "Deterministic Breeding RNG",
     "config.cloning.dinoEggAsArtifact.description": "Treat cloned dino eggs as museum artifacts, allowing donation to the museum. Best used with mods that expand museum displays.",
     "config.cloning.dinoEggAsArtifact.name": "Dino Eggs as Museum Artifacts",
-    "config.general.editBirthText.description": "Automatically edit missing birth texts to: A baby {animalName} was born!",
+    "config.general.editBirthText.description": "Automatically add birth messages for animals with missing birth text.",
     "config.general.editBirthText.name": "Edit Birth Texts",
     "config.general.editEggListByName.description": "Ensure all eggs can be hatched in an incubator by updating laying animal data.",
     "config.general.editEggListByName.name": "Edit Egg Lists by Name",
@@ -170,6 +170,12 @@
     "config.section.Palettes.text": "Palettes",
     "config.section.Randomization.text": "Color Randomization",
     "fertilizedEgg.description": "It's a fertilized egg.",
-    "fertilizedEgg.name": "Fertilized Egg",
-    "object.Egg": "Egg"
+    "fertilizedEgg.name": "Fertilized Egg: {{animalName}}",
+    "object.Egg": "Egg",
+    "message.birth.normal": "A baby {{animalName}} has hatched!",
+    "message.birth.alternate": "An egg has hatched: {{animalName}}!",
+    "gameplay.clone.name": "{{itemName}}: {{animalName}}",
+    "gameplay.fallback.animal": "Animal",
+    "gameplay.fallback.item": "Item",
+    "gameplay.fallback.description": "A product from a farm animal."
 }

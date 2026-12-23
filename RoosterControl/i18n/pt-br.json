@@ -862,12 +862,12 @@
   "config.value.on Location Change": "On Location Change",
   "config.value.only Fertilized Eggs": "Only Fertilized Eggs",
   "config.value.original": "Original",
-  "egg.fertilized.description": "A fresh egg from the coop with a chick inside, ready to hatch!",
-  "egg.fertilized.name": "Fertilized",
-  "shop.gold.description": "Buy Gold Rooster!",
-  "shop.gold.displayname": "Gold Rooster",
-  "shop.void.description": "Buy Void Roosters!",
-  "shop.void.displayname": "Void Rooster",
+  "egg.fertilized.description": "Um ovo fresco do galinheiro com um filhote dentro, pronto para chocar!",
+  "egg.fertilized.name": "{{eggName}} (fertilizado)",
+  "shop.gold.description": "Compre um galo dourado!",
+  "shop.gold.displayname": "Galo dourado",
+  "shop.void.description": "Compre galos nulos!",
+  "shop.void.displayname": "Galo nulo",
   "config.compatSources.roosters.useAll.name": "Usar todos os provedores",
   "config.compatSources.roosters.useAll.description": "Ativa o modo uni\u00e3o (todos os provedores de galo). Desative para escolher um provedor \u00fanico abaixo.",
   "compat.sources.roosters.noProvidersFound": "Nenhum provedor de galo foi encontrado no cat\u00e1logo de compatibilidade.",
@@ -880,5 +880,6 @@
   "config.compat.reset.resetRoosterProviders.name": "Redefinir provedores de galos",
   "config.compat.reset.resetRoosterProviders.description": "Ao salvar, redefine os provedores de galos habilitados para o padr\u00e3o (habilita todos, se houver).",
   "config.section.compat.validation.text": "Valida\u00e7\u00e3o",
-  "config.paragraph.compat.validation.help.text": "Mostra o resultado mais recente da valida\u00e7\u00e3o das sele\u00e7\u00f5es de compatibilidade por save. A valida\u00e7\u00e3o roda ao carregar o save e quando voc\u00ea clica em Salvar no GMCM. Mods/packs opcionais ausentes contam como AVISO. Para detalhes: execute ra_compat validate"
+  "config.paragraph.compat.validation.help.text": "Mostra o resultado mais recente da valida\u00e7\u00e3o das sele\u00e7\u00f5es de compatibilidade por save. A valida\u00e7\u00e3o roda ao carregar o save e quando voc\u00ea clica em Salvar no GMCM. Mods/packs opcionais ausentes contam como AVISO. Para detalhes: execute ra_compat validate",
+    "gameplay.fallback.egg": "Ovo"
 }

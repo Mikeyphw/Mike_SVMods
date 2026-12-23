@@ -21,7 +21,6 @@ using Object = StardewValley.Object;
 using Mikew.NestCore.Helpers;
 
 using static LetMeHatch.ModEntry;
-using LetMeHatch.Utilities;
 
 namespace LetMeHatch.Cloning
 {

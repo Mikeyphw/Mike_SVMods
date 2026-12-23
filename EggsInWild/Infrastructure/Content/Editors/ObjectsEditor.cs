@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Mikew.NestCore.Helpers.Localization;
 using System.Linq;
 using StardewValley;
 using StardewValley.GameData.FarmAnimals;
@@ -165,7 +166,7 @@ public sealed class ObjectsEditor : AssetEditorBase<ContentContext>
                 context,
                 "object.JunimoNote.displayName",
                 "{{note}}: {{animal}}",
-                new { note = T(context, "object.JunimoNote.name", "Leafwhisper Note"), animal = ResolveFarmAnimalDisplayName(animalKey) }),
+                new { note = T(context, "object.JunimoNote.name", "Leafwhisper Note"), animal = context.AnimalDisplayName(animalKey) }),
             Description = T(context, "object.JunimoNote.description", "A worn parchment, penned by the Junimos."),
             Type = "Basic",
             Category = 0,
@@ -232,7 +233,10 @@ public sealed class ObjectsEditor : AssetEditorBase<ContentContext>
     {
         var normalized = string.IsNullOrWhiteSpace(token) ? "Unknown" : token.Trim();
         var key = $"region.{normalized}.name";
-        return T(context, key, HumanizeCamelCase(normalized));
+        var fallback = normalized.All(c => char.IsLetter(c) || c == ' ')
+            ? HumanizeCamelCase(normalized)
+            : T(context, "region.Unknown.name", "Unknown");
+        return GameDisplayNames.Text(T(context, key, fallback), T(context, "region.Unknown.name", "Unknown"));
     }
 
     private static string HumanizeCamelCase(string token)
@@ -262,33 +266,9 @@ public sealed class ObjectsEditor : AssetEditorBase<ContentContext>
             .ToList();
     }
 
-    private static string ResolveFarmAnimalDisplayName(string animalId)
-    {
-        if (Game1.farmAnimalData is not null && Game1.farmAnimalData.TryGetValue(animalId, out var data))
-        {
-            if (!string.IsNullOrWhiteSpace(data.DisplayName))
-                return data.DisplayName;
-
-            if (!string.IsNullOrWhiteSpace(data.ShopDisplayName))
-                return data.ShopDisplayName;
-        }
-
-        try
-        {
-            var dict = Game1.content.Load<Dictionary<string, FarmAnimalData>>(Strings.AssetNames.FarmAnimals);
-            if (dict.TryGetValue(animalId, out var d) && !string.IsNullOrWhiteSpace(d.DisplayName))
-                return d.DisplayName;
-        }
-        catch
-        {
-            // Best-effort.
-        }
-
-        return animalId;
-    }
 
     private static string T(ContentContext context, string key, string fallback, object? tokens = null)
-        => context.I18n.GetOrDefault(key, fallback, tokens);
+        => context.I18n.GetPlayerText(key, fallback, tokens);
 
     private static IReadOnlyList<EggDefinition> GetEggDefinitions(ContentContext context)
     {

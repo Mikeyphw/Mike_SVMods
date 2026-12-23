@@ -106,7 +106,7 @@ public sealed partial class AnimalNotesOrchestrator
 
             try
             {
-                var hud = new HUDMessage(_i18n.GetString("ui.hud.animalNotes.questIssued"))
+                var hud = new HUDMessage(_i18n.GetPlayerText("ui.hud.animalNotes.questIssued", "You found an Animal Note!"))
                 {
                     timeLeft = 5000,
                     messageSubject = ItemRegistry.Create(p.NoteItemId),

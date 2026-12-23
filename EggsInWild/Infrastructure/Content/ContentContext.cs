@@ -1,4 +1,7 @@
 using StardewModdingAPI;
+using StardewValley;
+using StardewValley.GameData.FarmAnimals;
+using Mikew.NestCore.Helpers.Localization;
 using Mikew.NestCore.Helpers;
 using Mikew.NestCore.Helpers.Logging;
 using EggsInWild.Core.Enums;
@@ -31,6 +34,24 @@ public sealed class ContentContext
     public ModConfig Config { get; }
     public ProgressionStep Step { get; }
     public ModDataSnapshot ModData { get; }
+
+    public string AnimalDisplayName(string animalId)
+    {
+        var fallback = I18n.GetPlayerText("gameplay.fallback.animal", "Animal");
+        if (Game1.farmAnimalData is not null && Game1.farmAnimalData.TryGetValue(animalId, out var animal))
+            return GameDisplayNames.Animal(animal, fallback);
+        try
+        {
+            var data = Helper.GameContent.Load<Dictionary<string, FarmAnimalData>>("Data/FarmAnimals");
+            if (data.TryGetValue(animalId, out animal))
+                return GameDisplayNames.Animal(animal, fallback);
+        }
+        catch (Exception)
+        {
+            // Asset loading can be unavailable or recursive while editing another asset.
+        }
+        return fallback;
+    }
 
     public void Log(string message, LogLevel level = LogLevel.Trace)
         => Logger.Log(message, level);

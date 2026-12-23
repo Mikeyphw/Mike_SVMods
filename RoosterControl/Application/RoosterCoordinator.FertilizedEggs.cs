@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using RoosterControl.Constants;
+using Mikew.NestCore.Helpers.Localization;
 using RoosterControl.Enums;
 using StardewValley.GameData.Objects;
 
@@ -115,6 +116,12 @@ private string GetFertilizedEggId(string eggFullID)
             };
         }
 
+        private string FormatFertilizedName(ObjectData baseEgg)
+        {
+            var eggName = GameDisplayNames.Object(baseEgg, _i18n.GetPlayerText("gameplay.fallback.egg", "Egg"));
+            return _i18n.GetPlayerText("egg.fertilized.name", "{{eggName}} (Fertilized)", new { eggName });
+        }
+
         private ObjectData CreateFertilizedEgg(ObjectData baseEgg)
         {
             if (baseEgg is null)
@@ -143,13 +150,8 @@ private string GetFertilizedEggId(string eggFullID)
             if (!clone.CustomFields.ContainsKey("originalEgg") && baseEgg.CustomFields is not null && baseEgg.CustomFields.TryGetValue("originalEgg", out var originalEgg))
                 clone.CustomFields["originalEgg"] = originalEgg;
 
-            var suffix = _i18n.GetString("egg.fertilized.name");
-            var desc = _i18n.GetString("egg.fertilized.description");
-
-            if (!string.IsNullOrWhiteSpace(clone.DisplayName))
-                clone.DisplayName = $"{clone.DisplayName} ({suffix})";
-            else if (!string.IsNullOrWhiteSpace(baseEgg.DisplayName))
-                clone.DisplayName = $"{baseEgg.DisplayName} ({suffix})";
+            var desc = _i18n.GetPlayerText("egg.fertilized.description", "A fertilized egg ready to hatch.");
+            clone.DisplayName = FormatFertilizedName(baseEgg);
 
             if (!string.IsNullOrWhiteSpace(desc))
                 clone.Description = desc;

@@ -145,6 +145,30 @@ public sealed class TranslationServiceTests
     }
 
     [Fact]
+    public void PlayerTextRefusesMalformedLocalizedTemplateOrOmittedRequiredName()
+    {
+        var provider = new Provider();
+        provider.Default["birth"] = "{{unknown}} was born";
+        provider.Portuguese["birth"] = "Nasceu!";
+        var t = new I18TranslationHelper(new Host(provider), new TestLog());
+        Assert.Equal("Born: Duck!", t.GetPlayerText("birth", "Born: {{animalName}}!", new { animalName = "Duck" }));
+        provider.Locale = "pt-BR";
+        Assert.Equal("Born: Pato!", t.GetPlayerText("birth", "Born: {{animalName}}!", new { animalName = "Pato" }));
+    }
+
+    [Fact]
+    public void PlayerTextUsesCurrentLocaleAndPreservesNamedValueOrdering()
+    {
+        var provider = new Provider();
+        provider.Default["clone"] = "{{itemName}}: {{animalName}}";
+        provider.Portuguese["clone"] = "{{animalName}} — {{itemName}}";
+        var t = new I18TranslationHelper(new Host(provider), new TestLog());
+        Assert.Equal("Egg: Duck", t.GetPlayerText("clone", "{{itemName}}: {{animalName}}", new { itemName = "Egg", animalName = "Duck" }));
+        provider.Locale = "pt-BR";
+        Assert.Equal("Pato — Ovo", t.GetPlayerText("clone", "{{itemName}}: {{animalName}}", new { itemName = "Ovo", animalName = "Pato" }));
+    }
+
+    [Fact]
     public void AuditIsReadOnlyAndDetectsCaseInsensitiveDuplicateNonStrings()
     {
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

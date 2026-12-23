@@ -87,6 +87,8 @@
     <Compile Include="GmcmWidgetSafetyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/GmcmWidgetSafetyTests.cs" />
     <Compile Include="../../NestCore/Helpers/I18TranslationHelper.cs" Link="NestCore/Helpers/I18TranslationHelper.cs" />
     <Compile Include="../../NestCore/Helpers/Logging/ILog.cs" Link="NestCore/Helpers/Logging/ILog.cs" />
+    <Compile Include="../../NestCore/Helpers/Localization/DisplayTextPolicy.cs" Link="NestCore/Helpers/Localization/DisplayTextPolicy.cs" />
+    <Compile Include="GameplayTextPolicyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/GameplayTextPolicyTests.cs" />
     <Compile Include="TranslationServiceTests.cs" Link="Tests/LetMeHatch.Portable.Tests/TranslationServiceTests.cs" />
   </ItemGroup>
 </Project>

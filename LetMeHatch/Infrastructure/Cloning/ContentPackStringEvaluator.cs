@@ -1,52 +1,30 @@
 using System;
 using StardewModdingAPI;
 using Mikew.NestCore.Helpers.Logging;
-using LogScopedHelper = Mikew.NestCore.Helpers.Logging.LogScopedHelper;
-using static Mikew.NestCore.Helpers.Logging.ScopedLogCatalog;
+using Mikew.NestCore.Helpers.Localization;
 
 namespace LetMeHatch.Infrastructure.Cloning;
 
-/// <summary>
-/// Default evaluator for content pack strings.
-/// Content Patcher token evaluation is intentionally disabled; token strings are returned unchanged.
-/// </summary>
+/// <summary>Resolve SMAPI pack translations without executing arbitrary Content Patcher tokens.</summary>
 public sealed class ContentPackStringEvaluator : IContentStringEvaluator
 {
     private readonly ILog _log;
+    private bool _warnedUnresolved;
 
-    private bool _warnedTokenEvaluationDisabled;
+    public ContentPackStringEvaluator(ILog log) => _log = log;
 
-    public ContentPackStringEvaluator(ILog log)
+    public string? Resolve(IContentPack contentPack, string? value, string? original)
     {
-        _log = log;
-    }
-
-    public string Translate(IContentPack contentPack, string i18nKey)
-    {
-        return contentPack.Translation.Get(i18nKey);
-    }
-
-    public string TranslateAndEvaluateTokens(IContentPack contentPack, string i18nKey)
-    {
-        var raw = Translate(contentPack, i18nKey);
-        return EvaluateTokens(contentPack, raw);
-    }
-
-    public string EvaluateTokens(IContentPack contentPack, string value)
-    {
-        if (string.IsNullOrEmpty(value) || !value.Contains("{{", StringComparison.Ordinal))
+        var result = DisplayTextPolicy.ResolvePackText(value, original, key =>
         {
-            return value;
-        }
-
-        if (!_warnedTokenEvaluationDisabled)
+            var translation = contentPack.Translation.Get(key);
+            return translation.HasValue() ? translation.ToString() : null;
+        });
+        if (result.UsedOriginal && !_warnedUnresolved)
         {
-            _warnedTokenEvaluationDisabled = true;
-            LogScopedHelper.Log(_log, ScopedLogCatalog.ModLthteCategory.ContentPipeline,
-                "Content Patcher token evaluation is disabled in Let Me Hatch; leaving token strings unchanged.",
-                LogLevel.Trace
-            );
+            _warnedUnresolved = true;
+            _log.Log("Unresolved content-pack text: retaining original game text; Content Patcher token evaluation remains disabled.", LogLevel.Warn);
         }
-        return value;
+        return result.Text;
     }
 }

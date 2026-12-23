@@ -156,8 +156,5 @@ public sealed class SpecialOrdersEditor : AssetEditorBase<ContentContext>
         => "!" + query;
 
     private static string T(ContentContext context, string key, string fallback)
-    {
-        var translated = context.I18n.Get(key).ToString();
-        return string.Equals(translated, key, System.StringComparison.OrdinalIgnoreCase) ? fallback : translated;
-    }
+        => context.I18n.GetPlayerText(key, fallback);
 }

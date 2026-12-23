@@ -211,7 +211,7 @@ private void InstallHarmonyBootstrap()
     private void OnContentLocaleChanged(object? sender, StardewModdingAPI.Events.LocaleChangedEventArgs e)
     {
         if (_contentPipeline is null) return;
-        foreach (var name in new[] { "Data/FarmAnimals", "Data/Objects", "Data/Mail", "Data/Quests" })
+        foreach (var name in new[] { "Data/FarmAnimals", "Data/Objects", "Data/BigCraftables", "Data/Mail", "Data/Quests", "Data/SpecialOrders", "Data/CraftingRecipes" })
             _contentPipeline.RequestInvalidate(name);
     }
 

@@ -21,7 +21,7 @@ using Object = StardewValley.Object;
 using Mikew.NestCore.Helpers;
 
 using static LetMeHatch.ModEntry;
-using LetMeHatch.Utilities;
+using Mikew.NestCore.Helpers.Localization;
 
 namespace LetMeHatch.Cloning
 {
@@ -361,7 +361,7 @@ namespace LetMeHatch.Cloning
             {
                 HandleDinosaurEgg(clonedItemData, originalItemData);
             }
-            SetDescriptionAndDisplayName(clonedItemData, animalKey, originalItemID);
+            SetDescriptionAndDisplayName(clonedItemData, originalItemData, gameFarmAnimaldata.TryGetValue(animalKey, out var animal) ? animal : null);
             _textureManager.SetTextureAndSpriteIndex(
                 clonedItemData,
                 originalItemData,
@@ -397,13 +397,15 @@ namespace LetMeHatch.Cloning
 
         private void SetDescriptionAndDisplayName(
             ObjectData clonedEggData,
-            string animalKey,
-            string originalItemID
+            ObjectData originalItemData,
+            FarmAnimalData? animal
         )
         {
-            var originalItemDisplayName = GameDisplayNames.GetObjectDisplayName(originalItemID);
-            var animalDisplayName = GameDisplayNames.GetAnimalDisplayName(animalKey);
-            clonedEggData.DisplayName = $"{originalItemDisplayName}: {animalDisplayName}";
+            var itemName = GameDisplayNames.Object(originalItemData, TranslationHelper.GetPlayerText("gameplay.fallback.item", "Item"));
+            var animalName = GameDisplayNames.Animal(animal, TranslationHelper.GetPlayerText("gameplay.fallback.animal", "Animal"));
+            clonedEggData.DisplayName = TranslationHelper.GetPlayerText("gameplay.clone.name", "{{itemName}}: {{animalName}}", new { itemName, animalName });
+            if (DisplayTextPolicy.HasPackToken(clonedEggData.Description))
+                clonedEggData.Description = TranslationHelper.GetPlayerText("gameplay.fallback.description", "A product from a farm animal.");
         }
 
         private void SetPrice(

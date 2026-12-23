@@ -25,7 +25,7 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 
 ## Ordered implementation queue
 
-**Next implementation:** B28, after B27 hosted checks. Game/runtime qualification remains open; do not treat the queue as release qualification.
+**Next implementation:** B29, after B28 hosted checks. Game/runtime qualification remains open; do not treat the queue as release qualification.
 
 | Order | Batch | Deliverable | Priority | Prerequisites |
 |---:|---|---|---|---|
@@ -43,7 +43,7 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 | 12 | B25 | Shared crop/source/tint pipeline; preview/gameplay parity — [portable checks passed; M02 pending](ci/B25_SHARED_SPRITE_PIPELINE.md) | High | B23, B24 |
 | 13 | B26 | Dependency-aware invalidation and EggsInWild incubator refresh — [source implemented; hosted pending](ci/B26_ASSET_REFRESH.md) | High | B25 |
 | 14 | B27 | Locale-aware translation service; direct caller migration — [source implemented; hosted pending](ci/B27_LOCALE_TRANSLATION.md) | High | B16 |
-| 15 | B28 | Missing gameplay/pack translations and game display names | High | B27 |
+| 15 | B28 | Gameplay/pack translations and game display names — [source implemented; hosted pending](ci/B28_GAMEPLAY_LOCALIZATION.md) | High | B27 |
 | 16 | B29 | All consolidated StardewUI editors localized | High | B14, B27, B28 |
 | 17 | B30 | Complete Brazilian Portuguese localization | Medium | B28, B29 |
 | 18 | B31 | Asset registration/path safety and real provider previews | Medium | B20, B23, B25, B26 |

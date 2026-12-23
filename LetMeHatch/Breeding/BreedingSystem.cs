@@ -9,7 +9,7 @@ using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Buildings;
 using StardewValley.GameData.FarmAnimals;
-using StardewValley.TokenizableStrings;
+using Mikew.NestCore.Helpers.Localization;
 using static LetMeHatch.EnumsAndStrings.Enums;
 using System;
 using System.Collections.Generic;
@@ -368,16 +368,7 @@ private void ClearEggLists(List<FarmAnimalData>? animalsThatShareEgg, string egg
         }
 
         private string GetAnimalDisplayName(FarmAnimalData animalData)
-        {
-            if (animalData.DisplayName.StartsWith('['))
-            {
-                return TokenParser.ParseText(animalData.DisplayName);
-            }
-            else
-            {
-                return animalData.DisplayName;
-            }
-        }
+            => GameDisplayNames.Animal(animalData, "Unknown animal");
 
         public static FarmAnimalProduce CreateFarmAnimalProduce(string? ItemID)
         {

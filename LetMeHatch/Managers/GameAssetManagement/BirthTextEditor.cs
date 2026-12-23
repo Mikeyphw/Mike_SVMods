@@ -153,6 +153,7 @@ using LetMeHatch.Framework;
 using Mikew.NestCore.Framework;
 using LetMeHatch.Helpers;
 using StardewModdingAPI;
+using Mikew.NestCore.Helpers.Localization;
 using StardewValley;
 using StardewValley.GameData.FarmAnimals;
 using static LetMeHatch.EnumsAndStrings.Enums;
@@ -174,6 +175,8 @@ namespace LetMeHatch.GameAssetManagement
 
         public void EditBirthText(IDictionary<string, FarmAnimalData> data)
         {
+            if (!ModEntry.Config.EditBirthText)
+                return;
             var exclusions = GetExclusions();
             ModEntry.Config.EditedAnimals[EditType.BirthText] = new();
             EditBirthTextDefault(data, exclusions);
@@ -237,9 +240,10 @@ namespace LetMeHatch.GameAssetManagement
 
         private string GetBirthText(FarmAnimalData animal)
         {
+            var animalName = GameDisplayNames.Animal(animal, TranslationHelper.GetPlayerText("gameplay.fallback.animal", "Animal"));
             return ModEntry.Config.AlternateBirthText
-                ? $"{ModEntry.TranslationHelper.GetString("message.fullbirthtext")}: {animal.DisplayName}!"
-                : $"{ModEntry.TranslationHelper.GetString("message.new")} {animal.DisplayName} {ModEntry.TranslationHelper.GetString("message.hatched")}!";
+                ? TranslationHelper.GetPlayerText("message.birth.alternate", "An egg has hatched: {{animalName}}!", new { animalName })
+                : TranslationHelper.GetPlayerText("message.birth.normal", "A baby {{animalName}} has hatched!", new { animalName });
         }
 
         private bool GetBirthTextCondition(

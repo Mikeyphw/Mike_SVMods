@@ -40,5 +40,5 @@ public sealed class BigCraftablesEditor : AssetEditorBase<ContentContext>
         };
 
     private static string TranslateOrFallback(ContentContext context, string key, string fallback)
-        => context.I18n.GetOrDefault(key, fallback);
+        => context.I18n.GetPlayerText(key, fallback);
 }

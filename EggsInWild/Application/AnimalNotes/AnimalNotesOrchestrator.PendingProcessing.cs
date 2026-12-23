@@ -24,7 +24,7 @@ namespace EggsInWild.Application.AnimalNotes;
 public sealed partial class AnimalNotesOrchestrator
 {
     private string TranslateOrFallback(string key, string fallback)
-        => _i18n.GetOrDefault(key, fallback);
+        => _i18n.GetPlayerText(key, fallback);
 
 private void ProcessPending()
     {

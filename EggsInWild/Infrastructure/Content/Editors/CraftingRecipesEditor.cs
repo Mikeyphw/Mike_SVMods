@@ -36,7 +36,8 @@ public sealed class CraftingRecipesEditor : AssetEditorBase<ContentContext>
             },
             (ModItemIds.ElixirOfRevitalizedEssence, 1),
             isBigCraftable: false,
-            unlockConditions: unlock
+            unlockConditions: unlock,
+            displayName: context.I18n.GetPlayerText("object.ElixirOfRevitalizedEssence.name", ElixirRecipeKey)
         );
 
     private static string CreateIncubatorRecipe(ContentContext context, string unlock)
@@ -56,7 +57,8 @@ public sealed class CraftingRecipesEditor : AssetEditorBase<ContentContext>
             ingredients,
             (ModItemIds.WildEggIncubator, 1),
             isBigCraftable: true,
-            unlockConditions: unlock
+            unlockConditions: unlock,
+            displayName: context.I18n.GetPlayerText("object.WildEggIncubator.name", IncubatorRecipeKey)
         );
     }
 
@@ -64,7 +66,8 @@ public sealed class CraftingRecipesEditor : AssetEditorBase<ContentContext>
         IReadOnlyList<(string itemId, int qty)> ingredients,
         (string outputId, int qty) output,
         bool isBigCraftable,
-        string unlockConditions)
+        string unlockConditions,
+        string displayName)
     {
         var parts = new List<string>(ingredients.Count);
         foreach (var (itemId, qty) in ingredients)
@@ -73,7 +76,7 @@ public sealed class CraftingRecipesEditor : AssetEditorBase<ContentContext>
         var ingredientsString = string.Join(' ', parts);
         var outputString = $"{output.outputId} {output.qty}";
 
-        // Recipe format: "<ingredients>//<output>/<isBigCraftable>/<unlockConditions>/"
-        return $"{ingredientsString}//{outputString}/{(isBigCraftable ? "true" : "false")}/{unlockConditions}/";
+        // Recipe format: "<ingredients>//<output>/<isBigCraftable>/<unlockConditions>/<displayName>"
+        return $"{ingredientsString}//{outputString}/{(isBigCraftable ? "true" : "false")}/{unlockConditions}/{displayName.Replace('/', '-')}";
     }
 }

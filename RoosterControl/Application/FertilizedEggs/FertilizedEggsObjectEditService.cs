@@ -17,7 +17,7 @@ internal sealed class FertilizedEggsObjectEditService
     public void Apply(
         Dictionary<string, ObjectData> objects,
         IDictionary<string, Dictionary<EggTypeEntries, string>> femaleEggs,
-        Func<string> getFertilizedNameSuffix,
+        Func<ObjectData, string> formatFertilizedName,
         Func<string> getFertilizedDescription,
         bool enableSynthesis
     )
@@ -26,8 +26,8 @@ internal sealed class FertilizedEggsObjectEditService
             throw new ArgumentNullException(nameof(objects));
         if (femaleEggs is null)
             throw new ArgumentNullException(nameof(femaleEggs));
-        if (getFertilizedNameSuffix is null)
-            throw new ArgumentNullException(nameof(getFertilizedNameSuffix));
+        if (formatFertilizedName is null)
+            throw new ArgumentNullException(nameof(formatFertilizedName));
         if (getFertilizedDescription is null)
             throw new ArgumentNullException(nameof(getFertilizedDescription));
 
@@ -55,7 +55,7 @@ internal sealed class FertilizedEggsObjectEditService
             {
                 objects[fertId] = CreateFertilizedEgg(
                     baseEgg,
-                    nameSuffix: getFertilizedNameSuffix(),
+                    displayName: formatFertilizedName(baseEgg),
                     description: getFertilizedDescription()
                 );
             }
@@ -65,7 +65,7 @@ internal sealed class FertilizedEggsObjectEditService
         }
     }
 
-    private static ObjectData CreateFertilizedEgg(ObjectData baseEgg, string nameSuffix, string description)
+    private static ObjectData CreateFertilizedEgg(ObjectData baseEgg, string displayName, string description)
     {
         if (baseEgg is null)
             throw new ArgumentNullException(nameof(baseEgg));
@@ -100,10 +100,7 @@ internal sealed class FertilizedEggsObjectEditService
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(clone.DisplayName))
-            clone.DisplayName = $"{clone.DisplayName} ({nameSuffix})";
-        else if (!string.IsNullOrWhiteSpace(baseEgg.DisplayName))
-            clone.DisplayName = $"{baseEgg.DisplayName} ({nameSuffix})";
+        clone.DisplayName = displayName;
 
         if (!string.IsNullOrWhiteSpace(description))
             clone.Description = description;

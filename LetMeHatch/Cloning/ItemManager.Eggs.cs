@@ -21,7 +21,7 @@ using Object = StardewValley.Object;
 using Mikew.NestCore.Helpers;
 
 using static LetMeHatch.ModEntry;
-using LetMeHatch.Utilities;
+using Mikew.NestCore.Helpers.Localization;
 
 namespace LetMeHatch.Cloning
 {
@@ -205,11 +205,12 @@ namespace LetMeHatch.Cloning
         )
         {
             var fertilizedEggID = _cloningHelper.GetFertilizedClonedEggID(animalKey, originalEggID);
+            var animalName = GameDisplayNames.Animal(animalKey, TranslationHelper.GetPlayerText("gameplay.fallback.animal", "Animal"));
             var clonedEggData = new ObjectData
             {
                 Name = fertilizedEggID,
-                DisplayName = $"{TranslationHelper.GetString("fertilizedEgg.name")}: {animalKey}",
-                Description = TranslationHelper.GetString("fertilizedEgg.description"),
+                DisplayName = TranslationHelper.GetPlayerText("fertilizedEgg.name", "Fertilized Egg: {{animalName}}", new { animalName }),
+                Description = TranslationHelper.GetPlayerText("fertilizedEgg.description", "It's a fertilized egg."),
                 Type = "BasicType",
                 Category = StardewValley.Object.EggCategory,
                 Price = originalEggData.Price * FertilizedPriceMultiplier,

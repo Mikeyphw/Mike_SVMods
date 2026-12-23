@@ -58,7 +58,7 @@ public sealed class FertilizedEggsDataObjectsInjectionSnapshotTests
         svc.Apply(
             objects: objects,
             femaleEggs: femaleEggs,
-            getFertilizedNameSuffix: () => "Fertilized",
+            formatFertilizedName: egg => $"{egg.DisplayName} (Fertilized)",
             getFertilizedDescription: () => "Fertilized description",
             enableSynthesis: true
         );

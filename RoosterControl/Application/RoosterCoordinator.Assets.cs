@@ -86,8 +86,8 @@ internal sealed partial class RoosterCoordinator
                 {
                     ctx._fertilizedEggsEditor ??= new FertilizedEggsAssetEditor(
                         roosterHelper: ctx.RoosterHelper,
-                        getFertilizedNameSuffix: () => ctx._i18n.GetString("egg.fertilized.name"),
-                        getFertilizedDescription: () => ctx._i18n.GetString("egg.fertilized.description"),
+                        formatFertilizedName: ctx.FormatFertilizedName,
+                        getFertilizedDescription: () => ctx._i18n.GetPlayerText("egg.fertilized.description", "A fertilized egg ready to hatch."),
                         cloneEggsEnabled: ctx.GetHatchApiCloneEggsOption
                     );
                     ctx._fertilizedEggsEditor.Edit(e);

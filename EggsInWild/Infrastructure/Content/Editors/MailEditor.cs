@@ -83,7 +83,7 @@ public sealed class MailEditor : AssetEditorBase<ContentContext>
     {
         var variant = Game1.random.Next(4);
 
-        var animalName = ResolveFarmAnimalDisplayName(animalKey);
+        var animalName = context.AnimalDisplayName(animalKey);
 
         var bodyKey = $"mail.animalAvailable.body.{variant}";
 
@@ -127,39 +127,12 @@ public sealed class MailEditor : AssetEditorBase<ContentContext>
     }
 
     
-    private static string ResolveFarmAnimalDisplayName(string animalId)
-    {
-        if (Game1.farmAnimalData is not null && Game1.farmAnimalData.TryGetValue(animalId, out var data))
-        {
-            if (!string.IsNullOrWhiteSpace(data.DisplayName))
-                return data.DisplayName;
-
-            if (!string.IsNullOrWhiteSpace(data.ShopDisplayName))
-                return data.ShopDisplayName;
-        }
-
-        try
-        {
-            var dict = Game1.content.Load<Dictionary<string, FarmAnimalData>>(Strings.AssetNames.FarmAnimals);
-            if (dict.TryGetValue(animalId, out var d) && !string.IsNullOrWhiteSpace(d.DisplayName))
-                return d.DisplayName;
-        }
-        catch
-        {
-            // Best-effort.
-        }
-
-        return animalId;
-    }
 
     private static string T(ContentContext context, string key, string fallback, object? tokens = null)
-        => context.I18n.GetOrDefault(key, fallback, tokens);
+        => context.I18n.GetPlayerText(key, fallback, tokens);
 
 
 
 private static string TranslateOrFallback(ContentContext context, string key, string fallback)
-    {
-        var translated = context.I18n.Get(key).ToString();
-        return string.Equals(translated, key, System.StringComparison.OrdinalIgnoreCase) ? fallback : translated;
-    }
+        => context.I18n.GetPlayerText(key, fallback);
 }
