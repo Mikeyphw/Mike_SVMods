@@ -5,10 +5,10 @@
       <DataCollector friendlyName="Code Coverage">
         <Configuration>
           <CodeCoverage>
-            <!-- The three source-linked test assemblies contain production code. -->
+            <!-- The four source-linked test assemblies contain production code. -->
             <ModulePaths>
               <Include>
-                <ModulePath>.*[\\/](RoosterControl\.Pure|EggsInWild\.AnimalNotes\.Tests|LetMeHatch\.Portable\.Tests|EggsInWild\.Portable\.Tests)\.dll$</ModulePath>
+                <ModulePath>.*[\\/](RoosterControl\.Pure|EggsInWild\.AnimalNotes\.Tests|LetMeHatch\.Portable\.Tests|EggsInWild\.Portable\.Tests|RoosterControl\.Compat\.Portable\.Tests)\.dll$</ModulePath>
               </Include>
             </ModulePaths>
             <Sources>

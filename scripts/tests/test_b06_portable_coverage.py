@@ -15,11 +15,14 @@ PROJECTS = {
         "Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs",
         "Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs",
     },
+    "RoosterControl.Compat.Portable.Tests": {
+        "Tests/RoosterControl.Compat.Portable.Tests/CompatPolicyTests.cs",
+    },
     "EggsInWild.Portable.Tests": {
         "Tests/EggsInWild.Tests/TileSearchHistogramTests.cs",
     },
 }
-MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 19, "EggsInWild.Portable.Tests": 3}
+MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 19, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 17}
 
 
 def packages(root):

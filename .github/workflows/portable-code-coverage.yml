@@ -43,7 +43,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Restore and collect all four locked portable suites
+      - name: Restore and collect all five locked portable suites
         run: |
           $sdk = (dotnet --version).Trim()
           if ($LASTEXITCODE -ne 0 -or $sdk -notmatch '^10\.0\.') { throw 'SDK 10 required' }
@@ -53,7 +53,7 @@ jobs:
           $settings = Join-Path $root '.github/coverage/portable.runsettings'
           $results = Join-Path $root '.ci-results/b07'
           if (Test-Path $results) { throw 'Results directory already exists' }
-          $suites = @('RoosterControl.PureTests', 'EggsInWild.AnimalNotes.Tests', 'LetMeHatch.Portable.Tests', 'EggsInWild.Portable.Tests')
+          $suites = @('RoosterControl.PureTests', 'EggsInWild.AnimalNotes.Tests', 'LetMeHatch.Portable.Tests', 'EggsInWild.Portable.Tests', 'RoosterControl.Compat.Portable.Tests')
           foreach ($suite in $suites) {
             $project = Join-Path $root "Tests/$suite/$suite.csproj"
             $output = Join-Path $results $suite

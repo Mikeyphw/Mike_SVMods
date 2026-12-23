@@ -152,4 +152,28 @@ public sealed class FertilizedEggsObjectEditServiceTests
         Assert.False(femaleEggs["CustomHen"].ContainsKey(EggTypeEntries.Fertilized));
         Assert.False(objects.ContainsKey("ModEgg_176_Fertilized"));
     }
+    [Fact]
+    public void Apply_FallsBackFromMissingLargeAndDoesNotModifyBaseTags()
+    {
+        var original = new ObjectData { DisplayName = "Custom Egg", ContextTags = new() { "egg" } };
+        var objects = new Dictionary<string, ObjectData> { ["custom"] = original };
+        var eggs = new Dictionary<EggTypeEntries, string>
+        {
+            [EggTypeEntries.Normal] = "custom",
+            [EggTypeEntries.Large] = "removed-large",
+            [EggTypeEntries.Fertilized] = "removed-native"
+        };
+        var females = new Dictionary<string, Dictionary<EggTypeEntries, string>> { ["Hen"] = eggs };
+        var service = new FertilizedEggsObjectEditService();
+
+        service.Apply(objects, females, () => "Fertilized", () => "Description", true);
+        Assert.Equal("custom_Fertilized", eggs[EggTypeEntries.Fertilized]);
+        var variant = objects["custom_Fertilized"];
+        Assert.Contains("roostercontrol_fertilized_egg", variant.ContextTags);
+        Assert.DoesNotContain("roostercontrol_fertilized_egg", original.ContextTags);
+        Assert.NotSame(original.ContextTags, variant.ContextTags);
+
+        service.Apply(objects, females, () => "Unexpected", () => "Unexpected", true);
+        Assert.Same(variant, objects["custom_Fertilized"]);
+    }
 }

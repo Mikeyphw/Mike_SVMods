@@ -63,11 +63,12 @@
 ## Phase 15 — Compat test matrix + content-pack examples
 - [x] Compat matrix doc (known mods + expected outcomes)
 - [x] Example content packs/templates + schema notes
-- [ ] Reference patterns (match types + gating)
-- [ ] Unit tests: catalog loading + deterministic repair
-- [ ] Unit tests: fertilized mapping determinism (native vs synthesized)
-- [ ] Manual QA checklist + smoke-test notes
-- [ ] Docs wired to templates + matrix
+- [x] Reference patterns (match types + gating)
+- [x] Unit tests: catalog loading + deterministic repair
+- [x] Unit tests: fertilized mapping determinism (native vs synthesized)
+- [x] Manual QA checklist + smoke-test notes
+- [x] Docs wired to templates + matrix
+- [ ] Execute manual in-game QA (see [COMPAT_MATRIX.md](COMPAT_MATRIX.md))
 
 ## Phase 16A — Adopt NestCore GMCM batching helpers
 - [x] Consume NestCore `Links(...)` helper from the RoosterControl root GMCM page

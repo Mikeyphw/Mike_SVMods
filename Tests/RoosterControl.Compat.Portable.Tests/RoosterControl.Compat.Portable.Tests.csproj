@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.10.0" />
+    <PackageReference Include="xunit" Version="2.8.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../RoosterControl/Application/Compat/CompatCatalogModels.cs" Link="RoosterControl/Application/Compat/CompatCatalogModels.cs" />
+    <Compile Include="../../RoosterControl/Application/Compat/CompatSelectionState.cs" Link="RoosterControl/Application/Compat/CompatSelectionState.cs" />
+    <Compile Include="../../RoosterControl/Application/Compat/CompatCatalogPolicy.cs" Link="RoosterControl/Application/Compat/CompatCatalogPolicy.cs" />
+    <Compile Include="../../RoosterControl/Application/FertilizedEggs/FertilizedEggMappingPolicy.cs" Link="RoosterControl/Application/FertilizedEggs/FertilizedEggMappingPolicy.cs" />
+    <Compile Include="CompatPolicyTests.cs" Link="Tests/RoosterControl.Compat.Portable.Tests/CompatPolicyTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../RoosterControl/data/compat/egg_sources.json" Link="egg_sources.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../RoosterControl/data/compat/rooster_sources.json" Link="rooster_sources.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -9,8 +9,8 @@ Rules:
 
 ## Status
 
-- Current: **Phase 15 — Step 3 (Reference patterns: match types + gating)**
-- Last completed: **Phase 15 — Step 2 (Example templates/content packs + schema notes)**
+- Current: **Phase 15 — manual in-game QA and hosted test qualification**
+- Last completed: **Phase 15 — Steps 3–7 implemented (B08; see [COMPAT_MATRIX.md](COMPAT_MATRIX.md))**
 
 ## Goals
 

@@ -123,6 +123,8 @@ jobs:
             min_executed: 19
           - name: EggsInWild.Portable.Tests
             min_executed: 3
+          - name: RoosterControl.Compat.Portable.Tests
+            min_executed: 17
     defaults:
       run:
         shell: pwsh

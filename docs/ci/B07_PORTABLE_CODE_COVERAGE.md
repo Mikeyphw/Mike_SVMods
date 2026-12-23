@@ -37,3 +37,5 @@ same suite. Branch coverage is not independently qualified by this verifier.
 
 See the B07 workflow run for exact hosted results. The workflow succeeds only
 when both hosts actually collect and validate all four suites.
+
+B08 extends this existing workflow with the fifth suite, `RoosterControl.Compat.Portable.Tests` (minimum 17 executions per host), using the same locked collector and production-source evidence checks. The original four suites and their minimum counts are unchanged.
