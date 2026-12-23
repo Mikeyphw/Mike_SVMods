@@ -13,19 +13,24 @@ namespace Mikew.NestCore.Integrations.Gmcm;
 /// - central register/unregister/rebuild;
 /// - optional auto-refresh on locale change (clears cached translations).
 /// </summary>
-public sealed class GmcmIntegration
+public sealed class GmcmIntegration : IDisposable
 {
     private readonly IModHelper _helper;
     private readonly IManifest _manifest;
     private readonly I18TranslationHelper _i18n;
 
-    private bool _registered;
+    private sealed record Definition(Action Reset, Action Save, Action<IGMCMOptionsHelper> Build, bool TitleOnly);
+    private sealed record Request(Func<Definition> Prepare, bool Force, bool Locale, Func<bool>? Ready, int ReadyTicks);
+    private readonly GmcmRegistration<Definition> _registration = new();
+    private bool _registered => _registration.Current is not null && !_registration.IsUncertain;
     private bool _localeHandlerAttached;
-
-    private Action? _lastReset;
-    private Action? _lastSave;
-    private Action<IGMCMOptionsHelper>? _lastBuild;
-    private bool _lastTitleScreenOnly;
+    private bool _disposed;
+    private bool _mutating;
+    private Request? _lastRequest;
+    private Request? _pending;
+    private int _waitTicks;
+    private int _readyTicks;
+    private const int MenuWaitLimit = 3600;
 
     /// <summary>The unified menu helper (GMCM + optional GMCMOptions).</summary>
     public IGMCMOptionsHelper Menu { get; }
@@ -34,7 +39,7 @@ public sealed class GmcmIntegration
     public string FieldIdPrefix => _manifest.UniqueID;
 
     /// <summary>Whether GMCM is installed and API was found.</summary>
-    public bool IsAvailable { get; }
+    public bool IsAvailable => !_disposed && !_registration.IsUncertain;
 
     private GmcmIntegration(
         IModHelper helper,
@@ -48,7 +53,8 @@ public sealed class GmcmIntegration
         _manifest = manifest;
         _i18n = i18n;
 
-        IsAvailable = true;
+        _helper.Events.GameLoop.SaveLoaded += OnSessionChanged;
+        _helper.Events.GameLoop.ReturnedToTitle += OnSessionChanged;
         Menu = new IGMCMOptionsHelper(
             extraOptionsAPI: gmcmOptionsApi,
             configMenuAPI: gmcmApi,
@@ -136,47 +142,134 @@ public sealed class GmcmIntegration
     /// (Re)register the config menu and rebuild all options.
     /// </summary>
     public void Rebuild(
-        Action reset,
-        Action save,
-        Action<IGMCMOptionsHelper> build,
-        bool titleScreenOnly = false,
-        bool force = true,
-        bool attachLocaleHandler = true)
-    {
-        if (!IsAvailable)
-            return;
+        Action reset, Action save, Action<IGMCMOptionsHelper> build,
+        bool titleScreenOnly = false, bool force = true, bool attachLocaleHandler = true)
+        => RebuildPrepared(reset, save, () => build, titleScreenOnly, force, attachLocaleHandler);
 
+    internal void RebuildPrepared(
+        Action reset, Action save, Func<Action<IGMCMOptionsHelper>> prepare,
+        bool titleScreenOnly, bool force, bool attachLocaleHandler,
+        Func<bool>? ready = null, int readyTicks = 1, bool nextTick = false)
+    {
+        if (_disposed || _registration.IsUncertain)
+        {
+            Report("GMCM rebuild refused: integration disposed or registration uncertain.");
+            return;
+        }
         if (_registered && !force)
             return;
-
-        _lastReset = reset;
-        _lastSave = save;
-        _lastBuild = build;
-        _lastTitleScreenOnly = titleScreenOnly;
-
-        if (_registered && force)
-            Menu.Unregister(_manifest);
-
-        if (!_registered || force)
+        if (_mutating)
+            throw new InvalidOperationException("GMCM rebuild is already in progress.");
+        var request = new Request(() => new Definition(reset, save, prepare(), titleScreenOnly),
+            force, attachLocaleHandler, ready, Math.Max(1, readyTicks));
+        CancelPending();
+        if (nextTick || ready is not null || !CanReplace())
         {
-            Menu.Register(reset, save, titleScreenOnly);
-            _registered = true;
+            Schedule(request);
+            return;
         }
-
-        build(Menu);
-
-        if (attachLocaleHandler)
-            AttachLocaleChangedHandler();
+        Apply(request);
     }
 
-    /// <summary>
-    /// Subscribe once to locale changes to clear cached translations + rebuild the menu.
-    /// </summary>
+    // Without a complete cross-screen GMCM edit-state API, defer on any open menu
+    // (including title submenus) and during split-screen play.
+    private static bool CanReplace()
+        => Context.ScreenId == 0 && !Context.IsSplitScreen &&
+            (Game1.activeClickableMenu is null ||
+             Game1.activeClickableMenu is TitleMenu title && TitleMenu.subMenu is null && title.GetChildMenu() is null);
+
+    private static void Report(string message) => ModEntry.MonitorInstance?.Log(message, LogLevel.Warn);
+
+    private void Apply(Request request)
+    {
+        _mutating = true;
+        try
+        {
+            var candidate = request.Prepare(); // define pages before touching the old registration
+            if (!CanReplace())
+            {
+                Schedule(request);
+                return;
+            }
+            _registration.Replace(candidate, d => Menu.Register(d.Reset, d.Save, d.TitleOnly),
+                d => d.Build(Menu), () => Menu.Unregister(_manifest), Report);
+            _lastRequest = request with { Ready = null };
+            if (request.Locale)
+                AttachLocaleChangedHandler();
+            else if (_localeHandlerAttached)
+            {
+                _helper.Events.Content.LocaleChanged -= OnLocaleChanged;
+                _localeHandlerAttached = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Report($"GMCM layout update refused or failed: {ex.Message}");
+        }
+        finally { _mutating = false; }
+    }
+
+    private void Schedule(Request request)
+    {
+        CancelPending();
+        _pending = request;
+        _waitTicks = _readyTicks = 0;
+        _helper.Events.GameLoop.UpdateTicked += OnTick;
+    }
+
+    private void OnTick(object? sender, UpdateTickedEventArgs e)
+    {
+        if (Context.ScreenId != 0)
+            return;
+        var request = _pending;
+        if (request is null) { CancelPending(); return; }
+        var keep = false;
+        try
+        {
+            if (!CanReplace())
+            {
+                keep = ++_waitTicks < MenuWaitLimit;
+                if (!keep) Report("GMCM rebuild expired while menus or split-screen were active; keeping previous layout.");
+                return;
+            }
+            if (request.Ready is not null && !request.Ready())
+            {
+                keep = ++_readyTicks < request.ReadyTicks;
+                if (!keep) Report("GMCM rebuild readiness expired; keeping previous layout.");
+                return;
+            }
+            CancelPending();
+            Apply(request);
+        }
+        catch (Exception ex) { Report($"GMCM scheduled rebuild failed: {ex.Message}"); }
+        finally { if (!keep && ReferenceEquals(_pending, request)) CancelPending(); }
+    }
+
+    internal void CancelPending()
+    {
+        if (_pending is not null)
+            _helper.Events.GameLoop.UpdateTicked -= OnTick;
+        _pending = null;
+    }
+
+    internal bool ScheduleLastGood(Func<bool>? ready, int maxTicks)
+    {
+        if (_disposed || _registration.IsUncertain || _lastRequest is null)
+            return false;
+        Schedule(_lastRequest with { Force = true, Ready = ready, ReadyTicks = Math.Max(1, maxTicks) });
+        return true;
+    }
+
+    private void OnSessionChanged(object? sender, EventArgs e)
+    {
+        if (Context.ScreenId == 0)
+            CancelPending();
+    }
+
     public void AttachLocaleChangedHandler()
     {
-        if (_localeHandlerAttached)
+        if (_disposed || _localeHandlerAttached)
             return;
-
         _helper.Events.Content.LocaleChanged += OnLocaleChanged;
         _localeHandlerAttached = true;
     }
@@ -184,17 +277,28 @@ public sealed class GmcmIntegration
     private void OnLocaleChanged(object? sender, LocaleChangedEventArgs e)
     {
         _i18n.ClearCache();
+        // A queued session-specific rebuild already uses the new locale.
+        if (_pending is null && _lastRequest is not null && !_registration.IsUncertain)
+            Schedule(_lastRequest with { Force = true });
+    }
 
-        if (_lastReset is null || _lastSave is null || _lastBuild is null)
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        CancelPending();
+        _helper.Events.GameLoop.SaveLoaded -= OnSessionChanged;
+        _helper.Events.GameLoop.ReturnedToTitle -= OnSessionChanged;
+        if (_localeHandlerAttached)
+            _helper.Events.Content.LocaleChanged -= OnLocaleChanged;
+        _localeHandlerAttached = false;
+        _lastRequest = null;
+        if (_registered && !CanReplace())
+        {
+            Report("GMCM integration disposed during an active menu; registration retained until restart.");
             return;
-
-        Rebuild(
-            reset: _lastReset,
-            save: _lastSave,
-            build: _lastBuild,
-            titleScreenOnly: _lastTitleScreenOnly,
-            force: true,
-            attachLocaleHandler: true
-        );
+        }
+        try { _registration.Remove(() => Menu.Unregister(_manifest)); }
+        catch (Exception ex) { Report($"GMCM unregister failed: {ex.Message}"); }
     }
 }

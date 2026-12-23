@@ -19,8 +19,10 @@ public sealed class StardewUiHost
 {
     private readonly IModHelper _helper;
     private readonly StardewUiIntegration _integration;
-    private readonly StardewUiLayout _layout = new();
-    private bool _assetsPreloaded;
+    private StardewUiLayout _layout = new();
+    private bool _rebuilding;
+    /// <summary>Increments only after a complete layout is published. Existing handles retain their original generation.</summary>
+    public long LayoutGeneration { get; private set; }
 
     private StardewUiHost(IModHelper helper, StardewUiIntegration integration)
     {
@@ -56,10 +58,9 @@ public sealed class StardewUiHost
     {
         _integration.RegisterAssets(options);
 
-        if (preloadAssetsOnce && !_assetsPreloaded)
+        if (preloadAssetsOnce)
         {
             _integration.PreloadAssetsOnce();
-            _assetsPreloaded = true;
         }
 
         if (preloadModels.Length > 0)
@@ -81,12 +82,18 @@ public sealed class StardewUiHost
         bool preloadAssetsOnce = false,
         params Type[] preloadModels)
     {
-        // Register assets first
-        RegisterAssets(assets, preloadAssetsOnce, preloadModels);
-
-        // Replace the full layout on each rebuild so stale definitions cannot leak forward.
-        _layout.Clear();
-        define(_layout);
+        if (_rebuilding) throw new InvalidOperationException("StardewUI layout rebuild is already in progress.");
+        _rebuilding = true;
+        try
+        {
+            var candidate = new StardewUiLayout();
+            define(candidate);
+            candidate.ValidateAndFreeze();
+            RegisterAssets(assets, preloadAssetsOnce, preloadModels);
+            _layout = candidate;
+            LayoutGeneration++;
+        }
+        finally { _rebuilding = false; }
     }
 
     /// <summary>

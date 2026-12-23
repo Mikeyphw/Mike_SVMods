@@ -20,12 +20,21 @@ public sealed class StardewUiIntegration
     public const string DefaultStardewUiModId = "focustense.StardewUI";
 
     private readonly IManifest _manifest;
-    private bool _assetsPreloaded;
+    private readonly string _modDirectory;
+    private readonly AssetRegistrationLedger _ledger;
+    private static readonly Dictionary<(string Mod, string Directory, string Provider), AssetRegistrationLedger> Ledgers = new();
 
-    private StardewUiIntegration(IManifest manifest, IViewEngine engine)
+    private StardewUiIntegration(IManifest manifest, IViewEngine engine, string directory, string provider)
     {
         _manifest = manifest;
         Engine = engine;
+        _modDirectory = CanonicalDirectory(directory);
+        var key = (manifest.UniqueID.ToUpperInvariant(),
+            OperatingSystem.IsWindows() ? _modDirectory.ToUpperInvariant() : _modDirectory,
+            provider.ToUpperInvariant());
+        if (!Ledgers.TryGetValue(key, out var ledger))
+            Ledgers.Add(key, ledger = new AssetRegistrationLedger());
+        _ledger = ledger;
 
         ViewsPrefix = $"Mods/{manifest.UniqueID}/Views";
         SpritesPrefix = $"Mods/{manifest.UniqueID}/Sprites";
@@ -53,26 +62,84 @@ public sealed class StardewUiIntegration
         string stardewUiModId = DefaultStardewUiModId)
     {
         var engine = helper.ModRegistry.GetApi<IViewEngine>(stardewUiModId);
-        return engine is null ? null : new StardewUiIntegration(manifest, engine);
+        return engine is null ? null : new StardewUiIntegration(manifest, engine, helper.DirectoryPath, stardewUiModId);
     }
 
     /// <summary>
     /// Registers view/sprite/custom-data directories using conventions.
-    /// Safe to call multiple times; last call wins.
+    /// Repeated identical mappings are no-ops; conflicting mappings require restart.
     /// </summary>
     public void RegisterAssets(StardewUiAssetsOptions? options = null)
     {
         options ??= new StardewUiAssetsOptions();
 
-        ViewsPrefix = options.ViewsPrefix ?? $"Mods/{_manifest.UniqueID}/Views";
-        SpritesPrefix = options.SpritesPrefix ?? $"Mods/{_manifest.UniqueID}/Sprites";
-        CustomDataPrefix = options.CustomDataPrefix ?? $"Mods/{_manifest.UniqueID}";
+        string views = Prefix(options.ViewsPrefix ?? $"Mods/{_manifest.UniqueID}/Views");
+        string sprites = Prefix(options.SpritesPrefix ?? $"Mods/{_manifest.UniqueID}/Sprites");
+        string custom = Prefix(options.CustomDataPrefix ?? $"Mods/{_manifest.UniqueID}");
+        var mappings = new List<AssetRegistrationLedger.Mapping>();
+        Add("views", views, options.ViewsDir, required: true);
+        Add("sprites", sprites, options.SpritesDir, required: false);
+        Add("data", custom, options.CustomDataDir, required: false);
+        try
+        {
+            _ledger.Register(mappings, mapping =>
+            {
+                var relative = Path.GetRelativePath(_modDirectory, mapping.Directory);
+                switch (mapping.Kind)
+                {
+                    case "views": Engine.RegisterViews(mapping.Prefix, relative); break;
+                    case "sprites": Engine.RegisterSprites(mapping.Prefix, relative); break;
+                    case "data": Engine.RegisterCustomData(mapping.Prefix, relative); break;
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            ModEntry.MonitorInstance?.Log($"StardewUI asset registration refused: {ex.Message}", LogLevel.Warn);
+            throw;
+        }
+        ViewsPrefix = _ledger.RegisteredPrefix("views", views);
+        SpritesPrefix = _ledger.RegisteredPrefix("sprites", sprites);
+        CustomDataPrefix = _ledger.RegisteredPrefix("data", custom);
 
-        Engine.RegisterViews(ViewsPrefix, options.ViewsDir);
-        Engine.RegisterSprites(SpritesPrefix, options.SpritesDir);
+        void Add(string kind, string prefix, string? directory, bool required)
+        {
+            if (string.IsNullOrWhiteSpace(directory) && !required) return;
+            if (string.IsNullOrWhiteSpace(directory) || Path.IsPathRooted(directory))
+                throw new ArgumentException($"Invalid mod-relative StardewUI {kind} directory.");
+            var path = CanonicalDirectory(Path.Combine(_modDirectory, directory));
+            var relative = Path.GetRelativePath(_modDirectory, path);
+            if (relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar) || Path.IsPathRooted(relative))
+                throw new ArgumentException($"StardewUI {kind} directory escapes the mod root.");
+            if (!Directory.Exists(path))
+            {
+                if (required) throw new DirectoryNotFoundException($"Missing StardewUI views directory: {directory}");
+                return;
+            }
+            mappings.Add(new(kind, prefix, path));
+        }
+    }
 
-        if (!string.IsNullOrWhiteSpace(options.CustomDataDir))
-            Engine.RegisterCustomData(CustomDataPrefix, options.CustomDataDir!);
+    private static string Prefix(string prefix)
+    {
+        var value = prefix.Replace('\\', '/').Trim('/');
+        if (string.IsNullOrWhiteSpace(value) || value.Split('/').Any(p => p is "" or "." or ".."))
+            throw new ArgumentException("Invalid StardewUI asset prefix.");
+        return value;
+    }
+
+    private static string CanonicalDirectory(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(full)!;
+        var current = root;
+        foreach (var part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var next = new DirectoryInfo(Path.Combine(current, part));
+            current = next.Exists && next.LinkTarget is not null
+                ? next.ResolveLinkTarget(true)!.FullName : next.FullName;
+        }
+        return Path.TrimEndingDirectorySeparator(current);
     }
 
 #if NEST_DEV
@@ -107,18 +174,11 @@ public sealed class StardewUiIntegration
     /// Begins preloading assets in the background.
     /// Must not be called more than once per mod.
     /// </summary>
-    public void PreloadAssetsOnce()
-    {
-        if (_assetsPreloaded)
-            return;
+    public void PreloadAssetsOnce() => _ledger.PreloadAssets(Engine.PreloadAssets);
 
-        Engine.PreloadAssets();
-        _assetsPreloaded = true;
-    }
-
-    /// <summary>Preloads reflection metadata for model types used as binding contexts.</summary>
+    /// <summary>Preloads only new reflection model types.</summary>
     public void PreloadModels(params Type[] types)
-        => Engine.PreloadModels(types);
+        => _ledger.PreloadModels(types, Engine.PreloadModels);
 
     /// <summary>Builds a fully-qualified view asset name from a short view name.</summary>
     public string GetViewAssetName(string viewName)

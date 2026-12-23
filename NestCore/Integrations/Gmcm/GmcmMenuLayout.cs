@@ -23,6 +23,12 @@ public sealed class GmcmMenuLayout<TConfig>
     }
 
     
+    private void CheckPage(string pageId)
+    {
+        if (string.IsNullOrWhiteSpace(pageId) || pageId == "root" || _pages.Any(p => p.PageId == pageId))
+            throw new ArgumentException($"Duplicate or invalid GMCM page '{pageId}'.", nameof(pageId));
+    }
+
     public TConfig GetConfig() => _getConfig();
 
     public Func<TConfig> GetConfigFunc() => _getConfig;
@@ -38,6 +44,7 @@ public GmcmMenuLayout<TConfig> Root(Action<GmcmPageBuilder<TConfig>> build)
     /// </summary>
     public GmcmMenuLayout<TConfig> Page(string pageId, Action<GmcmPageBuilder<TConfig>> build, bool printId = false)
     {
+        CheckPage(pageId);
         _pages.Add(PageDef.I18n(pageId, build, printId));
         return this;
     }
@@ -45,6 +52,7 @@ public GmcmMenuLayout<TConfig> Root(Action<GmcmPageBuilder<TConfig>> build)
     /// <summary>Add a page with a custom title (title can still be translated).</summary>
     public GmcmMenuLayout<TConfig> Page(string pageId, Func<string> title, Action<GmcmPageBuilder<TConfig>> build, bool printId = false)
     {
+        CheckPage(pageId);
         _pages.Add(PageDef.Custom(pageId, title, build, printId));
         return this;
     }
@@ -67,6 +75,33 @@ public GmcmMenuLayout<TConfig> Root(Action<GmcmPageBuilder<TConfig>> build)
             Page(pageId, title, build, printId);
 
         return this;
+    }
+
+    /// <summary>Evaluate declarative page bodies once, with no upstream registration.
+    /// Replay the same recorded option operations on rollback, preserving stable field IDs.</summary>
+    internal Action Prepare()
+    {
+        var operations = new List<Action>();
+        Record("root", builder => { foreach (var root in _root) root(builder); });
+        foreach (var page in _pages)
+        {
+            operations.Add(() =>
+            {
+                if (page.Title is null) _menu.AddPage(page.PageId, printID: page.PrintId);
+                else _menu.AddPage(page.PageId, page.Title, printID: page.PrintId);
+            });
+            Record(page.PageId, page.Build);
+        }
+        var snapshot = operations.ToArray();
+        return () => { foreach (var operation in snapshot) operation(); };
+
+        void Record(string id, Action<GmcmPageBuilder<TConfig>> define)
+        {
+            var builder = new GmcmPageBuilder<TConfig>(_menu, _getConfig, _fieldIdPrefix, operations);
+            builder.SetCurrentPage(id);
+            try { define(builder); }
+            finally { builder.FinishPreparation(); }
+        }
     }
 
     public void Build()

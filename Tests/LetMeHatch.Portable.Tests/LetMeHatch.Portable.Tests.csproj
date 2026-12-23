@@ -60,5 +60,8 @@
     <Compile Include="../../LetMeHatch/Core/Cloning/TextureOwnership.cs" Link="LetMeHatch/Core/Cloning/TextureOwnership.cs" />
     <Compile Include="TextureOwnershipTests.cs" Link="Tests/LetMeHatch.Portable.Tests/TextureOwnershipTests.cs" />
     <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiMenuAdmission.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiMenuAdmission.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmRegistration.cs" Link="NestCore/Integrations/Gmcm/GmcmRegistration.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/AssetRegistrationLedger.cs" Link="NestCore/Integrations/StardewUI/AssetRegistrationLedger.cs" />
+    <Compile Include="SafeRebuildTests.cs" Link="Tests/LetMeHatch.Portable.Tests/SafeRebuildTests.cs" />
   </ItemGroup>
 </Project>

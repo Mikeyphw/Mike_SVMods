@@ -146,7 +146,11 @@ namespace Mikew.NestCore.Integrations.StardewUI
             StardewModdingAPI.IManifest manifest, string id) => new();
         public List<global::StardewUI.Framework.FakeController> Controllers { get; } = new();
         public List<global::StardewUI.Framework.FakeDrawable> Drawables { get; } = new();
-        public void RegisterAssets(StardewUiAssetsOptions? options) { }
+        public bool FailRegistration { get; set; }
+        public void RegisterAssets(StardewUiAssetsOptions? options)
+        {
+            if (FailRegistration) throw new InvalidOperationException("Registration failed");
+        }
         public void PreloadAssetsOnce() { }
         public void PreloadModels(Type[] types) { }
         public global::StardewUI.Framework.IMenuController CreateMenuController(string name, object? context)

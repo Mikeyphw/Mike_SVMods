@@ -14,22 +14,24 @@ public static class GmcmIntegrationExtensions
         string? fieldIdPrefix = null,
         bool titleScreenOnly = false,
         bool force = true,
-        bool attachLocaleHandler = true)
+        bool attachLocaleHandler = true,
+        Func<bool>? ready = null, int readyTicks = 1, bool nextTick = false)
     {
         var prefix = fieldIdPrefix ?? gmcm.FieldIdPrefix;
 
-        gmcm.Rebuild(
+        gmcm.RebuildPrepared(
             reset: reset,
             save: save,
-            build: menu =>
+            prepare: () =>
             {
-                var layout = new GmcmMenuLayout<TConfig>(menu, getConfig, prefix);
+                var layout = new GmcmMenuLayout<TConfig>(gmcm.Menu, getConfig, prefix);
                 define(layout);
-                layout.Build();
+                var replay = layout.Prepare();
+                return _ => replay();
             },
             titleScreenOnly: titleScreenOnly,
             force: force,
-            attachLocaleHandler: attachLocaleHandler
+            attachLocaleHandler: attachLocaleHandler, ready: ready, readyTicks: readyTicks, nextTick: nextTick
         );
     }
 }

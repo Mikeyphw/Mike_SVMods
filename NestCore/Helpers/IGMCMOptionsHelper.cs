@@ -447,8 +447,8 @@ private Func<string> GetName(string optionName)
 
         var control = new GmcmActionControl(_actionHelper, _manifest, _gmcm, _actionPage,
             fieldId ?? optionName, GetName(optionName), isEnabled, onAction);
-        control.Register(_gamepadActions, tooltip ? GetDescription(optionName) : null);
         _actions.Add(control);
+        control.Register(_gamepadActions, tooltip ? GetDescription(optionName) : null);
     }
 
     public void SetTitleScreenOnlyForNextOptions(bool titleScreenOnly)

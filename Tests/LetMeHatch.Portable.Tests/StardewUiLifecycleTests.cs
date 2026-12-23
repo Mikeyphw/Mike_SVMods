@@ -161,7 +161,7 @@ public sealed class StardewUiLifecycleTests
         Game.activeClickableMenu = parent;
         Assert.False(host.CanOpenAsActiveMenu("menu"));
         Assert.Null(host.OpenAsActiveMenu("menu"));
-        Assert.Equal(0, builds);
+        Assert.Equal(1, builds); // preflight only; no new builder during refused open
         Assert.Same(parent, Game.activeClickableMenu);
         Assert.Same(leaf, parent.Child);
         Assert.Empty(_host.Integration.Controllers);
@@ -274,5 +274,41 @@ public sealed class StardewUiLifecycleTests
         _helper.Events.Load();
         Assert.True(first!.IsDisposed);
         Assert.NotSame(first, host.Show("hud", () => new()));
+    }
+    [Fact]
+    public void LayoutRejectsMissingViewAndDuplicateCrossKindId()
+    {
+        var helper = new StardewModdingAPI.FakeHelper();
+        var host = StardewUiHost.TryCreate(helper, helper)!;
+        host.RebuildLayout(l => l.Hud("good", b => b.View("good")));
+        Assert.Throws<InvalidOperationException>(() => host.RebuildLayout(l => l.Menu("bad", _ => { })));
+        Assert.Throws<ArgumentException>(() => host.RebuildLayout(l =>
+        {
+            l.Menu("dup", b => b.View("one"));
+            l.Hud("dup", b => b.View("two"));
+        }));
+        Assert.Equal(1L, host.LayoutGeneration);
+        Assert.NotNull(host.CreateHud("good"));
+    }
+
+    [Fact]
+    public void LayoutRegistrationFailureRetainsLiveHandleAndOldDefinitions()
+    {
+        var helper = new StardewModdingAPI.FakeHelper();
+        var host = StardewUiHost.TryCreate(helper, helper)!;
+        host.RebuildLayout(l => l.Hud("good", b => b.View("good")));
+        using var hud = host.CreateHudHost();
+        var live = hud.Show("good", () => new())!;
+        host.Integration.FailRegistration = true;
+        Assert.Throws<InvalidOperationException>(() => host.RebuildLayout(l => l.Hud("new", b => b.View("new"))));
+        Assert.Equal(1L, host.LayoutGeneration);
+        Assert.False(live.IsDisposed);
+        Assert.Null(host.CreateHud("new"));
+        host.Integration.FailRegistration = false;
+        host.RebuildLayout(l => l.Hud("new", b => b.View("new")));
+        Assert.Equal(2L, host.LayoutGeneration);
+        Assert.False(live.IsDisposed);
+        Assert.Null(host.CreateHud("good"));
+        Assert.NotNull(host.CreateHud("new"));
     }
 }
