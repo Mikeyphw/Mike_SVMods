@@ -262,6 +262,7 @@ private NextTickScheduler _nextTick;
 
     public void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
+        DisposeStardewUiEditor();
         ClearGmcmCompatDraft();
         _saveState = _saveData.Read<State.RoosterControlSaveState>(SaveStateKey) ?? new State.RoosterControlSaveState();
 

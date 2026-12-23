@@ -139,9 +139,17 @@ public sealed class StardewUiIntegration
     public IViewDrawable CreateHudDrawable(string viewName, object? context = null, Vector2? maxSize = null)
     {
         var drawable = Engine.CreateDrawableFromAsset(GetViewAssetName(viewName));
-        drawable.Context = context;
-        drawable.MaxSize = maxSize;
-        return drawable;
+        try
+        {
+            drawable.Context = context;
+            drawable.MaxSize = maxSize;
+            return drawable;
+        }
+        catch
+        {
+            Dsl.StardewUiCleanup.Run(drawable.Dispose);
+            throw;
+        }
     }
 
     /// <summary>
@@ -172,9 +180,17 @@ public sealed class StardewUiIntegration
     public IViewDrawable CreateHudDrawableFromMarkup(string markup, object? context = null, Vector2? maxSize = null)
     {
         var drawable = Engine.CreateDrawableFromMarkup(markup);
-        drawable.Context = context;
-        drawable.MaxSize = maxSize;
-        return drawable;
+        try
+        {
+            drawable.Context = context;
+            drawable.MaxSize = maxSize;
+            return drawable;
+        }
+        catch
+        {
+            Dsl.StardewUiCleanup.Run(drawable.Dispose);
+            throw;
+        }
     }
 
     private static string QualifyAsset(string prefix, string name, string stripExtension)

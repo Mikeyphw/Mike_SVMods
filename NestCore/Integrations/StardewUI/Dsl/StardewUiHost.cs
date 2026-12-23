@@ -6,6 +6,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI;
+using StardewModdingAPI.Events;
 using StardewUI.Framework;
 using StardewValley.Menus;
 
@@ -94,64 +95,62 @@ public sealed class StardewUiHost
     /// <param name="menuId">The menu ID as defined in the layout.</param>
     /// <returns>The created menu, or null if not found.</returns>
     public IClickableMenu? CreateMenu(string menuId)
+        => CreateMenuController(menuId)?.Menu;
+
+    /// <summary>Creates the same configured controller used by managed and plain menus.</summary>
+    public IMenuController? CreateMenuController(string menuId)
+        => CreateManagedMenu(menuId)?.Controller;
+
+    internal StardewUiMenuHandle? CreateManagedMenu(string menuId,
+        Action<StardewUiMenuHandle>? onDisposed = null)
     {
-        if (!_layout.TryGetMenu(menuId, out var builderAction))
-            return null;
-        if (builderAction is null)
+        if (!_layout.TryGetMenu(menuId, out var builderAction) || builderAction is null)
             return null;
 
         var builder = new StardewUiMenuBuilder();
         builderAction(builder);
-
         if (builder.ViewName is null)
             throw new InvalidOperationException($"Menu '{menuId}' must have a view specified.");
 
-        var menu = _integration.CreateMenu(builder.ViewName, builder.ContextProvider?.Invoke());
-
-        // Apply controller configuration if needed
-        // Note: CreateMenu returns IClickableMenu, but we could use CreateMenuController for more control
-
-        return menu;
+        IDisposable? owner = null;
+        IMenuController? controller = null;
+        StardewUiMenuHandle? handle = null;
+        try
+        {
+            var context = builder.ContextProvider?.Invoke();
+            owner = builder.ResourceOwner?.Invoke(context);
+            controller = _integration.CreateMenuController(builder.ViewName, context);
+            handle = new StardewUiMenuHandle(controller, builder.OnClosingCallback,
+                builder.OnClosedCallback, owner, AfterViewDisposed, onDisposed);
+            owner = null; // ownership transferred to handle
+            builder.ControllerConfig?.Invoke(controller);
+            if (!handle.IsDisposed)
+                handle.BindSession(_helper.Events.GameLoop);
+            return handle.IsDisposed ? null : handle;
+        }
+        catch
+        {
+            if (handle is not null)
+                StardewUiCleanup.Run(handle.Dispose);
+            else
+            {
+                StardewUiCleanup.Run(() => controller?.Dispose());
+                StardewUiCleanup.Run(() => owner?.Dispose());
+            }
+            throw;
+        }
     }
 
-    /// <summary>
-    /// Creates a menu controller from a registered view.
-    /// </summary>
-    /// <param name="menuId">The menu ID as defined in the layout.</param>
-    /// <returns>The created controller, or null if not found.</returns>
-    public IMenuController? CreateMenuController(string menuId)
+    // Upstream ViewMenu.Dispose raises Closed BEFORE releasing the view.
+    // A one-shot next-tick release keeps resources alive until that call unwinds.
+    private void AfterViewDisposed(Action release)
     {
-        if (!_layout.TryGetMenu(menuId, out var builderAction))
-            return null;
-        if (builderAction is null)
-            return null;
-
-        var builder = new StardewUiMenuBuilder();
-        builderAction(builder);
-
-        if (builder.ViewName is null)
-            throw new InvalidOperationException($"Menu '{menuId}' must have a view specified.");
-
-        var controller = _integration.CreateMenuController(builder.ViewName, builder.ContextProvider?.Invoke());
-
-        // Apply controller configuration
-        if (builder.ControllerConfig is not null)
+        void OnTick(object? sender, UpdateTickedEventArgs e)
         {
-            builder.ControllerConfig(controller);
+            _helper.Events.GameLoop.UpdateTicked -= OnTick;
+            StardewUiCleanup.Run(release);
         }
-
-        // Wire up events
-        if (builder.OnClosingCallback is not null)
-        {
-            controller.Closing += builder.OnClosingCallback;
-        }
-
-        if (builder.OnClosedCallback is not null)
-        {
-            controller.Closed += builder.OnClosedCallback;
-        }
-
-        return controller;
+        _helper.Events.GameLoop.UpdateTicked += OnTick;
     }
 
     /// <summary>

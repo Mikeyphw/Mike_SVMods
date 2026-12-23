@@ -14,6 +14,8 @@ PROJECTS = {
         "Tests/LetMeHatch.Tests/CloneIdServiceTests.cs",
         "Tests/LetMeHatch.Tests/CloneObjectTexturePolicyTests.cs",
         "Tests/LetMeHatch.Portable.Tests/MaleCloneTexturePolicyTests.cs",
+        "Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleTests.cs",
+        "Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleDoubles.cs",
         "Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs",
         "Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs",
         "Tests/NestCore.Tests/GmcmFieldIdsTests.cs",
@@ -28,7 +30,7 @@ PROJECTS = {
         "Tests/EggsInWild.Tests/TileSearchHistogramTests.cs",
     },
 }
-MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 79, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 27}
+MIN_EXECUTED = {"LetMeHatch.Portable.Tests": 86, "EggsInWild.Portable.Tests": 3, "RoosterControl.Compat.Portable.Tests": 27}
 
 
 def packages(root):
@@ -59,7 +61,12 @@ class PortableCoverageContract(unittest.TestCase):
                     self.assertEqual(item.attrib["Link"], relative)
                     self.assertNotIn("*", relative)
                     source = target.read_text(encoding="utf-8-sig")
-                    self.assertNotRegex(source, r"(?m)^\s*using\s+(?:static\s+)?(?:StardewValley|StardewModdingAPI|Microsoft\.Xna)\b")
+                    if relative not in {
+                        f"NestCore/Integrations/StardewUI/Dsl/StardewUi{name}.cs"
+                        for name in ("Host", "HudHost", "HudHandle", "HudBuilder", "MenuHost",
+                                     "MenuHandle", "MenuBuilder", "Layout", "Cleanup")
+                    }:
+                        self.assertNotRegex(source, r"(?m)^\s*using\s+(?:static\s+)?(?:StardewValley|StardewModdingAPI|Microsoft\.Xna)\b")
                     if relative.startswith("Tests/"):
                         linked_tests.add(relative)
                         cases += len(re.findall(r"\[Fact\]|\[InlineData\(", source))

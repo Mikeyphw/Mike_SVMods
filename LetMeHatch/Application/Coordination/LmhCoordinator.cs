@@ -84,6 +84,7 @@ public sealed partial class LmhCoordinator
 
     public void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
+        DisposeStardewUiEditor();
         MaleCloneTextureLoader.ClearCache();
         RequestEarlyInit();
     }

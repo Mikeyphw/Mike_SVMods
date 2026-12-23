@@ -34,9 +34,10 @@ class EditorRuntimeContract(unittest.TestCase):
         handle = self.read("NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHandle.cs")
         self.assertIn("Controller.Closed += OnClosed", handle)
         self.assertIn("Controller.Closed -= OnClosed", handle)
-        self.assertIn("Controller.CanClose?.Invoke() != false", handle)
+        self.assertNotIn("Controller.CanClose?.Invoke()", handle)
+        self.assertIn("Controller.Close();", handle)
         host = self.read("NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHost.cs")
-        self.assertIn("DisposeAll();\n        _disposed = true;", host)
+        self.assertIn("_disposed = true;\n        DisposeAll();", host)
         self.assertIn("return active;", host)
 
     def test_dirty_independent_of_save_validation(self):

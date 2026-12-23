@@ -26,4 +26,6 @@ Dev keeps existing editable `data/Integrations` directories. Non-Dev builds embe
 - Verify external texture names and overrides, mixed-case filenames, content refresh, returning to title and loading a second save. Test SMAPI cache invalidation without disposing borrowed textures. Full animation frame layout compatibility beyond the conservative grid check remains a live-game gate.
 - Inspect real Release DLL/zip and runtime temporary pack files including every locale; ensure no editable source data, game assemblies or extra assets were published. B25/B26 retain broader preview/gameplay parity and dependency-aware invalidation.
 
-Next: B15 after hosted portable checks. No release qualification implied.
+Hosted on B23 head `fb9b6904f57558de35834af13eab6b2c512a1012`: CI 51343392178, B07 51343392258, DN03-FINAL 51343392130, DN03-R5 51343392280 and DN03-R7 51343392223 passed. M02 51343392237 was still in progress at the B15 implementation checkpoint.
+
+Next: B15 (implemented separately). No release qualification implied.

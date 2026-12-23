@@ -46,5 +46,16 @@
     <Compile Include="../../Tests/NestCore.Tests/NextTickQueueTests.cs" Link="Tests/NestCore.Tests/NextTickQueueTests.cs" />
     <Compile Include="../../NestCore/Integrations/Gmcm/GmcmActionGesture.cs" Link="NestCore/Integrations/Gmcm/GmcmActionGesture.cs" />
     <Compile Include="../../Tests/NestCore.Tests/GmcmActionGestureTests.cs" Link="Tests/NestCore.Tests/GmcmActionGestureTests.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiHost.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiHost.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiHudHost.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiHudHost.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiHudHandle.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiHudHandle.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHost.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHost.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHandle.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHandle.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiMenuBuilder.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiMenuBuilder.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiHudBuilder.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiHudBuilder.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiLayout.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiLayout.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiCleanup.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiCleanup.cs" />
+    <Compile Include="StardewUiLifecycleDoubles.cs" Link="Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleDoubles.cs" />
+    <Compile Include="StardewUiLifecycleTests.cs" Link="Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleTests.cs" />
   </ItemGroup>
 </Project>

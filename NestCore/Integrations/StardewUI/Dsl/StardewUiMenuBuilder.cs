@@ -16,6 +16,7 @@ public sealed class StardewUiMenuBuilder
     private Action<IMenuController>? _controllerConfig;
     private Action? _onClosing;
     private Action? _onClosed;
+    private Func<object?, IDisposable?>? _resourceOwner;
 
     /// <summary>
     /// Sets the view name for this menu. Required - throws if not set.
@@ -75,6 +76,19 @@ public sealed class StardewUiMenuBuilder
         _onClosed = callback ?? throw new ArgumentNullException(nameof(callback));
         return this;
     }
+
+    /// <summary>
+    /// Transfers ownership of an optional per-menu resource owner. Do not return
+    /// borrowed game textures. The owner is released after the view is disposed,
+    /// including failed creation and forced session teardown.
+    /// </summary>
+    public StardewUiMenuBuilder OwnResources(Func<object?, IDisposable?> createOwner)
+    {
+        _resourceOwner = createOwner ?? throw new ArgumentNullException(nameof(createOwner));
+        return this;
+    }
+
+    internal Func<object?, IDisposable?>? ResourceOwner => _resourceOwner;
 
     /// <summary>
     /// Gets the configured view name.

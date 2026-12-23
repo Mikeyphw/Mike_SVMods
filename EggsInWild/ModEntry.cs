@@ -139,6 +139,7 @@ public sealed partial class ModEntry : Mod
 
     private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
+        DisposeWildAnimalsEditor();
         _contentProgression?.OnSaveLoaded();
         _animalNotes?.OnSaveLoaded();
         _animalNotesValidator?.ValidateAndLog();

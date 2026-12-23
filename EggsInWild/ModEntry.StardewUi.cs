@@ -16,8 +16,6 @@ public sealed partial class ModEntry
 
     private StardewUiHost? _wildAnimalsStardewUiHost;
     private StardewUiMenuHost? _wildAnimalsMenuHost;
-    private WildAnimalsEditorViewModel? _currentWildAnimalsEditorViewModel;
-    private EggsInWildEditorHubViewModel? _currentEditorsHubViewModel;
     private string _pendingEditorsHubTab = WildAnimalsTabKey;
     private bool _wildAnimalsLayoutReady;
 
@@ -45,28 +43,24 @@ public sealed partial class ModEntry
                     menu =>
                     {
                         menu.View("editorHub/editor");
+                        EggsInWildEditorHubViewModel? viewModel = null;
                         menu.Context(() =>
                         {
-                            _currentWildAnimalsEditorViewModel = new WildAnimalsEditorViewModel(
+                            var wildAnimals = new WildAnimalsEditorViewModel(
                                 new WildAnimalsEditorService(Helper, Monitor, () => _config.Get()),
                                 () => _config.Get(),
                                 SaveWildAnimalsDraft);
-                            _currentEditorsHubViewModel = new EggsInWildEditorHubViewModel(
-                                _currentWildAnimalsEditorViewModel,
+                            viewModel = new EggsInWildEditorHubViewModel(
+                                wildAnimals,
                                 _pendingEditorsHubTab);
-                            return _currentEditorsHubViewModel;
+                            return viewModel;
                         });
                         menu.ConfigureController(controller =>
                         {
                             controller.DimmingAmount = 0.45f;
                             controller.CloseOnOutsideClick = true;
                             controller.EnableCloseButton();
-                            controller.CanClose = () => _currentEditorsHubViewModel?.CanCloseMenu() ?? true;
-                        });
-                        menu.OnClosed(() =>
-                        {
-                            _currentEditorsHubViewModel = null;
-                            _currentWildAnimalsEditorViewModel = null;
+                            controller.CanClose = () => viewModel?.CanCloseMenu() ?? true;
                         });
                     });
             },
@@ -110,8 +104,6 @@ public sealed partial class ModEntry
     {
         _wildAnimalsMenuHost?.Dispose();
         _wildAnimalsMenuHost = null;
-        _currentEditorsHubViewModel = null;
-        _currentWildAnimalsEditorViewModel = null;
     }
 
     private void SaveWildAnimalsDraft(ModConfig cfg, WildAnimalDraft draft, WildAnimalProgressionOverride? progression)
