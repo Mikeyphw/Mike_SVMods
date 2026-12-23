@@ -2,6 +2,8 @@ using Mikew.NestCore.Framework;
 using Mikew.NestCore.Helpers;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
+using StardewValley;
+using StardewValley.Menus;
 
 namespace Mikew.NestCore.Integrations.Gmcm;
 
@@ -82,6 +84,52 @@ public sealed class GmcmIntegration
         }
 
         return new GmcmIntegration(helper, manifest, i18n, gmcm, extra, gamepadActions);
+    }
+
+    /// <summary>Read-only capture of the publicly reported GMCM page and actual root/leaf.
+    /// The captured objects are identity tokens, never used to restore or replace a menu.</summary>
+    internal sealed record PageContext(int Screen, IClickableMenu Root, IClickableMenu Leaf,
+        string ManifestId, string Page, bool TitleScreen);
+
+    internal static IClickableMenu? ActiveLeaf()
+    {
+        var menu = Game1.activeClickableMenu;
+        if (menu is TitleMenu)
+            menu = TitleMenu.subMenu;
+        // Bound traversal so malformed third-party parent chains fail closed.
+        for (var depth = 0; menu is not null && depth < 32; depth++)
+        {
+            var child = menu.GetChildMenu();
+            if (child is null)
+                return menu;
+            if (ReferenceEquals(child, menu))
+                return null;
+            menu = child;
+        }
+        return null;
+    }
+
+    internal static bool TryCapturePage(IGenericModConfigMenuApi api, out PageContext? context)
+    {
+        context = null;
+        var root = Game1.activeClickableMenu;
+        var leaf = ActiveLeaf();
+        if (root is null || leaf is null)
+            return false;
+        try
+        {
+            if (!api.TryGetCurrentMenu(out var mod, out var page) || mod is null)
+                return false;
+            if (!ReferenceEquals(root, Game1.activeClickableMenu) || !ReferenceEquals(leaf, ActiveLeaf()))
+                return false;
+            context = new(Context.ScreenId, root, leaf, mod.UniqueID, page ?? "", root is TitleMenu);
+            return true;
+        }
+        catch (Exception)
+        {
+            // Installed API may not implement this optional context query.
+            return false;
+        }
     }
 
     /// <summary>

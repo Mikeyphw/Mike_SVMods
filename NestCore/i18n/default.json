@@ -1,4 +1,5 @@
 {
+  "gmcm.editor.closeFirst": "Set the editor keybind, save or cancel your GMCM changes, close all menus, then press the keybind in a loaded save.",
   "gmcm.action.activate": "Activate",
     "config.page.debug.name": "Debug and logging",
     "config.page.debug.description": "Configure diagnostic log levels by mod.",

@@ -8,6 +8,7 @@ using LetMeHatch.Integrations.StardewUi.Advanced;
 using LetMeHatch.Integrations.StardewUi.Breeding;
 using LetMeHatch.Integrations.StardewUi.Colors;
 using LetMeHatch.Models;
+using Mikew.NestCore.Integrations.Gmcm;
 using Mikew.NestCore.Integrations.StardewUI;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
 using Microsoft.Xna.Framework;
@@ -132,6 +133,15 @@ public sealed partial class LmhCoordinator
     {
         if (!Context.IsWorldReady || ModEntry.CurrentAssetManager is null)
             return;
+
+        // Never initialize/reconfigure a view or change its requested tab while another menu owns input.
+        if (_editorHubMenuHost?.Get(EditorHubMenuId) is { } current && ReferenceEquals(current.Menu, Game1.activeClickableMenu))
+            return;
+        if (!GmcmEditorLaunchPolicy.CanLaunchStandalone())
+        {
+            _log.Log(GmcmEditorLaunchPolicy.Instruction, LogLevel.Warn);
+            return;
+        }
 
         _stardewUiHost ??= StardewUiHost.TryCreate(_core.Helper, _core.Manifest);
         if (_stardewUiHost is null)

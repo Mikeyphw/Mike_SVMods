@@ -29,14 +29,14 @@ internal static class RoosterRootPage
             tooltip: true,
             isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && owner.HasStardewUiAvailable()
         );
-        b.ParagraphDynamic(() => owner.GetCompatEditorAvailabilityText(), styled: true, id: "compat_openStardewUi_status");
+        b.ParagraphDynamic(() => owner.HasStardewUiAvailable() ? GmcmEditorLaunchPolicy.Instruction : owner.GetCompatEditorAvailabilityText(), styled: true, id: "compat_openStardewUi_status");
         b.Action(
             "whiteProduce.openStardewUi",
             onAction: owner.TryOpenProduceEditor,
             tooltip: true,
             isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && owner.HasStardewUiAvailable()
         );
-        b.ParagraphDynamic(() => owner.GetProduceEditorAvailabilityText(), styled: true, id: "whiteProduce_openStardewUi_status");
+        b.ParagraphDynamic(() => owner.HasStardewUiAvailable() ? GmcmEditorLaunchPolicy.Instruction : owner.GetProduceEditorAvailabilityText(), styled: true, id: "whiteProduce_openStardewUi_status");
 
         b.Separator(simple: true);
 

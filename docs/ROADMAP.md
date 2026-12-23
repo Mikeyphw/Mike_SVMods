@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-23. **Baseline:** PR #9, head `4e01cae21f3faccf1feb50f9539d3a4f19bfe0c7`.
 
-The identifiers below preserve the numbering established during the audits; **run order is deliberately different from numerical order**. B12 reconciles the documentation and records baseline evidence; B13 has an action-control implementation pending game qualification; B21 has a transactional provider implementation pending game qualification; B23 is portable-qualified (game qualification pending); B15 is portable-qualified (game qualification pending); B24 has a preview ownership implementation pending hosted and game qualification; the remaining batches are planned. B01–B11 and the debug-page recovery are present in the PR but not merged at this snapshot.
+The identifiers below preserve the numbering established during the audits; **run order is deliberately different from numerical order**. B12 reconciles the documentation and records baseline evidence; B13 has an action-control implementation pending game qualification; B21 has a transactional provider implementation pending game qualification; B23 is portable-qualified (game qualification pending); B15 is portable-qualified (game qualification pending); B24 is portable-qualified (game qualification pending); B14 implements capability-limited safe navigation pending hosted and game qualification; the remaining batches are planned. B01–B11 and the debug-page recovery are present in the PR but not merged at this snapshot.
 
 ## Baseline / completed overlays
 
@@ -25,7 +25,7 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 
 ## Ordered implementation queue
 
-**Next implementation:** B14, after B24 portable checks. B13 game/runtime qualification and all later items remain open; do not treat the queue as release qualification.
+**Next implementation:** B16, after B14 portable checks. B13 game/runtime qualification and all later items remain open; do not treat the queue as release qualification.
 
 | Order | Batch | Deliverable | Priority | Prerequisites |
 |---:|---|---|---|---|
@@ -34,8 +34,8 @@ All six PR-triggered runs at the recorded head completed successfully (see [B12 
 | 3 | B21 | RoosterControl single provider/all-provider selection and transactional saving — portable qualified, [game qualification pending](ci/B21_PROVIDER_SELECTION.md) | Critical | B13 (queue priority; domain tests independent) |
 | 4 | B23 | Male clone asset loader + Release integration texture/locales materialization — portable-qualified, [game qualification pending](ci/B23_MALE_CLONE_TEXTURES.md) | Critical | B12 |
 | 5 | B15 | StardewUI controller/HUD lifecycle and resource-release contracts — portable-qualified, [game qualification pending](ci/B15_STARDEWUI_LIFECYCLE.md) | High | B12 |
-| 6 | B24 | LMH generated texture ownership and bounded/unified preview/swatch lifetime — implemented, [qualification pending](ci/B24_PREVIEW_OWNERSHIP.md) | High | B15 |
-| 7 | B14 | GMCM ↔ StardewUI handoff and draft preservation | High | B13, B15 |
+| 6 | B24 | LMH generated texture ownership and bounded/unified preview/swatch lifetime — portable-qualified, [game qualification pending](ci/B24_PREVIEW_OWNERSHIP.md) | High | B15 |
+| 7 | B14 | GMCM ↔ StardewUI handoff and draft preservation — fail-closed fallback implemented, [qualification pending](ci/B14_SAFE_MENU_HANDOFF.md) | High | B13, B15 |
 | 8 | B16 | Transactional layouts and safe rebuild/asset registration | High | B14, B15 |
 | 9 | B17 | Capability-aware GMCM / GMCM Options / StardewUI API adapter improvements | Medium | B13, B16 |
 | 10 | B19 | Automatic optional GMCM Options fallbacks | High | B17 |

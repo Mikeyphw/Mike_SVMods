@@ -33,4 +33,6 @@ Local source contracts: 261 passed. R1 and R2 source gates and manifests passed.
 
 Switch/recolor dozens of eggs, refresh palette lists, close/reopen in the same and different saves, and inspect GPU allocation counts. Confirm original atlas remains usable by other mods and actual game white pixel/tint appear visually equivalent; check device reset, disposed atlas refresh timing, rapid navigation and absence of ObjectDisposedException. The source change removes all explicit editor GPU allocation sites, but no live GPU memory or visual measurements are claimed.
 
-Next: B14 after B24 hosted portable checks.
+Hosted B24 head `684910326393ce2c0eb11561c8f86a8d92e25ac4`: CI 51352770547, B07 51352770623, DN03-FINAL 51352770534, DN03-R5 51352770555, DN03-R7 51352770537 passed. M02 51352770704 was still in progress at the B14 checkpoint.
+
+Next: B14 (implemented separately).

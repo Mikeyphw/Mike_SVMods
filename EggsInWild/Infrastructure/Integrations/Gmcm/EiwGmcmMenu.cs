@@ -80,7 +80,7 @@ public sealed class EiwGmcmMenu
                 tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && _ctx.IsAnimalProgressionEditorAvailable);
             root.ParagraphDynamic(
                 () => _ctx.IsAnimalProgressionEditorAvailable
-                    ? ModEntry.Translate(i18n, "config.paragraph.animalProgression.stardewUiStatus.enabled.text", "StardewUI editor available.")
+                    ? GmcmEditorLaunchPolicy.Instruction
                     : ModEntry.Translate(i18n, "config.paragraph.animalProgression.stardewUiStatus.disabled.text", "StardewUI not installed. Animal Progression editor launcher disabled."),
                 id: "animalProgression_stardewUi_status");
             root.KeybindList(cfg => cfg.WildAnimalsEditorKeybind, optionId: "wildAnimals.openEditorKeybind", tooltip: true);
@@ -90,7 +90,7 @@ public sealed class EiwGmcmMenu
                 tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && _ctx.IsWildAnimalsEditorAvailable);
             root.ParagraphDynamic(
                 () => _ctx.IsWildAnimalsEditorAvailable
-                    ? ModEntry.Translate(i18n, "config.paragraph.wildAnimals.stardewUiStatus.enabled.text", "StardewUI editor available.")
+                    ? GmcmEditorLaunchPolicy.Instruction
                     : ModEntry.Translate(i18n, "config.paragraph.wildAnimals.stardewUiStatus.disabled.text", "StardewUI not installed. WildAnimals editor launcher disabled."),
                 id: "wildAnimals_stardewUi_status");
 #if WEGG_DEV
@@ -168,7 +168,7 @@ public sealed class EiwGmcmMenu
                 tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && _ctx.IsAnimalProgressionEditorAvailable);
             page.ParagraphDynamic(
                 () => _ctx.IsAnimalProgressionEditorAvailable
-                    ? ModEntry.Translate(i18n, "config.paragraph.animalProgression.stardewUiStatus.enabled.text", "StardewUI editor available.")
+                    ? GmcmEditorLaunchPolicy.Instruction
                     : ModEntry.Translate(i18n, "config.paragraph.animalProgression.stardewUiStatus.disabled.text", "StardewUI not installed. Animal Progression editor launcher disabled."),
                 id: "animalProgression_stardewUi_status_page");
             BuildAnimalProgressionPage(page, i18n);

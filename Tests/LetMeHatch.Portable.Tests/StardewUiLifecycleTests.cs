@@ -12,7 +12,10 @@ public sealed class StardewUiLifecycleTests
     public StardewUiLifecycleTests()
     {
         Api.Context.ScreenId = 0;
+        Api.Context.IsWorldReady = true;
+        Api.Context.IsPlayerFree = true;
         Game.activeClickableMenu = null;
+        Game.displayHUD = true;
         Game.uiViewport = (800, 600);
         _host = StardewUiHost.TryCreate(_helper, _helper)!;
     }
@@ -129,15 +132,117 @@ public sealed class StardewUiLifecycleTests
         using var host = _host.CreateMenuHost();
         var first = host.OpenAsActiveMenu("first")!;
         Assert.Same(first, host.OpenAsActiveMenu("first"));
+        // A different requested ID is not permission to close a draft.
         Assert.Null(host.OpenAsActiveMenu("second"));
+        Assert.Equal(0, guard);
+        Assert.Single(_host.Integration.Controllers);
+        host.CloseActiveIfOwned();
         Assert.Equal(1, guard);
-        Assert.Null(host.OpenAsActiveMenu("second"));
+        host.CloseActiveIfOwned();
         Assert.Equal(2, guard);
         Assert.Equal(1, custom);
         Assert.Same(first.Menu, Game.activeClickableMenu);
         first.Controller.CloseAction = null;
+        host.CloseActiveIfOwned();
+        Assert.Null(Game.activeClickableMenu);
         Assert.NotNull(host.OpenAsActiveMenu("second"));
         Assert.False(host.IsOpen("first"));
+    }
+
+    [Fact]
+    public void UnrelatedActiveMenuIsNotReplacedOrConfigured()
+    {
+        int builds = 0;
+        _host.RebuildLayout(layout => layout.Menu("menu", b => { builds++; b.View("menu"); }));
+        using var host = _host.CreateMenuHost();
+        var parent = new StardewValley.Menus.IClickableMenu();
+        var leaf = new StardewValley.Menus.IClickableMenu();
+        parent.Child = leaf;
+        Game.activeClickableMenu = parent;
+        Assert.False(host.CanOpenAsActiveMenu("menu"));
+        Assert.Null(host.OpenAsActiveMenu("menu"));
+        Assert.Equal(0, builds);
+        Assert.Same(parent, Game.activeClickableMenu);
+        Assert.Same(leaf, parent.Child);
+        Assert.Empty(_host.Integration.Controllers);
+    }
+
+    [Fact]
+    public void TitleAndBlockedPlayerCannotOpenStandalone()
+    {
+        _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")));
+        using var host = _host.CreateMenuHost();
+        Api.Context.IsWorldReady = false;
+        Assert.Null(host.OpenAsActiveMenu("menu"));
+        Api.Context.IsWorldReady = true;
+        Api.Context.IsPlayerFree = false;
+        Assert.Null(host.OpenAsActiveMenu("menu"));
+        Assert.Empty(_host.Integration.Controllers);
+        Api.Context.IsPlayerFree = true;
+        Assert.NotNull(host.OpenAsActiveMenu("menu"));
+    }
+
+    [Fact]
+    public void ReentrantConfigurationCannotOverwriteNewActiveMenu()
+    {
+        var unrelated = new StardewValley.Menus.IClickableMenu();
+        var owner = new Owner();
+        _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")
+            .OwnResources(_ => owner).ConfigureController(_ => Game.activeClickableMenu = unrelated)));
+        using var host = _host.CreateMenuHost();
+        Assert.Null(host.OpenAsActiveMenu("menu"));
+        Assert.Same(unrelated, Game.activeClickableMenu);
+        Assert.False(Game.displayHUD); // candidate cleanup must not undo the new menu's HUD state
+        Assert.Equal(1, owner.Count);
+        Assert.True(_host.Integration.Controllers[0].ViewDisposed);
+        Assert.False(host.IsOpen("menu"));
+    }
+
+    [Fact]
+    public void ReentrantHostResetCancelsInstallation()
+    {
+        using var host = _host.CreateMenuHost();
+        _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")
+            .ConfigureController(_ => host.DisposeAll())));
+        Assert.Null(host.OpenAsActiveMenu("menu"));
+        Assert.Null(Game.activeClickableMenu);
+        Assert.True(_host.Integration.Controllers[0].ViewDisposed);
+    }
+
+    [Fact]
+    public void ClosingOwnedRootWithUnrelatedChildIsRefused()
+    {
+        int guard = 0;
+        _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")
+            .ConfigureController(c => c.CanClose = () => { guard++; return true; })));
+        using var host = _host.CreateMenuHost();
+        var menu = host.OpenAsActiveMenu("menu")!;
+        var child = new StardewValley.Menus.IClickableMenu();
+        menu.Menu.Child = child;
+        host.CloseActiveIfOwned();
+        Assert.Equal(0, guard);
+        Assert.Same(child, menu.Menu.Child);
+        Assert.False(menu.IsDisposed);
+        menu.Menu.Child = null;
+        host.CloseActiveIfOwned();
+        Assert.Equal(1, guard);
+        Assert.True(menu.IsDisposed);
+    }
+
+    [Fact]
+    public void OtherScreenCannotReuseOrCloseOriginal()
+    {
+        _host.RebuildLayout(layout => layout.Menu("menu", b => b.View("menu")));
+        using var host = _host.CreateMenuHost();
+        var menu = host.OpenAsActiveMenu("menu")!;
+        Api.Context.ScreenId = 1;
+        Assert.Null(host.OpenAsActiveMenu("menu"));
+        menu.Close();
+        Assert.False(menu.IsDisposed);
+        Api.Context.ScreenId = 0;
+        Assert.Same(menu, host.OpenAsActiveMenu("menu"));
+        menu.Close();
+        Assert.True(menu.IsDisposed);
     }
 
     [Fact]

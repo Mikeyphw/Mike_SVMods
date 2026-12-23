@@ -1,3 +1,4 @@
+using Mikew.NestCore.Integrations.Gmcm;
 using Mikew.NestCore.Integrations.StardewUI;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
 using RoosterControl.Application.Hatching;
@@ -81,6 +82,15 @@ internal sealed partial class RoosterCoordinator
     {
         if (!Context.IsWorldReady)
             return;
+
+        // Never initialize/reconfigure a view or change its requested tab while another menu owns input.
+        if (_editorHubMenuHost?.Get(EditorHubMenuId) is { } current && ReferenceEquals(current.Menu, Game1.activeClickableMenu))
+            return;
+        if (!GmcmEditorLaunchPolicy.CanLaunchStandalone())
+        {
+            Monitor.Log(GmcmEditorLaunchPolicy.Instruction, LogLevel.Warn);
+            return;
+        }
 
         _stardewUiHost ??= StardewUiHost.TryCreate(Helper, ModManifest);
         if (_stardewUiHost is null)

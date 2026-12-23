@@ -120,7 +120,7 @@ jobs:
         host: [ubuntu-24.04, windows-2022]
         project:
           - name: LetMeHatch.Portable.Tests
-            min_executed: 98
+            min_executed: 104
           - name: EggsInWild.Portable.Tests
             min_executed: 3
           - name: RoosterControl.Compat.Portable.Tests

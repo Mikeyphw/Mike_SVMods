@@ -81,22 +81,13 @@ internal sealed class GmcmActionControl : IDisposable
             beforeMenuClosed: Detach, height: () => Height, fieldId: _field);
     }
 
-    private static IClickableMenu? ActiveLeaf()
-    {
-        var menu = Game1.activeClickableMenu;
-        if (menu is TitleMenu)
-            menu = TitleMenu.subMenu;
-        while (menu?.GetChildMenu() is IClickableMenu child)
-            menu = child;
-        return menu;
-    }
+    private static IClickableMenu? ActiveLeaf() => GmcmIntegration.ActiveLeaf();
 
     private bool OwnsPage()
-    {
-        if (!_gmcm.TryGetCurrentMenu(out var mod, out var page) || mod?.UniqueID != _manifest.UniqueID)
-            return false;
-        return string.Equals(page ?? "", _page, StringComparison.Ordinal);
-    }
+        => GmcmIntegration.TryCapturePage(_gmcm, out var context)
+            && context is not null && context.Screen == Context.ScreenId
+            && string.Equals(context.ManifestId, _manifest.UniqueID, StringComparison.Ordinal)
+            && string.Equals(context.Page, _page, StringComparison.Ordinal);
 
     private bool IsEnabled()
     {

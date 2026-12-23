@@ -3,9 +3,11 @@ using EggsInWild.Infrastructure.Config;
 using EggsInWild.Infrastructure.Integrations.StardewUi;
 using EggsInWild.Infrastructure.Integrations.StardewUi.WildAnimals;
 using Mikew.NestCore.Framework;
+using Mikew.NestCore.Integrations.Gmcm;
 using Mikew.NestCore.Integrations.StardewUI;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
 using StardewModdingAPI;
+using StardewValley;
 
 namespace EggsInWild;
 
@@ -75,6 +77,15 @@ public sealed partial class ModEntry
     {
         if (!Context.IsWorldReady || _config is null)
             return;
+
+        // Never initialize/reconfigure a view or change its requested tab while another menu owns input.
+        if (_wildAnimalsMenuHost?.Get(EditorsHubMenuId) is { } current && ReferenceEquals(current.Menu, Game1.activeClickableMenu))
+            return;
+        if (!GmcmEditorLaunchPolicy.CanLaunchStandalone())
+        {
+            Monitor.Log(GmcmEditorLaunchPolicy.Instruction, LogLevel.Warn);
+            return;
+        }
 
         if (_wildAnimalsStardewUiHost is null || !_wildAnimalsLayoutReady)
         {

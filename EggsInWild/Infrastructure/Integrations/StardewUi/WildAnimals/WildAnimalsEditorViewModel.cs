@@ -37,7 +37,6 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
     private string _selectedSizeFilter = FilterAny;
     private bool _showSelectionConfirmation;
     private bool _showCloseConfirmation;
-    private bool _closeConfirmed;
     private bool _isBrowsing = true;
     private string _authoringMode = AuthoringModeNone;
     private string _newWildAnimalKey = "";
@@ -93,7 +92,6 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         get => _selectedAnimal;
         private set
         {
-            _closeConfirmed = false;
             ShowCloseConfirmation = false;
             if (_selectedAnimal is not null)
                 _selectedAnimal.PropertyChanged -= OnSelectedAnimalPropertyChanged;
@@ -359,11 +357,8 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         if (SelectedAnimal?.IsDirty != true)
             return true;
 
-        if (_closeConfirmed)
-            return true;
-
         ShowCloseConfirmation = true;
-        StatusText = $"Unsaved changes for {SelectedAnimal.Key}. Choose Discard and close, then close again.";
+        StatusText = $"Unsaved changes for {SelectedAnimal.Key}. Save or discard your changes before closing.";
         return false;
     }
 
@@ -615,21 +610,19 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
 
     private void ConfirmCloseCore()
     {
-        _closeConfirmed = true;
+        DiscardSelectedAnimal();
         ShowCloseConfirmation = false;
-        StatusText = SelectedAnimal is null ? "Close confirmation cleared." : $"Close confirmation armed for {SelectedAnimal.Key}.";
+        StatusText = "Unsaved changes discarded. You can now close the editor.";
     }
 
     private void CancelCloseCore()
     {
-        _closeConfirmed = false;
         ShowCloseConfirmation = false;
         StatusText = SelectedAnimal is null ? "Close canceled." : $"Close canceled for {SelectedAnimal.Key}.";
     }
 
     private void OnSelectedAnimalPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        _closeConfirmed = false;
         ShowCloseConfirmation = false;
         switch (e.PropertyName)
         {

@@ -68,7 +68,8 @@ public sealed class StardewUiMenuHandle : IDisposable
 
     public void Close()
     {
-        if (IsDisposed || _closing)
+        if (IsDisposed || _closing || !Context.IsWorldReady || Context.ScreenId != _screen
+            || !ReferenceEquals(Game1.activeClickableMenu, Menu) || Menu.GetChildMenu() is not null)
             return;
         _closing = true;
         try { Controller.Close(); } // upstream evaluates CanClose and CloseAction
@@ -129,9 +130,17 @@ public sealed class StardewUiMenuHandle : IDisposable
         if (IsDisposed)
             return;
         var owner = Finish(); // detach before force-dispose, suppress reopening callbacks
+        // StardewUI ViewMenu.Dispose restores the HUD flag captured by its constructor.
+        // If another menu/screen now owns the slot, preserve that owner's current flag.
+        var screen = Context.ScreenId;
+        var active = Game1.activeClickableMenu;
+        var preserveHud = screen != _screen || (active is not null && !ReferenceEquals(active, Menu));
+        var displayHud = Game1.displayHUD;
         try
         {
             StardewUiCleanup.Run(Controller.Dispose);
+            if (preserveHud && Context.ScreenId == screen && ReferenceEquals(Game1.activeClickableMenu, active))
+                Game1.displayHUD = displayHud;
             if (Context.ScreenId == _screen && ReferenceEquals(Game1.activeClickableMenu, Menu))
                 StardewUiCleanup.Run(() => Game1.activeClickableMenu = null);
         }

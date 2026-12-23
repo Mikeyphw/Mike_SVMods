@@ -59,5 +59,6 @@
     <Compile Include="StardewUiLifecycleTests.cs" Link="Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleTests.cs" />
     <Compile Include="../../LetMeHatch/Core/Cloning/TextureOwnership.cs" Link="LetMeHatch/Core/Cloning/TextureOwnership.cs" />
     <Compile Include="TextureOwnershipTests.cs" Link="Tests/LetMeHatch.Portable.Tests/TextureOwnershipTests.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiMenuAdmission.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiMenuAdmission.cs" />
   </ItemGroup>
 </Project>

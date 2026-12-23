@@ -12,12 +12,20 @@ namespace Microsoft.Xna.Framework
     public record struct Point(int X, int Y);
 }
 namespace Microsoft.Xna.Framework.Graphics { public class SpriteBatch { } }
-namespace StardewValley.Menus { public class IClickableMenu { } }
+namespace StardewValley.Menus
+{
+    public class IClickableMenu
+    {
+        public IClickableMenu? Child { get; set; }
+        public IClickableMenu? GetChildMenu() => Child;
+    }
+}
 namespace StardewValley
 {
     public static class Game1
     {
         public static Menus.IClickableMenu? activeClickableMenu;
+        public static bool displayHUD = true;
         public static (int Width, int Height) uiViewport = (800, 600);
     }
 }
@@ -58,7 +66,12 @@ namespace StardewModdingAPI
 {
     public interface IManifest { }
     public interface IModHelper { Events.FakeEvents Events { get; } }
-    public static class Context { public static int ScreenId { get; set; } }
+    public static class Context
+    {
+        public static int ScreenId { get; set; }
+        public static bool IsWorldReady { get; set; } = true;
+        public static bool IsPlayerFree { get; set; } = true;
+    }
     public sealed class FakeHelper : IModHelper, IManifest
     {
         public Events.FakeEvents Events { get; } = new();
@@ -99,6 +112,8 @@ namespace StardewUI.Framework
         public Action? CloseAction { get; set; }
         public Func<Microsoft.Xna.Framework.Point>? PositionSelector { get; set; }
         public StardewValley.Menus.IClickableMenu Menu { get; } = new();
+        private readonly bool _hudBefore = StardewValley.Game1.displayHUD;
+        public FakeController() => StardewValley.Game1.displayHUD = false;
         public int Disposals;
         public bool ViewDisposed;
         public int Observers => (Closing?.GetInvocationList().Length ?? 0) + (Closed?.GetInvocationList().Length ?? 0);
@@ -115,6 +130,7 @@ namespace StardewUI.Framework
         {
             if (Disposals != 0) return;
             Disposals++;
+            StardewValley.Game1.displayHUD = _hudBefore;
             Closed?.Invoke(); // matches upstream: view is still alive here
             ViewDisposed = true;
         }

@@ -19,6 +19,15 @@ public sealed class StardewUiMenuHost : IDisposable
     public StardewUiMenuHost(StardewUiHost host)
         => _host = host ?? throw new ArgumentNullException(nameof(host));
 
+    /// <summary>Opening is permitted in free gameplay, or to reuse the exact active owned menu.
+    /// Different menus require an explicit close first. GMCM/title/unrelated parents are never replaced.</summary>
+    public bool CanOpenAsActiveMenu(string menuId)
+        => !_disposed && !_clearing && !_opening && Admission(menuId) != StardewUiMenuAdmission.Refuse;
+
+    private StardewUiMenuAdmission Admission(string menuId)
+        => StardewUiMenuAdmissionPolicy.Decide(Context.IsWorldReady, Context.IsPlayerFree,
+            Game1.activeClickableMenu, Get(menuId)?.Menu);
+
     public StardewUiMenuHandle? OpenAsActiveMenu(string menuId)
     {
         ArgumentNullException.ThrowIfNull(menuId);
@@ -26,28 +35,24 @@ public sealed class StardewUiMenuHost : IDisposable
             throw new ObjectDisposedException(nameof(StardewUiMenuHost));
         if (_clearing || _opening)
             return null;
+
         var key = (Screen: Context.ScreenId, Id: menuId);
-        if (_handles.TryGetValue(key, out var active) && ReferenceEquals(active.Menu, Game1.activeClickableMenu))
-            return active;
+        var admission = Admission(menuId);
+        if (admission == StardewUiMenuAdmission.Reuse)
+            return Get(menuId);
+        if (admission != StardewUiMenuAdmission.OpenNew)
+            return null;
 
         _opening = true;
         var generation = _generation;
         try
         {
-            var previous = Game1.activeClickableMenu;
-            var owned = _handles.Where(pair => pair.Key.Screen == key.Screen)
-                .Select(pair => pair.Value).FirstOrDefault(handle => ReferenceEquals(handle.Menu, previous));
-            if (owned is not null)
-            {
-                owned.Close();
-                // A declined or custom close is not a successful transition.
-                if (!owned.IsDisposed || Game1.activeClickableMenu is not null)
-                    return null;
-            }
-            if (_disposed || _clearing || generation != _generation)
-                return null;
+            // A stale detached handle is never reused. Dispose only that exact owned handle.
             if (_handles.TryGetValue(key, out var existing))
                 existing.Dispose();
+            if (_disposed || _clearing || generation != _generation || Context.ScreenId != key.Screen
+                || Admission(menuId) != StardewUiMenuAdmission.OpenNew)
+                return null;
 
             var handle = _host.CreateManagedMenu(menuId, removed =>
             {
@@ -56,8 +61,11 @@ public sealed class StardewUiMenuHost : IDisposable
             });
             if (handle is null)
                 return null;
-            if (_disposed || _clearing || generation != _generation || (Game1.activeClickableMenu is not null &&
-                !ReferenceEquals(Game1.activeClickableMenu, previous)))
+
+            // Creation/configuration may run arbitrary callbacks. Recheck the world,
+            // screen, host generation and active slot before installing anything.
+            if (_disposed || _clearing || generation != _generation || Context.ScreenId != key.Screen
+                || Admission(menuId) != StardewUiMenuAdmission.OpenNew)
             {
                 handle.Dispose();
                 return null;
@@ -66,7 +74,10 @@ public sealed class StardewUiMenuHost : IDisposable
             try
             {
                 Game1.activeClickableMenu = handle.Menu;
-                return handle.IsDisposed ? null : handle;
+                if (!handle.IsDisposed && ReferenceEquals(Game1.activeClickableMenu, handle.Menu))
+                    return handle;
+                handle.Dispose();
+                return null;
             }
             catch
             {

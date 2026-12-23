@@ -38,7 +38,7 @@ class EditorRuntimeContract(unittest.TestCase):
         self.assertIn("Controller.Close();", handle)
         host = self.read("NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHost.cs")
         self.assertIn("_disposed = true;\n        DisposeAll();", host)
-        self.assertIn("return active;", host)
+        self.assertIn("if (admission == StardewUiMenuAdmission.Reuse)\n            return Get(menuId);", host)
 
     def test_dirty_independent_of_save_validation(self):
         for mod, name in (("LetMeHatch", "Lmh"), ("RoosterControl", "Rooster")):
