@@ -1,15 +1,20 @@
 using System;
 using System.ComponentModel;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
 using LetMeHatch.Integrations.StardewUi.Advanced;
 using LetMeHatch.Integrations.StardewUi.Breeding;
 using LetMeHatch.Integrations.StardewUi.Colors;
 
 namespace LetMeHatch.Integrations.StardewUi;
 
-public sealed class LmhEditorHubViewModel : INotifyPropertyChanged
+public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly LmhEditorHubTab _initialTab;
     private LmhEditorHubTab _selectedTab;
+    private bool _disposed;
+    private IGameLoopEvents? _previewEvents;
+    private int _previewScreen;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -80,6 +85,44 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged
     public bool HasPendingChanges => Breeding.CanDiscard || Colors.CanDiscard || Mappings.CanDiscard || Settings.CanDiscard || Debug.CanDiscard;
 
     public bool CanCloseMenu() => !HasPendingChanges;
+
+    internal LmhEditorHubViewModel AttachPreviewRefresh(IGameLoopEvents events)
+    {
+        if (_disposed)
+            throw new ObjectDisposedException(nameof(LmhEditorHubViewModel));
+        if (_previewEvents is not null)
+            return this;
+        _previewScreen = Context.ScreenId;
+        _previewEvents = events;
+        try { events.UpdateTicking += OnPreviewTick; }
+        catch { Dispose(); throw; }
+        return this;
+    }
+
+    private void OnPreviewTick(object? sender, UpdateTickingEventArgs e)
+    {
+        if (!_disposed && Context.ScreenId == _previewScreen && IsColorsTab)
+            Colors.RefreshInvalidBorrowedSprites();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+        if (_previewEvents is { } events)
+        {
+            _previewEvents = null;
+            events.UpdateTicking -= OnPreviewTick;
+        }
+        Breeding.PropertyChanged -= OnChildPropertyChanged;
+        Colors.PropertyChanged -= OnChildPropertyChanged;
+        Mappings.PropertyChanged -= OnChildPropertyChanged;
+        Settings.PropertyChanged -= OnChildPropertyChanged;
+        Debug.PropertyChanged -= OnChildPropertyChanged;
+        Colors.Dispose();
+        PropertyChanged = null;
+    }
 
     private void SetTab(LmhEditorHubTab tab)
     {

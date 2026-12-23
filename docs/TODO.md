@@ -1,6 +1,6 @@
 # TODO — Repository
 
-**Current status (B12):** [ordered roadmap](ROADMAP.md) · [detailed implementation plan](IMPLEMENTATION_PLAN.md) · [qualification ledger](ci/B12_BASELINE.md) · [build and runtime QA](BUILD_AND_QA.md). B01–B11 and Dev debug recovery exist in PR #9; B13 action control source implemented; B21 selection transaction portable qualified; B23 male clone loading and Release materialization portable qualified; B15 lifecycle source implemented; B24 is next after B15 portable qualification. The original LMH-specific phases below are historical. R1 normalization source changes exist, but the legacy R1 verifier was reconciled in B13 and passes; full game builds remain pending.
+**Current status (B12):** [ordered roadmap](ROADMAP.md) · [detailed implementation plan](IMPLEMENTATION_PLAN.md) · [qualification ledger](ci/B12_BASELINE.md) · [build and runtime QA](BUILD_AND_QA.md). B01–B11 and Dev debug recovery exist in PR #9; B13 action control source implemented; B21 selection transaction portable qualified; B23 male clone loading and Release materialization portable qualified; B15 lifecycle portable qualified; B24 preview ownership implemented; B14 is next after B24 portable qualification. The original LMH-specific phases below are historical. R1 normalization source changes exist, but the legacy R1 verifier was reconciled in B13 and passes; full game builds remain pending.
 
 ## Repo Phase R1 — GMCM id/i18n Normalization
 

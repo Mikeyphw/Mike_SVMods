@@ -20,4 +20,6 @@ Local Python source contracts and R1/R2 checks run separately. Actual .NET SDK a
 
 Repeated editor open/close across all three mods; dirty guards and actual StardewUI custom transitions; direct game closure, save switch/title transitions, multiple local screens and resizing; confirm HUD drawables do not leak subscriptions or render after disposal. Verify the actual StardewUI version's event ordering and next-tick texture owner release with B24 generated previews. Full game build and in-game execution are not asserted by portable tests.
 
-Next: B24 after B15 hosted portable checks.
+Hosted B15 head `f6e75d0e3916300ef1eb578df99cd590465ecc6d`: all six workflows passed (CI 51344985776, B07 51344985729, DN03-FINAL 51344985745, DN03-R5 51344985844, DN03-R7 51344985884, M02 51344985734).
+
+Next: B24 (implemented separately).

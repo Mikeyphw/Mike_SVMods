@@ -165,9 +165,10 @@ public sealed class DynamicCloneObjectTextureLoader : IAssetRequestHandler<Conte
 
     private static Texture2D ToTexture(Color[] pixels)
     {
-        var tex = new Texture2D(Game1.graphics.GraphicsDevice, 16, 16);
-        tex.SetData(pixels);
-        return tex;
+        // The initialized result transfers to the content manager when the factory returns.
+        return TextureOwnership.Create(
+            () => new Texture2D(Game1.graphics.GraphicsDevice, 16, 16),
+            tex => tex.SetData(pixels));
     }
 
     private static Texture2D CreateTransparentTexture()

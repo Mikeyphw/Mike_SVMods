@@ -174,7 +174,7 @@
                                padding="20,16">
                             <lane orientation="vertical" horizontal-content-alignment="middle">
                                 <label font="dialogue" text={PreviewLabel} />
-                                <image *if={HasPreviewSprite} layout="96px 96px" sprite={PreviewSprite} margin="0,12,0,12" />
+                                <image *if={HasPreviewSprite} layout="96px 96px" sprite={PreviewSprite} tint={PreviewTint} margin="0,12,0,12" />
                                 <label *if={MissingPreviewSprite} text="No egg preview available." margin="0,8,0,8" />
                                 <label text={SelectedEggSummaryText} />
                                 <label text={SelectedColorPreviewText} />
@@ -197,6 +197,7 @@
                                         <image *if={:HasSwatchSprite}
                                                layout="56px 56px"
                                                sprite={:SwatchSprite}
+                                               tint={:SwatchTint}
                                                focusable="true"
                                                tooltip={:MetaText}
                                                click=|OpenPaletteGroup()| />

@@ -34,6 +34,31 @@ public sealed class LmhEditorHubViewModelTests
         Assert.Equal("[Colors]", viewModel.ColorsTabText);
     }
 
+    [Fact]
+    public void PreviewTintUsesOpaqueRgbAndWhiteForNoOverride()
+    {
+        using var hub = CreateViewModel(LmhEditorHubTab.Colors);
+        Assert.Equal(Color.White, hub.Colors.PreviewTint);
+        hub.Colors.SelectedOverrideColor = new Color(12, 34, 56, 200);
+        Assert.Equal(new Color(12, 34, 56, 255), hub.Colors.PreviewTint);
+        hub.Colors.SelectedOverrideColor = Color.Transparent;
+        Assert.Equal(Color.White, hub.Colors.PreviewTint);
+    }
+
+    [Fact]
+    public void DisposingHubDropsColorRowsAndIsIdempotent()
+    {
+        var hub = CreateViewModel(LmhEditorHubTab.Colors);
+        Assert.NotEmpty(hub.Colors.OverrideRows);
+        hub.Dispose();
+        hub.Dispose();
+        Assert.Empty(hub.Colors.OverrideRows);
+        Assert.Empty(hub.Colors.PaletteGroups);
+        Assert.Null(hub.Colors.PreviewSprite);
+        hub.Colors.Reload();
+        Assert.Empty(hub.Colors.OverrideRows);
+    }
+
     private static LmhEditorHubViewModel CreateViewModel(LmhEditorHubTab initialTab)
     {
         var config = new ModConfig();

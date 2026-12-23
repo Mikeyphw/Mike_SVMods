@@ -118,9 +118,9 @@ public sealed class MaleCloneTextureLoader : IAssetRequestHandler<ContentContext
 
     private static Texture2D Create(int width, int height, Color[] data)
     {
-        var texture = new Texture2D(Game1.graphics.GraphicsDevice, width, height);
-        try { texture.SetData(data); return texture; }
-        catch { texture.Dispose(); throw; }
+        return TextureOwnership.Create(
+            () => new Texture2D(Game1.graphics.GraphicsDevice, width, height),
+            texture => texture.SetData(data));
     }
 
     private static void Warn(string name, string message) =>

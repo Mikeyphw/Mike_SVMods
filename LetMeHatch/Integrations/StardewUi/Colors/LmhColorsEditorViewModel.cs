@@ -9,14 +9,15 @@ using StardewValley;
 
 namespace LetMeHatch.Integrations.StardewUi.Colors;
 
-public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
+public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly LmhColorsEditorService _service;
     private readonly Func<LmhColorsEditorCatalog> _loadCatalog;
     private readonly Action<LmhColorsEditorDraft> _saveDraft;
-    private readonly Func<string, Color, Tuple<Texture2D, Rectangle>?>? _loadPreviewSprite;
+    private readonly Func<string, Tuple<Texture2D, Rectangle>?>? _loadPreviewSprite;
     private readonly Func<string, Tuple<Texture2D, Rectangle>?>? _loadTilePreviewSprite;
-    private static readonly Dictionary<uint, Tuple<Texture2D, Rectangle>> SwatchCache = new();
+    private bool _disposed;
+    private Texture2D? _observedSwatchTexture;
 
     private LmhColorsEditorCatalog _catalog = new(Array.Empty<LmhColorPaletteGroupRecord>(), Array.Empty<LmhColorOverrideRecord>(), Array.Empty<LmhColorOverrideRecord>());
     private LmhColorsEditorDraft _draft = new(
@@ -38,7 +39,7 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
         LmhColorsEditorService service,
         Func<LmhColorsEditorCatalog> loadCatalog,
         Action<LmhColorsEditorDraft> saveDraft,
-        Func<string, Color, Tuple<Texture2D, Rectangle>?>? loadPreviewSprite = null,
+        Func<string, Tuple<Texture2D, Rectangle>?>? loadPreviewSprite = null,
         Func<string, Tuple<Texture2D, Rectangle>?>? loadTilePreviewSprite = null)
     {
         _service = service;
@@ -99,10 +100,13 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
 
     public Tuple<Texture2D, Rectangle>? PreviewSprite
     {
-        get => _previewSprite;
+        get => _previewSprite is { Item1.IsDisposed: false } ? _previewSprite : null;
         private set => SetPreviewSprite(value);
     }
 
+    // Transparent is the no-override sentinel; the old CPU multiply preserved source alpha.
+    public Color PreviewTint => _selectedOverrideColor == Color.Transparent
+        ? Color.White : new Color(_selectedOverrideColor.R, _selectedOverrideColor.G, _selectedOverrideColor.B);
     public bool HasPreviewSprite => PreviewSprite is not null;
     public bool MissingPreviewSprite => !HasPreviewSprite;
 
@@ -246,6 +250,8 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
 
     public void Reload()
     {
+        if (_disposed)
+            return;
         _catalog = _loadCatalog();
         _draft = _service.CreateDraft(_catalog);
         _selectedPaletteGroupKey ??= _catalog.PaletteGroups.FirstOrDefault()?.Key;
@@ -335,23 +341,26 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
 
     private void RefreshPreviewSprite()
     {
-        if (_loadPreviewSprite is null || SelectedOverrideRecord is null)
+        if (_disposed || _loadPreviewSprite is null || SelectedOverrideRecord is null)
         {
             PreviewSprite = null;
             return;
         }
 
-        PreviewSprite = _loadPreviewSprite(SelectedOverrideRecord.EggId, SelectedOverrideColor);
+        PreviewSprite = _loadPreviewSprite(SelectedOverrideRecord.EggId);
     }
 
     private void RebuildLists()
     {
+        if (_disposed)
+            return;
+        _observedSwatchTexture = CurrentSwatchTexture;
         PaletteGroups = _catalog.PaletteGroups
             .Select(group => new LmhColorPaletteGroupItemViewModel(
                 group.Key,
                 group.DisplayName,
                 $"{_catalog.SourceEggs.Count(x => GetPaletteMap(x.EggId).TryGetValue(group.Key, out var enabled) && enabled)} eggs enabled",
-                CreateSwatchSprite(group.RepresentativeColor),
+                group.RepresentativeColor,
                 () =>
                 {
                     _selectedPaletteGroupKey = group.Key;
@@ -408,6 +417,7 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SelectedEggSummaryText));
         OnPropertyChanged(nameof(SelectedPaletteGroupSummaryText));
         OnPropertyChanged(nameof(SelectedColorPreviewText));
+        OnPropertyChanged(nameof(PreviewTint));
         OnPropertyChanged(nameof(HasPreviewSprite));
         OnPropertyChanged(nameof(MissingPreviewSprite));
         OnPropertyChanged(nameof(EnabledPaletteGroupsText));
@@ -464,7 +474,7 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
 
     private bool SetPreviewSprite(Tuple<Texture2D, Rectangle>? value)
     {
-        if (ReferenceEquals(_previewSprite, value))
+        if (Equals(_previewSprite, value))
             return false;
 
         _previewSprite = value;
@@ -474,28 +484,37 @@ public sealed class LmhColorsEditorViewModel : INotifyPropertyChanged
         return true;
     }
 
-    private static Tuple<Texture2D, Rectangle>? CreateSwatchSprite(Color color)
+    internal static Texture2D? CurrentSwatchTexture
+        => Game1.staminaRect is { IsDisposed: false, Width: > 0, Height: > 0 } pixel ? pixel : null;
+
+    // Called before updates on the owning game screen. Rebind only if a borrowed
+    // resource was disposed or the game's white pixel changed (e.g. device reset).
+    // Do not reload the catalog/draft or evict an atlas that another view uses.
+    internal void RefreshInvalidBorrowedSprites()
     {
-        if (color == Color.Transparent)
-            return null;
+        if (_disposed)
+            return;
+        if (_previewSprite is { Item1.IsDisposed: true })
+            RefreshPreviewSprite();
+        if (!ReferenceEquals(_observedSwatchTexture, CurrentSwatchTexture)
+            || OverrideRows.Any(row => row.IsBorrowedSpriteDisposed))
+        {
+            RebuildLists();
+            OnPropertyChanged(nameof(PaletteGroups));
+        }
+    }
 
-        if (Game1.graphics?.GraphicsDevice is null)
-            return null;
-
-        var key = color.PackedValue;
-        if (SwatchCache.TryGetValue(key, out var cached))
-            return cached;
-
-        var texture = new Texture2D(Game1.graphics.GraphicsDevice, 16, 16);
-        var pixels = new Color[16 * 16];
-
-        for (var i = 0; i < pixels.Length; i++)
-            pixels[i] = color;
-
-        texture.SetData(pixels);
-        var sprite = Tuple.Create(texture, new Rectangle(0, 0, 16, 16));
-        SwatchCache[key] = sprite;
-        return sprite;
+    // No GPU ownership: drop the borrowed references after the view has been disposed by B15.
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+        _previewSprite = null;
+        _observedSwatchTexture = null;
+        _overrideRows = Array.Empty<LmhColorOverrideItemViewModel>();
+        PaletteGroups = Array.Empty<LmhColorPaletteGroupItemViewModel>();
+        PropertyChanged = null;
     }
 
     private void OnPropertyChanged(string propertyName)
@@ -506,19 +525,24 @@ public sealed class LmhColorPaletteGroupItemViewModel
 {
     private readonly Action _open;
 
-    public LmhColorPaletteGroupItemViewModel(string key, string buttonText, string metaText, Tuple<Texture2D, Rectangle>? swatchSprite, Action open)
+    public LmhColorPaletteGroupItemViewModel(string key, string buttonText, string metaText, Color swatchColor, Action open)
     {
         Key = key;
         ButtonText = buttonText;
         MetaText = metaText;
-        SwatchSprite = swatchSprite;
+        SwatchTint = swatchColor;
         _open = open;
     }
 
     public string Key { get; }
     public string ButtonText { get; }
     public string MetaText { get; }
-    public Tuple<Texture2D, Rectangle>? SwatchSprite { get; }
+    public Color SwatchTint { get; }
+    // The game already owns a solid white pixel used to draw colored rectangles.
+    // Resolve it on access; never cache a disposed texture or generate one per color.
+    public Tuple<Texture2D, Rectangle>? SwatchSprite
+        => SwatchTint != Color.Transparent && LmhColorsEditorViewModel.CurrentSwatchTexture is { } pixel
+            ? Tuple.Create(pixel, new Rectangle(0, 0, 1, 1)) : null;
     public bool HasSwatchSprite => SwatchSprite is not null;
     public bool MissingSwatchSprite => !HasSwatchSprite;
 
@@ -541,7 +565,7 @@ public sealed class LmhColorOverrideItemViewModel
         EggId = eggId;
         ButtonText = buttonText;
         DescriptionText = descriptionText;
-        PreviewSprite = previewSprite;
+        _previewSprite = previewSprite;
         _select = select;
         _reset = reset;
     }
@@ -549,7 +573,9 @@ public sealed class LmhColorOverrideItemViewModel
     public string EggId { get; }
     public string ButtonText { get; }
     public string DescriptionText { get; }
-    public Tuple<Texture2D, Rectangle>? PreviewSprite { get; }
+    private readonly Tuple<Texture2D, Rectangle>? _previewSprite;
+    public Tuple<Texture2D, Rectangle>? PreviewSprite => _previewSprite is { Item1.IsDisposed: false } ? _previewSprite : null;
+    internal bool IsBorrowedSpriteDisposed => _previewSprite is { Item1.IsDisposed: true };
     public bool HasPreviewSprite => PreviewSprite is not null;
     public bool MissingPreviewSprite => !HasPreviewSprite;
     public string TooltipText => $"{ButtonText}\n{DescriptionText}";

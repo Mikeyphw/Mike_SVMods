@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LetMeHatch.GameAssetManagement;
+using LetMeHatch.Core.Cloning;
 using LetMeHatch.Helpers;
 using LetMeHatch.Integrations.StardewUi;
 using LetMeHatch.Integrations.StardewUi.Advanced;
@@ -75,6 +76,7 @@ public sealed partial class LmhCoordinator
                         menu.View(EditorHubViewFile);
                         LmhEditorHubViewModel? viewModel = null;
                         menu.Context(() => viewModel = CreateEditorHubViewModel());
+                        menu.OwnResources(context => (context as LmhEditorHubViewModel)?.AttachPreviewRefresh(_core.Helper.Events.GameLoop));
                         menu.ConfigureController(controller =>
                         {
                             controller.DimmingAmount = 0.45f;
@@ -172,8 +174,8 @@ public sealed partial class LmhCoordinator
                 new LmhColorsEditorService(),
                 LoadColorsCatalog,
                 SaveColorsDraft,
-                TryLoadEggPreviewSprite,
-                TryLoadEggTilePreviewSprite),
+                TryLoadBorrowedEggPreviewSprite,
+                TryLoadBorrowedEggPreviewSprite),
             new LmhItemMappingsEditorViewModel(
                 new LmhItemMappingsEditorService(),
                 LoadItemMappingsCatalog,
@@ -247,32 +249,44 @@ public sealed partial class LmhCoordinator
         InvalidateGameContentCache();
     }
 
-    private Tuple<Texture2D, Rectangle>? TryLoadEggPreviewSprite(string eggId, Color color)
+    private readonly BorrowedPreviewPolicy.DiagnosticThrottle _missingEggPreview = new(TimeSpan.FromSeconds(30));
+    private readonly BorrowedPreviewPolicy.DiagnosticThrottle _invalidEggPreview = new(TimeSpan.FromSeconds(30));
+    private readonly BorrowedPreviewPolicy.DiagnosticThrottle _failedEggPreview = new(TimeSpan.FromSeconds(30));
+
+    // Game/SMAPI-owned texture; only a source rectangle is returned.
+    // StardewUI performs the RGB tint at draw time, so no CPU crop or GPU copy is needed.
+    private Tuple<Texture2D, Rectangle>? TryLoadBorrowedEggPreviewSprite(string eggId)
     {
         try
         {
             var objects = _core.Helper.GameContent.Load<Dictionary<string, ObjectData>>(Mikew.NestCore.EnumsAndStrings.Strings.AssetNames.Objects);
             if (!objects.TryGetValue(eggId, out var data))
+            {
+                if (_missingEggPreview.ShouldReport(DateTimeOffset.UtcNow))
+                    _log.Log($"Egg preview unavailable: '{eggId}' has no object data.", LogLevel.Trace);
                 return null;
+            }
 
             var textureName = string.IsNullOrWhiteSpace(data.Texture) ? Mikew.NestCore.EnumsAndStrings.Strings.AssetNames.SpringObjects : data.Texture;
             var texture = Game1.content.Load<Texture2D>(textureName);
-            var crop = new ItemTextureInfo(eggId, data.SpriteIndex, EnumsAndStrings.Enums.CloneItemType.Egg, textureName).GetCropRectangle(texture.Width);
-            var cropped = Colors.CropTexture(texture, crop);
-            var preview = color == Color.Transparent
-                ? Colors.CloneTexture(cropped)
-                : Colors.ColorImage(cropped, LmhColorsEditorService.FormatColor(color));
-            return Tuple.Create(preview, new Rectangle(0, 0, preview.Width, preview.Height));
+            var region = texture.IsDisposed ? null : BorrowedPreviewPolicy.EggRegion(texture.Width, texture.Height, data.SpriteIndex);
+            if (region is not { } crop)
+            {
+                if (_invalidEggPreview.ShouldReport(DateTimeOffset.UtcNow))
+                    _log.Log($"Egg preview rejected: '{eggId}', texture '{textureName}', sprite {data.SpriteIndex} is disposed or out of bounds.", LogLevel.Warn);
+                return null;
+            }
+            return Tuple.Create(texture, new Rectangle(crop.X, crop.Y, crop.Size, crop.Size));
         }
-        catch
+        catch (Exception ex)
         {
+            if (_failedEggPreview.ShouldReport(DateTimeOffset.UtcNow))
+                _log.Log($"Egg preview load failed for '{eggId}': {ex.Message}", LogLevel.Warn);
             return null;
         }
     }
 
-    private Tuple<Texture2D, Rectangle>? TryLoadEggTilePreviewSprite(string eggId)
-        => TryLoadEggPreviewSprite(eggId, Color.Transparent);
-
+    // Borrowed game-content and ItemRegistry textures: callers must never dispose them.
     private Tuple<Texture2D, Rectangle>? TryLoadFarmAnimalPreviewSprite(string animalKey)
     {
         try

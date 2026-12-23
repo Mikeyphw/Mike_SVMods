@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using LetMeHatch.Config;
+using LetMeHatch.Core.Cloning;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Mikew.NestCore.Helpers;
@@ -456,6 +457,7 @@ namespace LetMeHatch.Helpers
 
         private const float B_WEIGHT = 0.114f;
 
+        /// <summary>Returns a distinct caller-owned grayscale texture.</summary>
         public static Texture2D ConvertToGrayscale(Texture2D texture)
         {
             return ConvertToGrayscale(texture, null, 0, 1);
@@ -468,14 +470,6 @@ namespace LetMeHatch.Helpers
             float maxLuminance
         )
         {
-            Texture2D grayscaleTexture = new Texture2D(
-                texture.GraphicsDevice,
-                texture.Width,
-                texture.Height,
-                false,
-                texture.Format
-            );
-
             byte[] pixelData = new byte[
                 texture.Width * texture.Height * GetBytesPerPixel(texture.Format)
             ];
@@ -493,9 +487,9 @@ namespace LetMeHatch.Helpers
                 AdjustLuminance(pixelData, texture.Format, minLuminance, maxLuminance);
             }
 
-            grayscaleTexture.SetData(pixelData);
-
-            return grayscaleTexture;
+            return TextureOwnership.Create(
+                () => new Texture2D(texture.GraphicsDevice, texture.Width, texture.Height, false, texture.Format),
+                result => result.SetData(pixelData));
         }
 
         private static void ConvertPixelDataToGrayscale(byte[] pixelData, SurfaceFormat format)
@@ -603,63 +597,35 @@ namespace LetMeHatch.Helpers
             }
         }
 
-        public static Texture2D CropTexture(
-            Texture2D texture,
-            Microsoft.Xna.Framework.Rectangle rectangle
-        )
+        /// <summary>Creates a caller-owned crop. The input stays borrowed.</summary>
+        public static Texture2D CropTexture(Texture2D texture, Rectangle rectangle)
         {
-            // Get the pixel format of the original texture
-            SurfaceFormat format = texture.Format;
-
-            // Create a new Texture2D with the same pixel format
-            Texture2D croppedTexture;
-            if (format == SurfaceFormat.Bgra5551 || format == SurfaceFormat.Color)
-            {
-                croppedTexture = new Texture2D(
-                    texture.GraphicsDevice,
-                    rectangle.Width,
-                    rectangle.Height,
-                    false, // mipMap
-                    format // use the same pixel format as the original texture
-                );
-
-                // Get the pixel data from the original texture
-                int dataSize = rectangle.Width * rectangle.Height;
-                byte[] data;
-                if (format == SurfaceFormat.Bgra5551)
-                {
-                    data = new byte[dataSize * 2]; // 16-bit format, 2 bytes per pixel
-                    texture.GetData(0, rectangle, data, 0, dataSize * 2);
-                }
-                else if (format == SurfaceFormat.Color)
-                {
-                    data = new byte[dataSize * 4]; // 32-bit format, 4 bytes per pixel
-                    texture.GetData(0, rectangle, data, 0, dataSize * 4);
-                }
-                else
-                {
-                    //LoggerHelper.VerboseLog($"Unsupported pixel format: {format}", LogLevel.Error);
-                    throw new ArgumentException("Unsupported pixel format");
-                }
-
-                // Set the pixel data on the new texture
-                croppedTexture.SetData(data);
-            }
-            else
-            {
-                //LoggerHelper.VerboseLog($"Unsupported pixel format: {format}", LogLevel.Error);
+            var format = texture.Format;
+            if (format != SurfaceFormat.Bgra5551 && format != SurfaceFormat.Color)
                 throw new ArgumentException("Unsupported pixel format");
-            }
+            if (!BorrowedPreviewPolicy.IsRegionValid(texture.Width, texture.Height,
+                    rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height))
+                throw new ArgumentOutOfRangeException(nameof(rectangle));
 
-            return croppedTexture;
+            var bytesPerPixel = format == SurfaceFormat.Bgra5551 ? 2 : 4;
+            var data = new byte[checked(rectangle.Width * rectangle.Height * bytesPerPixel)];
+            texture.GetData(0, rectangle, data, 0, data.Length);
+            return TextureOwnership.Create(
+                () => new Texture2D(texture.GraphicsDevice, rectangle.Width, rectangle.Height, false, format),
+                result => result.SetData(data));
         }
 
+        /// <summary>Legacy API: returns a new caller-owned texture on success, or aliases
+        /// the borrowed input on failure. Prefer ColorImageWithOwnership.</summary>
         public static Texture2D ColorImage(Texture2D texture, string hexColor)
+            => ColorImageWithOwnership(texture, hexColor).Texture;
+
+        public static TextureTransformResult<Texture2D> ColorImageWithOwnership(Texture2D texture, string hexColor)
         {
             try
             {
                 Color color = HexToColor(hexColor);
-                Color[] data = new Color[texture.Width * texture.Height];
+                Color[] data = new Color[checked(texture.Width * texture.Height)];
                 texture.GetData(data);
 
                 for (int i = 0; i < data.Length; i++)
@@ -672,42 +638,29 @@ namespace LetMeHatch.Helpers
                     );
                 }
 
-                Texture2D result =
-                    new(Game1.graphics.GraphicsDevice, texture.Width, texture.Height);
-                result.SetData(data);
-                return result;
+                var result = TextureOwnership.Create(
+                    () => new Texture2D(texture.GraphicsDevice, texture.Width, texture.Height),
+                    output => output.SetData(data));
+                return TextureOwnership.Classify(texture, result);
             }
             catch (Exception ex)
             {
-                // Log the exception or handle it as necessary
                 LoggerHelper.VerboseLog($"Error in ColorImage: {ex.Message}");
-                return texture; // Return null in case of an error
+                return TextureOwnership.Classify(texture, texture);
             }
         }
 
+        /// <summary>Returns a distinct caller-owned texture; never disposes the source.</summary>
         public static Texture2D CloneTexture(Texture2D originalTexture)
         {
-            // Create a new texture with the same dimensions as the original
-
-            Texture2D clonedTexture = new Texture2D(
-                originalTexture.GraphicsDevice,
-                originalTexture.Width,
-                originalTexture.Height
-            );
-
-            // Get the pixel data from the original texture
-
-            Color[] pixels = new Color[originalTexture.Width * originalTexture.Height];
-
+            Color[] pixels = new Color[checked(originalTexture.Width * originalTexture.Height)];
             originalTexture.GetData(pixels);
-
-            // Set the pixel data on the new texture
-
-            clonedTexture.SetData(pixels);
-
-            return clonedTexture;
+            return TextureOwnership.Create(
+                () => new Texture2D(originalTexture.GraphicsDevice, originalTexture.Width, originalTexture.Height),
+                result => result.SetData(pixels));
         }
 
+        /// <summary>Mutates and returns the supplied target. Ownership does not change.</summary>
         public static Texture2D PatchTexture(
             Texture2D target,
             Texture2D source,
