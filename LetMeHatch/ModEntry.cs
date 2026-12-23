@@ -82,7 +82,7 @@ namespace LetMeHatch
             LoggerHelper = new Logger(monitor, Config);
             TranslationHelper = new I18TranslationHelper(helper, monitor);
             Integrations.StardewUi.EditorStrings.Bind(TranslationHelper, () => helper.Translation.Locale);
-            AssetHandler = new ModAssetHandler(manifest.UniqueID, monitor);
+            AssetHandler = new ModAssetHandler(manifest.UniqueID, helper.DirectoryPath, monitor);
         }
 
         private static void BindEvents(IModHelper helper, LmhCoordinator coordinator)

@@ -18,7 +18,7 @@ class WidgetSafetyContract(unittest.TestCase):
         draw = session.split("public void Draw(", 1)[1]
         self.assertNotIn("_choices()", draw)
         self.assertIn("TryRegion(entry.Texture, entry.Region", draw)
-        self.assertIn("long)candidate.X + candidate.Width", session)
+        self.assertIn("SpriteRegionPolicy.IsRegionValid", session)
         self.assertIn("texture.IsDisposed", session)
         self.assertIn("IsCurrentId(id)", session)
         rc = self.read("RoosterControl/Application/RoosterCoordinator.Gmcm.cs")

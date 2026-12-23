@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using System.Text.RegularExpressions;
 using LetMeHatch.Config;
 using LetMeHatch.Core.Cloning;
@@ -507,7 +508,7 @@ namespace LetMeHatch.Helpers
             var format = texture.Format;
             if (format != SurfaceFormat.Bgra5551 && format != SurfaceFormat.Color)
                 throw new ArgumentException("Unsupported pixel format");
-            if (!BorrowedPreviewPolicy.IsRegionValid(texture.Width, texture.Height,
+            if (!SpriteRegionPolicy.IsRegionValid(texture.Width, texture.Height,
                     rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height))
                 throw new ArgumentOutOfRangeException(nameof(rectangle));
 
@@ -578,7 +579,7 @@ namespace LetMeHatch.Helpers
             RequireColorSurface(target);
             RequireColorSurface(source);
             Rectangle targetRect = targetArea ?? new Rectangle(0, 0, target.Width, target.Height);
-            if (!BorrowedPreviewPolicy.IsRegionValid(target.Width, target.Height, targetRect.X, targetRect.Y, targetRect.Width, targetRect.Height))
+            if (!SpriteRegionPolicy.IsRegionValid(target.Width, target.Height, targetRect.X, targetRect.Y, targetRect.Width, targetRect.Height))
                 throw new ArgumentOutOfRangeException(nameof(targetArea));
 
             // Get the pixel data from the source texture

@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using System;
 using LetMeHatch.Core.Cloning;
 using Xunit;
@@ -83,9 +84,9 @@ public sealed class TextureOwnershipTests
     [Fact]
     public void RegionBoundsCannotOverflow()
     {
-        Assert.False(BorrowedPreviewPolicy.IsRegionValid(int.MaxValue, 32, int.MaxValue - 1, 0, 16, 16));
-        Assert.False(BorrowedPreviewPolicy.IsRegionValid(32, 32, -1, 0, 16, 16));
-        Assert.True(BorrowedPreviewPolicy.IsRegionValid(32, 32, 16, 16, 16, 16));
+        Assert.False(SpriteRegionPolicy.IsRegionValid(int.MaxValue, 32, int.MaxValue - 1, 0, 16, 16));
+        Assert.False(SpriteRegionPolicy.IsRegionValid(32, 32, -1, 0, 16, 16));
+        Assert.True(SpriteRegionPolicy.IsRegionValid(32, 32, 16, 16, 16, 16));
     }
 
     [Fact]

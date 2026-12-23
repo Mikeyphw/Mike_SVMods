@@ -65,6 +65,7 @@ Contract:
                     <label text={#ui.label.provider-options} />
                     <button text={#ui.label.use-all-providers} click=|UseAllProviders()| />
                     <lane *repeat={:ProviderOptions} orientation="vertical">
+                        <image *if={:HasPreviewSprite} layout="64px 64px" sprite={:PreviewSprite} />
                         <button layout="stretch content"
                                 text={:ButtonText}
                                 click=|SelectProvider()| />

@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using System;
 using System.Diagnostics;
 
@@ -36,22 +37,13 @@ public readonly record struct TextureTransformResult<T>(T Texture, bool Owned) w
 /// <summary>No allocation and no disposal rights: a borrowed atlas plus a bounded region.</summary>
 public static class BorrowedPreviewPolicy
 {
-    public static bool IsRegionValid(int width, int height, int x, int y, int regionWidth, int regionHeight)
-        => width > 0 && height > 0 && x >= 0 && y >= 0 && regionWidth > 0 && regionHeight > 0
-            && (long)x + regionWidth <= width && (long)y + regionHeight <= height;
-
     // Preserve the existing preview's 16px tile width, including narrow custom textures,
     // but reject invalid indices rather than wrapping/clamping to an unrelated item.
     public static (int X, int Y, int Size)? EggRegion(int width, int height, int index)
     {
         if (width <= 0 || height <= 0 || index < 0)
             return null;
-        var size = Math.Min(width, 16);
-        var columns = width / size;
-        var y = (long)(index / columns) * size;
-        var x = index % columns * size;
-        return y <= int.MaxValue && IsRegionValid(width, height, x, (int)y, size, size)
-            ? (x, (int)y, size) : null;
+        return SpriteRegionPolicy.TileRegion(width, height, index, Math.Min(width, 16));
     }
 
     /// <summary>Rate limiter per category; no key cache growing with item count.</summary>

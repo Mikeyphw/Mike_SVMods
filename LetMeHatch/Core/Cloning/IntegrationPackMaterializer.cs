@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -13,7 +14,7 @@ public static class IntegrationPackMaterializer
     public static bool IsAllowedPath(string path)
     {
         var parts = path.Split('/');
-        if (!parts.All(MaleCloneTexturePolicy.SafeSegment))
+        if (!parts.All(AssetPathPolicy.SafeSegment))
             return false;
         if (parts.Length == 1)
             return string.Equals(parts[0], "content.json", StringComparison.Ordinal)

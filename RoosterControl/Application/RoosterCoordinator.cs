@@ -142,7 +142,7 @@ private NextTickScheduler _nextTick;
             RaCommand
         );
 
-        AssetHandler = new NestModAssetHandler(ModManifest.UniqueID, Monitor);
+        AssetHandler = new NestModAssetHandler(ModManifest.UniqueID, Helper.DirectoryPath, Monitor);
         AssetHandler.AddAssets(
             new List<NestAssetData>
             {
@@ -172,8 +172,8 @@ private NextTickScheduler _nextTick;
         {
             ModTextures[item] = new Dictionary<TextureDetails, string>
             {
-                { TextureDetails.GamePath, AssetHandler.GetAssetPath(item, NestModAssetHandler.AssetPathType.GamePath) },
-                { TextureDetails.MoldFolderPath, AssetHandler.GetAssetPath(item, NestModAssetHandler.AssetPathType.ModFolderPath) }
+                { TextureDetails.GamePath, AssetHandler.GetAssetPath($"Mods/{ModManifest.UniqueID}/{item}", NestModAssetHandler.AssetPathType.GamePath) },
+                { TextureDetails.MoldFolderPath, AssetHandler.GetAssetPath($"Mods/{ModManifest.UniqueID}/{item}", NestModAssetHandler.AssetPathType.ModFolderPath) }
             };
         }
 

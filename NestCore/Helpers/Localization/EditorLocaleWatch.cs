@@ -13,8 +13,12 @@ public sealed class EditorLocaleWatch : IDisposable
     private readonly int _screen;
     private string _observed;
     private bool _disposed;
+    private readonly IContentEvents? _content;
+    private readonly Action? _refreshAssets;
+    private bool _assetsPending;
 
-    public EditorLocaleWatch(IGameLoopEvents events, Func<string> locale, Action refresh)
+    public EditorLocaleWatch(IGameLoopEvents events, Func<string> locale, Action refresh,
+        IContentEvents? content = null, Action? refreshAssets = null)
     {
         _events = events;
         _locale = locale;
@@ -22,11 +26,24 @@ public sealed class EditorLocaleWatch : IDisposable
         _screen = Context.ScreenId;
         _observed = locale();
         _events.UpdateTicking += OnTick;
+        _content = content;
+        _refreshAssets = refreshAssets;
+        if (_content is not null) _content.AssetsInvalidated += OnAssetsInvalidated;
+    }
+
+    private void OnAssetsInvalidated(object? sender, AssetsInvalidatedEventArgs e)
+    {
+        if (!_disposed) _assetsPending = true;
     }
 
     private void OnTick(object? sender, UpdateTickingEventArgs e)
     {
         if (_disposed || Context.ScreenId != _screen) return;
+        if (_assetsPending)
+        {
+            _assetsPending = false;
+            _refreshAssets?.Invoke();
+        }
         var locale = _locale();
         if (string.Equals(locale, _observed, StringComparison.OrdinalIgnoreCase)) return;
         _observed = locale;
@@ -38,5 +55,6 @@ public sealed class EditorLocaleWatch : IDisposable
         if (_disposed) return;
         _disposed = true;
         _events.UpdateTicking -= OnTick;
+        if (_content is not null) _content.AssetsInvalidated -= OnAssetsInvalidated;
     }
 }

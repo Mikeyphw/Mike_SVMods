@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using LetMeHatch.Core.Cloning;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -41,7 +42,7 @@ internal sealed record CloneObjectSpriteSource(Texture2D Texture, Rectangle Regi
     public Color[] ReadPixels()
     {
         if (Texture.IsDisposed || Texture.Format != SurfaceFormat.Color ||
-            !BorrowedPreviewPolicy.IsRegionValid(Texture.Width, Texture.Height, Region.X, Region.Y, Region.Width, Region.Height))
+            !SpriteRegionPolicy.IsRegionValid(Texture.Width, Texture.Height, Region.X, Region.Y, Region.Width, Region.Height))
             throw new InvalidOperationException("Object sprite source is no longer valid.");
         var pixels = new Color[16 * 16];
         Texture.GetData(0, Region, pixels, 0, pixels.Length);

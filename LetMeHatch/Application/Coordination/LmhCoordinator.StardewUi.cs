@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using static LetMeHatch.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
@@ -346,8 +347,7 @@ public sealed partial class LmhCoordinator
             _textureRefresh.TrackPreviewSources(new[] { name });
             var texture = Game1.content.Load<Texture2D>(name);
             var rect = new Rectangle(0, 0, data.SpriteWidth, data.SpriteHeight);
-            return !texture.IsDisposed && BorrowedPreviewPolicy.IsRegionValid(texture.Width, texture.Height, rect.X, rect.Y, rect.Width, rect.Height)
-                ? Tuple.Create(texture, rect) : null;
+            return BorrowedSpritePreview.Create(texture, rect);
         }
         catch
         {
@@ -365,8 +365,7 @@ public sealed partial class LmhCoordinator
             if (itemData is null) return null;
             var texture = itemData.GetTexture();
             var rect = itemData.GetSourceRect();
-            return !texture.IsDisposed && BorrowedPreviewPolicy.IsRegionValid(texture.Width, texture.Height, rect.X, rect.Y, rect.Width, rect.Height)
-                ? Tuple.Create(texture, rect) : null;
+            return BorrowedSpritePreview.Create(texture, rect);
         }
         catch
         {

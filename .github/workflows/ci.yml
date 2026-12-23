@@ -120,11 +120,11 @@ jobs:
         host: [ubuntu-24.04, windows-2022]
         project:
           - name: LetMeHatch.Portable.Tests
-            min_executed: 190
+            min_executed: 198
           - name: EggsInWild.Portable.Tests
             min_executed: 6
           - name: RoosterControl.Compat.Portable.Tests
-            min_executed: 27
+            min_executed: 30
     defaults:
       run:
         shell: pwsh

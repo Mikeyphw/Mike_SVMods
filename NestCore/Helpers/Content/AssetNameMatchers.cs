@@ -23,7 +23,7 @@ namespace Mikew.NestCore.Helpers.Content
             if (string.IsNullOrWhiteSpace(baseName))
                 throw new ArgumentException("Base name is required.", nameof(baseName));
 
-            return e => string.Equals(e.NameWithoutLocale.BaseName, baseName, StringComparison.OrdinalIgnoreCase);
+            return e => e.NameWithoutLocale.IsEquivalentTo(baseName);
         }
 
         public static Func<AssetRequestedEventArgs, bool> ForPrefix(string baseNamePrefix)
@@ -31,7 +31,7 @@ namespace Mikew.NestCore.Helpers.Content
             if (string.IsNullOrWhiteSpace(baseNamePrefix))
                 throw new ArgumentException("Prefix is required.", nameof(baseNamePrefix));
 
-            return e => e.NameWithoutLocale.BaseName.StartsWith(baseNamePrefix, StringComparison.OrdinalIgnoreCase);
+            return e => AssetPathPolicy.IsPrefixOf(baseNamePrefix.TrimEnd('/', '\\'), e.NameWithoutLocale.BaseName);
         }
 
         public static Func<AssetRequestedEventArgs, bool> ForRegex(Regex regex)

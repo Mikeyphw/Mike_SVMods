@@ -20,15 +20,7 @@ namespace Mikew.NestCore.Helpers.Content
             if (e == null)
                 throw new ArgumentNullException(nameof(e));
 
-            var key = e.NameWithoutLocale.BaseName.ToLowerInvariant();
-
-            if (_handler.HasGamePath(key))
-            {
-                _handler.LoadModAssets(e);
-                return true;
-            }
-
-            return false;
+            return _handler.LoadModAssets(e);
         }
     }
 }

@@ -1,4 +1,6 @@
 using Mikew.NestCore.Helpers.Localization;
+using Mikew.NestCore.Helpers.Content;
+using RoosterControl.Application.Compat;
 using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using Mikew.NestCore.Integrations.Gmcm;
 using Mikew.NestCore.Integrations.StardewUI;
@@ -138,7 +140,8 @@ internal sealed partial class RoosterCoordinator
                         RoosterEditorHubViewModel? viewModel = null;
                         menu.Context(() => viewModel = CreateEditorHubViewModel());
                         menu.OwnResources(context => context is RoosterEditorHubViewModel hub
-                            ? new EditorLocaleWatch(Helper.Events.GameLoop, () => Helper.Translation.Locale, hub.RefreshEditorLocale) : null);
+                            ? new EditorLocaleWatch(Helper.Events.GameLoop, () => Helper.Translation.Locale, hub.RefreshEditorLocale,
+                                Helper.Events.Content, hub.Compat.RefreshProviderPreviews) : null);
                         menu.ConfigureController(controller =>
                         {
                             controller.DimmingAmount = 0.6f;
@@ -175,6 +178,7 @@ internal sealed partial class RoosterCoordinator
                 GetCompatEditorService(),
                 owner,
                 LoadFarmAnimalsForCompatEditor,
+                id => TryLoadProviderPreview(id, LoadFarmAnimalsForCompatEditor()),
                 candidate => CommitCompatDraft(owner, candidate, "stardewui compat editor save")),
             new RoosterProduceEditorViewModel(
                 new RoosterProduceEditorService(),
@@ -213,56 +217,48 @@ internal sealed partial class RoosterCoordinator
         RequestInvalidate(ObjectsAssetName);
     }
 
+    private Tuple<Texture2D, Rectangle>? TryLoadProviderPreview(string providerId, IDictionary<string, FarmAnimalData> data)
+        => ProviderPreviewPolicy.Find(_compatSelection.RoosterCatalog.Sources, providerId,
+            key => TryLoadExactFarmAnimalPreview(key, data));
+
     private Tuple<Texture2D, Rectangle>? TryLoadFarmAnimalPreviewSprite(string animalKey)
+    {
+        animalKey = animalKey switch
+        {
+            nameof(RoosterType.White) => "White Chicken",
+            nameof(RoosterType.Brown) => "Brown Chicken",
+            nameof(RoosterType.Blue) => "Blue Chicken",
+            nameof(RoosterType.Void) => "Void Chicken",
+            nameof(RoosterType.Gold) => "Golden Chicken",
+            _ => animalKey,
+        };
+        return TryLoadExactFarmAnimalPreview(animalKey, LoadFarmAnimalsForCompatEditor());
+    }
+
+    private static Tuple<Texture2D, Rectangle>? TryLoadExactFarmAnimalPreview(
+        string animalKey, IDictionary<string, FarmAnimalData> animals)
     {
         try
         {
-            animalKey = animalKey switch
-            {
-                nameof(RoosterType.White) => "White Chicken",
-                nameof(RoosterType.Brown) => "Brown Chicken",
-                nameof(RoosterType.Blue) => "Blue Chicken",
-                nameof(RoosterType.Void) => "Void Chicken",
-                nameof(RoosterType.Gold) => "Golden Chicken",
-                _ => animalKey,
-            };
-
-            if (!Game1.farmAnimalData.TryGetValue(animalKey, out var data))
+            if (!animals.TryGetValue(animalKey, out var data))
                 return null;
-
-            if (string.IsNullOrWhiteSpace(data.Texture) || data.SpriteWidth <= 0 || data.SpriteHeight <= 0)
+            var name = string.IsNullOrWhiteSpace(data.Texture) ? $"Animals/{animalKey}" : data.Texture;
+            if (!AssetPathPolicy.TryNormalize(name, out var texturePath))
                 return null;
-
-            var texture = Game1.content.Load<Texture2D>(data.Texture);
-            return Tuple.Create(texture, new Rectangle(0, 0, data.SpriteWidth, data.SpriteHeight));
+            var texture = Game1.content.Load<Texture2D>(texturePath);
+            return BorrowedSpritePreview.Create(texture, new Rectangle(0, 0, data.SpriteWidth, data.SpriteHeight));
         }
-        catch
-        {
-            return null;
-        }
+        catch (Exception) { return null; }
     }
 
     private Tuple<Texture2D, Rectangle>? TryLoadObjectPreviewSprite(string itemId)
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(itemId))
-                return null;
-
-            var objects = Helper.GameContent.Load<Dictionary<string, ObjectData>>("Data/Objects");
-            if (!objects.TryGetValue(itemId, out var data))
-                return null;
-
-            var textureName = string.IsNullOrWhiteSpace(data.Texture) ? "Maps/springobjects" : data.Texture;
-            var texture = Game1.content.Load<Texture2D>(textureName);
-            var columns = Math.Max(1, texture.Width / 16);
-            var spriteIndex = Math.Max(0, data.SpriteIndex);
-            var rect = new Rectangle((spriteIndex % columns) * 16, (spriteIndex / columns) * 16, 16, 16);
-            return Tuple.Create(texture, rect);
+            if (string.IsNullOrWhiteSpace(itemId)) return null;
+            var data = ItemRegistry.GetData(itemId);
+            return data is null ? null : BorrowedSpritePreview.Create(data.GetTexture(), data.GetSourceRect());
         }
-        catch
-        {
-            return null;
-        }
+        catch (Exception) { return null; }
     }
 }

@@ -3,6 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Mikew.NestCore.Helpers.Content;
 using RoosterControl.Application.Compat;
 using RoosterControl.Enums;
 using StardewValley.GameData.FarmAnimals;
@@ -27,6 +30,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
     private readonly CompatSelectionState _state;
     private readonly Func<IDictionary<string, FarmAnimalData>> _getAnimalData;
     private readonly Func<CompatSelectionState, bool> _saveChanges;
+    private readonly Func<string, Tuple<Texture2D, Rectangle>?> _loadProviderPreview;
     private RoosterCompatEditorDraft _draft;
     private RoosterCompatEditorSnapshot? _snapshot;
     private CompatSelectionState _baseline;
@@ -37,11 +41,13 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
         RoosterCompatEditorService service,
         CompatSelectionState state,
         Func<IDictionary<string, FarmAnimalData>> getAnimalData,
+        Func<string, Tuple<Texture2D, Rectangle>?> loadProviderPreview,
         Func<CompatSelectionState, bool> saveChanges)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _state = state ?? throw new ArgumentNullException(nameof(state));
         _getAnimalData = getAnimalData ?? throw new ArgumentNullException(nameof(getAnimalData));
+        _loadProviderPreview = loadProviderPreview ?? throw new ArgumentNullException(nameof(loadProviderPreview));
         _saveChanges = saveChanges ?? throw new ArgumentNullException(nameof(saveChanges));
         _draft = new RoosterCompatEditorDraft();
         _baseline = ProviderSelectionPolicy.Copy(_state);
@@ -98,7 +104,7 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
         var providerVMs = new List<RoosterCompatProviderViewModel>();
         foreach (var provider in _snapshot.ProviderRecords)
         {
-            var vm = new RoosterCompatProviderViewModel(provider, SelectProvider);
+            var vm = new RoosterCompatProviderViewModel(provider, SelectProvider, _loadProviderPreview);
             providerVMs.Add(vm);
         }
         ProviderOptions = providerVMs;
@@ -113,6 +119,11 @@ internal sealed class RoosterCompatEditorViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(HasValidation));
         OnPropertyChanged(nameof(EggGroups));
         OnPropertyChanged(nameof(ProviderOptions));
+    }
+
+    internal void RefreshProviderPreviews()
+    {
+        foreach (var provider in ProviderOptions) provider.RefreshProviderPreview();
     }
 
     private void UpdateSelectedState()
@@ -381,16 +392,33 @@ internal sealed class RoosterCompatEggKindViewModel : INotifyPropertyChanged
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-internal sealed class RoosterCompatProviderViewModel
+internal sealed class RoosterCompatProviderViewModel : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private readonly Func<string, Tuple<Texture2D, Rectangle>?> _loadPreview;
+    private Tuple<Texture2D, Rectangle>? _preview;
     private readonly Action<RoosterCompatProviderViewModel> _onSelect;
 
-    public RoosterCompatProviderViewModel(RoosterCompatProviderRecord record, Action<RoosterCompatProviderViewModel> onSelect)
+    public RoosterCompatProviderViewModel(RoosterCompatProviderRecord record, Action<RoosterCompatProviderViewModel> onSelect,
+        Func<string, Tuple<Texture2D, Rectangle>?> loadPreview)
     {
         _onSelect = onSelect;
         ProviderId = record.ProviderId;
         DisplayName = record.DisplayName;
         IsEnabled = record.IsEnabled;
+        _loadPreview = loadPreview;
+        RefreshProviderPreview();
+    }
+
+    public Tuple<Texture2D, Rectangle>? PreviewSprite => _preview is { } p
+        ? BorrowedSpritePreview.Create(p.Item1, p.Item2) : null;
+    public bool HasPreviewSprite => PreviewSprite is not null;
+
+    internal void RefreshProviderPreview()
+    {
+        _preview = _loadPreview(ProviderId);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PreviewSprite)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasPreviewSprite)));
     }
 
     public string ProviderId { get; }

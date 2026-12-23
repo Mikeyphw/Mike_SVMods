@@ -115,6 +115,7 @@
                                            margin="0,0,0,10"
                                            padding="16,14">
                                         <lane orientation="vertical">
+                                            <image *if={:HasPreviewSprite} layout="64px 64px" sprite={:PreviewSprite} />
                                             <button layout="stretch content" text={:ButtonText} tooltip={:DescriptionText} click=|SelectProvider()| />
                                         </lane>
                                     </frame>

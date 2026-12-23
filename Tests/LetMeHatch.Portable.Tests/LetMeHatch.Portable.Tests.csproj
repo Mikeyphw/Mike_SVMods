@@ -11,6 +11,10 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../NestCore/Helpers/Content/AssetPathPolicy.cs" Link="NestCore/Helpers/Content/AssetPathPolicy.cs" />
+    <Compile Include="../../NestCore/Helpers/Content/ModAssetRegistry.cs" Link="NestCore/Helpers/Content/ModAssetRegistry.cs" />
+    <Compile Include="../../NestCore/Helpers/Content/SpriteRegionPolicy.cs" Link="NestCore/Helpers/Content/SpriteRegionPolicy.cs" />
+    <Compile Include="AssetRegistryTests.cs" Link="Tests/LetMeHatch.Portable.Tests/AssetRegistryTests.cs" />
     <Compile Include="../../LetMeHatch/Enums.cs" Link="LetMeHatch/Enums.cs" />
     <Compile Include="../../LetMeHatch/Core/Breeding/BreedingPlan.cs" Link="LetMeHatch/Core/Breeding/BreedingPlan.cs" />
     <Compile Include="../../LetMeHatch/Core/Breeding/BreedingPlanValidator.cs" Link="LetMeHatch/Core/Breeding/BreedingPlanValidator.cs" />

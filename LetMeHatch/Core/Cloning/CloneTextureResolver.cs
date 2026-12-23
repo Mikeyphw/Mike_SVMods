@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using System;
 using LetMeHatch.EnumsAndStrings;
 
@@ -39,7 +40,7 @@ public static class CloneTextureResolver
 
         if (currentValue.Equals("cp", StringComparison.OrdinalIgnoreCase))
         {
-            if (!MaleCloneTexturePolicy.SafeSegment(contentPackId) || !MaleCloneTexturePolicy.SafeSegment(femaleKey))
+            if (!AssetPathPolicy.SafeSegment(contentPackId) || !AssetPathPolicy.SafeSegment(femaleKey))
                 return new(originalValue ?? string.Empty, false);
             var path = BuildContentPackTexturePath(contentPackId, femaleKey, textureType);
             return new(path, true);

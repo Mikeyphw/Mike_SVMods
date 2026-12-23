@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using static EggsInWild.Infrastructure.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
@@ -189,8 +190,8 @@ public sealed class WildAnimalsEditorService
         if (!preview.HasPreview || string.IsNullOrWhiteSpace(preview.TexturePath) || preview.SourceRect is null)
             return null;
 
-        var texture = _loadTexture(preview.TexturePath);
-        return texture is null ? null : Tuple.Create(texture, preview.SourceRect.Value);
+        if (!AssetPathPolicy.TryNormalize(preview.TexturePath, out var name)) return null;
+        return BorrowedSpritePreview.Create(_loadTexture(name), preview.SourceRect.Value);
     }
 
     public void ApplyDraft(ModConfig cfg, WildAnimalDraft draft)

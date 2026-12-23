@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -43,8 +44,7 @@ internal sealed class GmcmImageChoiceSession
             var width = texture.Width;
             var height = texture.Height;
             var candidate = requested ?? new Rectangle(0, 0, width, height);
-            if (candidate.X < 0 || candidate.Y < 0 || candidate.Width <= 0 || candidate.Height <= 0 ||
-                (long)candidate.X + candidate.Width > width || (long)candidate.Y + candidate.Height > height ||
+            if (!SpriteRegionPolicy.IsRegionValid(width, height, candidate.X, candidate.Y, candidate.Width, candidate.Height) ||
                 candidate.Width > 4096 || candidate.Height > 4096)
                 return false;
             region = candidate;

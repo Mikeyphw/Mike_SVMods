@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -36,8 +37,11 @@ public static class WildAnimalPreviewResolver
                 continue;
 
             var data = farmAnimals[key];
+            if (data.SpriteWidth <= 0 || data.SpriteHeight <= 0 ||
+                !AssetPathPolicy.TryNormalize(data.Texture, out var textureName))
+                continue;
             var rect = new Rectangle(0, 0, data.SpriteWidth, data.SpriteHeight);
-            return new Preview(key, data.Texture, rect);
+            return new Preview(key, textureName, rect);
         }
 
         return null;

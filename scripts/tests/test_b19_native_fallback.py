@@ -22,7 +22,7 @@ class NativeFallbackContracts(unittest.TestCase):
 
     def test_consumer_preserves_original_and_domain_transaction(self):
         rc = self.read("RoosterControl/Application/RoosterCoordinator.Gmcm.cs")
-        self.assertEqual(rc.count("b.StableChoice("), 1)
+        self.assertEqual(rc.count("b.ImageChoicesById("), 2)
         self.assertIn("b.ImageChoicesById(", rc)
         self.assertIn("getValue: () => original", rc)
         self.assertNotIn("original = allowed[0]", rc)

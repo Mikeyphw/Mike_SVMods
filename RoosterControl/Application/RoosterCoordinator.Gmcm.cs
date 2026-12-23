@@ -295,7 +295,7 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
             tooltip: () => _i18n.GetString($"config.compatSources.egg.{kind}.description"),
             getValue: () => original,
             setValue: StageEgg,
-            choices: () => BuildEggSourceChoices(kind, allowed, data, b.SupportsImageChoices),
+            choices: () => BuildEggSourceChoices(kind, allowed, b.SupportsImageChoices ? LoadFarmAnimalsForCompatEditor() : data, b.SupportsImageChoices),
             fieldId: $"{ModManifest.UniqueID}.compat.sources.egg.{kind}",
             comparer: StringComparer.OrdinalIgnoreCase
         );
@@ -347,16 +347,14 @@ private void BuildCompatPage(GmcmPageBuilder<RoosterControlConfig> b)
             _gmcmCompatDraft.ProviderChoice = value == original ? null : value;
         }
 
-        // Provider previews are not yet real textures (B31); use semantic text choices
-        // rather than the previous indistinguishable one-pixel placeholders.
-        b.StableChoice(
+        b.ImageChoicesById(
             elementId: "compat_sources_roosters",
             name: () => _i18n.GetString("config.compatSources.roosters.name"),
             tooltip: () => _i18n.GetString("config.compatSources.roosters.description"),
             getValue: () => original,
             setValue: StageProvider,
-            ids: roosterAllowedArray,
-            formatValue: FormatRoosterProviderValue,
+            choices: () => BuildRoosterProviderChoices(roosterAllowedArray, b.SupportsImageChoices),
+            comparer: StringComparer.Ordinal,
             fieldId: $"{ModManifest.UniqueID}.compat.sources.roosters"
         );
     }
@@ -407,18 +405,27 @@ private IReadOnlyList<GmcmImageChoice> BuildEggSourceChoices(
             continue;
         if (usePreviews && _compatSelection.TryResolveEggSourceItemId(src, data, out var itemId, out _))
         {
-            try
-            {
-                var itemData = ItemRegistry.GetDataOrErrorItem(itemId);
-                texture = itemData.GetTexture();
-                region = itemData.GetSourceRect();
-            }
-            catch (Exception)
-            {
-                // Retain semantic text choice when only the preview is unavailable.
-            }
+            var preview = TryLoadObjectPreviewSprite(itemId);
+            texture = preview?.Item1;
+            region = preview?.Item2;
         }
         list.Add(new GmcmImageChoice(sid, () => FormatEggSourceValue(sid), texture, region));
+    }
+    return list;
+}
+
+private IReadOnlyList<GmcmImageChoice> BuildRoosterProviderChoices(string[] offered, bool usePreviews)
+{
+    var list = new List<GmcmImageChoice>(offered.Length);
+    var data = usePreviews ? LoadFarmAnimalsForCompatEditor() : null;
+    foreach (var id in offered)
+    {
+        var providerId = ProviderSelectionPolicy.ProviderId(id);
+        if (providerId is not null &&
+            ProviderPreviewPolicy.FindProvider(_compatSelection.RoosterCatalog.Sources, providerId) is null)
+            continue;
+        var preview = providerId is not null && data is not null ? TryLoadProviderPreview(providerId, data) : null;
+        list.Add(new GmcmImageChoice(id, () => FormatRoosterProviderValue(id), preview?.Item1, preview?.Item2));
     }
     return list;
 }

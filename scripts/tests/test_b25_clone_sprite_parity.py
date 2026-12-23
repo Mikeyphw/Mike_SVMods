@@ -28,7 +28,7 @@ class CloneSpriteParityContract(unittest.TestCase):
         source = self.read("Infrastructure/Content/Loaders/CloneObjectSpriteSource.cs")
         self.assertIn("CloneObjectTexturePolicy.Crop", source)
         self.assertIn("texture.Format != SurfaceFormat.Color", source)
-        self.assertIn("BorrowedPreviewPolicy.IsRegionValid", source)
+        self.assertIn("SpriteRegionPolicy.IsRegionValid", source)
         self.assertIn("ClonePixelPolicy.Transform", source)
         self.assertNotIn("Texture.SetData", source)
         self.assertIn("TextureOwnership.Create", source)

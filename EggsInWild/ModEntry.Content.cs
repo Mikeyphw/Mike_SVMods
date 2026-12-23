@@ -54,7 +54,7 @@ private void InstallHarmonyBootstrap()
 
     private void InitializeModAssetHandler()
     {
-        _assetHandler = new ModAssetHandler(Constants.ModId, Monitor);
+        _assetHandler = new ModAssetHandler(Constants.ModId, Helper.DirectoryPath, Monitor);
         _assetHandler.AddAssets(
             new()
             {

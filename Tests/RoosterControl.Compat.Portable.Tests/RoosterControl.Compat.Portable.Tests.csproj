@@ -11,6 +11,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../RoosterControl/Application/Compat/ProviderPreviewPolicy.cs" Link="RoosterControl/Application/Compat/ProviderPreviewPolicy.cs" />
+    <Compile Include="ProviderPreviewTests.cs" Link="Tests/RoosterControl.Compat.Portable.Tests/ProviderPreviewTests.cs" />
     <Compile Include="../../RoosterControl/Application/Compat/CompatCatalogModels.cs" Link="RoosterControl/Application/Compat/CompatCatalogModels.cs" />
     <Compile Include="../../RoosterControl/Application/Compat/CompatSelectionState.cs" Link="RoosterControl/Application/Compat/CompatSelectionState.cs" />
     <Compile Include="../../RoosterControl/Application/Compat/CompatCatalogPolicy.cs" Link="RoosterControl/Application/Compat/CompatCatalogPolicy.cs" />

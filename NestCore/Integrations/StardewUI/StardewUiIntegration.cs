@@ -1,4 +1,5 @@
 // FILE: NestCore/Integrations/StardewUI/StardewUiIntegration.cs
+using Mikew.NestCore.Helpers.Content;
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -129,25 +130,25 @@ public sealed class StardewUiIntegration
         void Add(string kind, string prefix, string? directory, bool required)
         {
             if (string.IsNullOrWhiteSpace(directory) && !required) return;
-            if (string.IsNullOrWhiteSpace(directory) || Path.IsPathRooted(directory))
+            if (!AssetPathPolicy.TryNormalize(directory, out var relative))
                 throw new ArgumentException($"Invalid mod-relative StardewUI {kind} directory.");
-            var path = CanonicalDirectory(Path.Combine(_modDirectory, directory));
-            var relative = Path.GetRelativePath(_modDirectory, path);
-            if (relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar) || Path.IsPathRooted(relative))
-                throw new ArgumentException($"StardewUI {kind} directory escapes the mod root.");
-            if (!Directory.Exists(path))
+            var resolved = AssetPathPolicy.ResolveExisting(_modDirectory, relative, directory: true);
+            if (resolved is null)
             {
-                if (required) throw new DirectoryNotFoundException($"Missing StardewUI views directory: {directory}");
+                // An explicit existing but unsafe/ambiguous directory must not be silently accepted.
+                if (required || Directory.Exists(Path.Combine(_modDirectory, relative)) ||
+                    File.Exists(Path.Combine(_modDirectory, relative)))
+                    throw new DirectoryNotFoundException($"Missing, unsafe or ambiguous StardewUI {kind} directory: {directory}");
                 return;
             }
+            var path = Path.GetFullPath(Path.Combine(_modDirectory, resolved));
             mappings.Add(new(kind, prefix, path));
         }
     }
 
     private static string Prefix(string prefix)
     {
-        var value = prefix.Replace('\\', '/').Trim('/');
-        if (string.IsNullOrWhiteSpace(value) || value.Split('/').Any(p => p is "" or "." or ".."))
+        if (!AssetPathPolicy.TryNormalize(prefix, out var value))
             throw new ArgumentException("Invalid StardewUI asset prefix.");
         return value;
     }
@@ -284,10 +285,14 @@ public sealed class StardewUiIntegration
 
     private static string QualifyAsset(string prefix, string name, string stripExtension)
     {
-        var normalized = (name ?? string.Empty).Replace('\\', '/').TrimStart('/');
+        if (!AssetPathPolicy.TryNormalize(name, out var normalized))
+            throw new ArgumentException("Invalid StardewUI view asset name.", nameof(name));
         if (normalized.EndsWith(stripExtension, StringComparison.OrdinalIgnoreCase))
             normalized = normalized[..^stripExtension.Length];
 
+        if (!AssetPathPolicy.TryNormalize(normalized, out var stripped))
+            throw new ArgumentException("Invalid StardewUI view asset name.", nameof(name));
+        normalized = stripped;
         return normalized.StartsWith("Mods/", StringComparison.OrdinalIgnoreCase)
             ? normalized
             : $"{prefix}/{normalized}";
