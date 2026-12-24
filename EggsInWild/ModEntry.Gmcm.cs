@@ -66,7 +66,7 @@ public sealed partial class ModEntry
             return;
         }
 
-        var i18n = new I18TranslationHelper(Helper);
+        var i18n = new I18TranslationHelper(Helper, Monitor);
 
         // Create the GMCM context
         var ctx = new EiwGmcmContext(
@@ -104,15 +104,6 @@ public sealed partial class ModEntry
         UpdateDiagnosticsState();
     }
 
-    internal static string Translate(I18TranslationHelper i18n, string key, string fallback, params object[] tokens)
-    {
-        var translated = tokens.Length == 0
-            ? i18n.GetString(key)
-            : i18n.GetString(key, tokens);
-
-        if (!string.IsNullOrWhiteSpace(translated) && !string.Equals(translated, key, StringComparison.OrdinalIgnoreCase))
-            return translated;
-
-        return tokens.Length == 0 ? fallback : string.Format(fallback, tokens);
-    }
+    internal static string Translate(I18TranslationHelper i18n, string key, string fallback, object? tokens = null)
+        => i18n.GetOrDefault(key, fallback, tokens);
 }

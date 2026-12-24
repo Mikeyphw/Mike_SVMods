@@ -1,3 +1,4 @@
+using Mikew.NestCore.Helpers.Content;
 using System;
 using LetMeHatch.EnumsAndStrings;
 
@@ -33,8 +34,14 @@ public static class CloneTextureResolver
             return new(originalValue ?? string.Empty, false);
         }
 
+        if (MaleCloneTexturePolicy.TryParse(currentValue, out var route) && route is not null
+            && MaleCloneTexturePolicy.Matches(route, contentPackId, femaleKey, textureType))
+            return new(BuildContentPackTexturePath(contentPackId, femaleKey, textureType), true);
+
         if (currentValue.Equals("cp", StringComparison.OrdinalIgnoreCase))
         {
+            if (!AssetPathPolicy.SafeSegment(contentPackId) || !AssetPathPolicy.SafeSegment(femaleKey))
+                return new(originalValue ?? string.Empty, false);
             var path = BuildContentPackTexturePath(contentPackId, femaleKey, textureType);
             return new(path, true);
         }
@@ -48,6 +55,6 @@ public static class CloneTextureResolver
         Enums.TextureType textureType
     )
     {
-        return $"Animals/MaleClones/{contentPackId}/{femaleKey}/{textureType}";
+        return $"{MaleCloneTexturePolicy.Prefix}{contentPackId}/{femaleKey}/{textureType}";
     }
 }

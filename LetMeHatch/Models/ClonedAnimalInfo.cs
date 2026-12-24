@@ -11,6 +11,9 @@ namespace LetMeHatch.Models
         public string FemaleKey;
         public string MaleKey;
         public Dictionary<TextureType, string> Textures;
+        // Runtime-only metadata: not part of the content pack's JSON contract.
+        internal Dictionary<TextureType, string?> TextureFallbacks { get; } = new();
+        internal LetMeHatch.Core.Cloning.MaleCloneTexturePolicy.Layout? TextureLayout { get; set; }
         public FarmAnimalData AnimalData;
         public bool AddAsAlternatePurchase;
 

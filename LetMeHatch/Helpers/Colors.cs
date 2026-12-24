@@ -1,5 +1,9 @@
+using Mikew.NestCore.Helpers.Content;
 using System.Text.RegularExpressions;
 using LetMeHatch.Config;
+using LetMeHatch.Core.Cloning;
+using LetMeHatch.Infrastructure.Content.Loaders;
+using static LetMeHatch.EnumsAndStrings.Enums;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Mikew.NestCore.Helpers;
@@ -450,264 +454,120 @@ namespace LetMeHatch.Helpers
             return $"#{color.R:X2}{color.G:X2}{color.B:X2}".ToUpper();
         }
 
-        private const float R_WEIGHT = 0.299f;
-
-        private const float G_WEIGHT = 0.587f;
-
-        private const float B_WEIGHT = 0.114f;
-
+        /// <summary>Returns a distinct caller-owned grayscale Color texture.</summary>
         public static Texture2D ConvertToGrayscale(Texture2D texture)
+            => ConvertToGrayscale(texture, null, 0, 1);
+
+        public static Texture2D ConvertToGrayscale(Texture2D texture, IMonitor? monitor,
+            float minLuminance, float maxLuminance)
         {
-            return ConvertToGrayscale(texture, null, 0, 1);
-        }
+            RequireColorSurface(texture);
+            var pixels = new Color[checked(texture.Width * texture.Height)];
+            texture.GetData(pixels);
+            CloneObjectSpriteSource.TintPixels(pixels, Color.White, DynamicCloneTintMode.Grayscale);
 
-        public static Texture2D ConvertToGrayscale(
-            Texture2D texture,
-            IMonitor? monitor,
-            float minLuminance,
-            float maxLuminance
-        )
-        {
-            Texture2D grayscaleTexture = new Texture2D(
-                texture.GraphicsDevice,
-                texture.Width,
-                texture.Height,
-                false,
-                texture.Format
-            );
-
-            byte[] pixelData = new byte[
-                texture.Width * texture.Height * GetBytesPerPixel(texture.Format)
-            ];
-
-            texture.GetData(pixelData);
-
-            ConvertPixelDataToGrayscale(pixelData, texture.Format);
-
-            if (monitor != null)
+            // Retain the explicitly requested legacy luminance adjustment, on straight
+            // luminance reconstructed from alpha; never interpret packed Bgra5551 as RGB bytes.
+            if (monitor is not null)
             {
-                AdjustLuminance(pixelData, texture.Format, minLuminance, maxLuminance);
-            }
-            if (monitor != null)
-            {
-                AdjustLuminance(pixelData, texture.Format, minLuminance, maxLuminance);
-            }
-
-            grayscaleTexture.SetData(pixelData);
-
-            return grayscaleTexture;
-        }
-
-        private static void ConvertPixelDataToGrayscale(byte[] pixelData, SurfaceFormat format)
-        {
-            int bytesPerPixel = GetBytesPerPixel(format);
-
-            for (int i = 0; i < pixelData.Length; i += bytesPerPixel)
-            {
-                byte blue = pixelData[i];
-                byte green = pixelData[i + 1];
-                byte red = pixelData[i + 2];
-
-                byte gray = (byte)(blue * B_WEIGHT + green * G_WEIGHT + red * R_WEIGHT);
-
-                pixelData[i] = gray;
-                pixelData[i + 1] = gray;
-                pixelData[i + 2] = gray;
-            }
-        }
-
-        private static void AdjustLuminance(
-            byte[] pixelData,
-            SurfaceFormat format,
-            float minLuminance,
-            float maxLuminance
-        )
-        {
-            int bytesPerPixel = GetBytesPerPixel(format);
-            float darkestPixel = float.MaxValue;
-            float brightestPixel = float.MinValue;
-
-            for (int i = 0; i < pixelData.Length; i += bytesPerPixel)
-            {
-                byte gray = pixelData[i];
-                float luminance = gray / 255f;
-
-                if (luminance < darkestPixel)
-                    darkestPixel = luminance;
-
-                if (luminance > brightestPixel)
-                    brightestPixel = luminance;
-            }
-
-            if (darkestPixel < minLuminance)
-            {
-                // Brighten the image using gamma adjustment
-
-                float gamma = (float)Math.Pow(minLuminance / darkestPixel, 1.2f);
-
-                if (gamma > 2.0f)
-                    gamma = 2.0f; // Cap gamma at 2.0 to avoid over-brightening
-
-                for (int i = 0; i < pixelData.Length; i += bytesPerPixel)
+                if (!float.IsFinite(minLuminance) || !float.IsFinite(maxLuminance)
+                    || minLuminance < 0 || maxLuminance > 1 || minLuminance > maxLuminance)
+                    throw new ArgumentOutOfRangeException(nameof(minLuminance));
+                var visible = pixels.Where(p => p.A != 0).Select(p => p.R / (float)p.A).ToArray();
+                if (visible.Length != 0)
                 {
-                    byte gray = pixelData[i];
-                    float luminance = gray / 255f;
-
-                    luminance = (float)Math.Pow(luminance, gamma);
-                    gray = (byte)(luminance * 255);
-
-                    pixelData[i] = gray;
-                    pixelData[i + 1] = gray;
-                    pixelData[i + 2] = gray;
+                    var dark = visible.Min();
+                    var bright = visible.Max();
+                    var gamma = dark < minLuminance && dark > 0 ? Math.Clamp(Math.Log(minLuminance) / Math.Log(dark), 0.5, 1)
+                        : bright > maxLuminance && bright < 1 && maxLuminance > 0
+                            ? Math.Clamp(Math.Log(maxLuminance) / Math.Log(bright), 1, 2) : 1;
+                    for (int i = 0; i < pixels.Length; i++)
+                    {
+                        var pixel = pixels[i];
+                        if (pixel.A == 0) continue;
+                        byte value = (byte)Math.Clamp(Math.Pow(pixel.R / (double)pixel.A, gamma) * pixel.A, 0, pixel.A);
+                        pixels[i] = new Color(value, value, value, pixel.A);
+                    }
                 }
             }
-            else if (brightestPixel > maxLuminance)
-            {
-                // Darken the image using gamma adjustment
-
-                float gamma = (float)Math.Pow(maxLuminance / brightestPixel, 0.8f);
-
-                if (gamma < 0.5f)
-                    gamma = 0.5f; // Cap gamma at 0.5 to avoid over-darkening
-
-                for (int i = 0; i < pixelData.Length; i += bytesPerPixel)
-                {
-                    byte gray = pixelData[i];
-                    float luminance = gray / 255f;
-
-                    luminance = (float)Math.Pow(luminance, 1 / gamma);
-                    gray = (byte)(luminance * 255);
-
-                    pixelData[i] = gray;
-                    pixelData[i + 1] = gray;
-                    pixelData[i + 2] = gray;
-                }
-            }
+            return TextureOwnership.Create(
+                () => new Texture2D(texture.GraphicsDevice, texture.Width, texture.Height),
+                result => result.SetData(pixels));
         }
 
-        private static int GetBytesPerPixel(SurfaceFormat format)
+        private static void RequireColorSurface(Texture2D texture)
         {
-            switch (format)
-            {
-                case SurfaceFormat.Bgra5551:
-
-                    return 2;
-
-                case SurfaceFormat.Color:
-
-                    return 4;
-
-                default:
-
-                    throw new ArgumentException("Unsupported pixel format");
-            }
+            if (texture.IsDisposed) throw new ObjectDisposedException(nameof(texture));
+            if (texture.Format != SurfaceFormat.Color) throw new ArgumentException("Only Color surfaces are supported.", nameof(texture));
         }
 
-        public static Texture2D CropTexture(
-            Texture2D texture,
-            Microsoft.Xna.Framework.Rectangle rectangle
-        )
+        /// <summary>Creates a caller-owned crop. The input stays borrowed.</summary>
+        public static Texture2D CropTexture(Texture2D texture, Rectangle rectangle)
         {
-            // Get the pixel format of the original texture
-            SurfaceFormat format = texture.Format;
-
-            // Create a new Texture2D with the same pixel format
-            Texture2D croppedTexture;
-            if (format == SurfaceFormat.Bgra5551 || format == SurfaceFormat.Color)
-            {
-                croppedTexture = new Texture2D(
-                    texture.GraphicsDevice,
-                    rectangle.Width,
-                    rectangle.Height,
-                    false, // mipMap
-                    format // use the same pixel format as the original texture
-                );
-
-                // Get the pixel data from the original texture
-                int dataSize = rectangle.Width * rectangle.Height;
-                byte[] data;
-                if (format == SurfaceFormat.Bgra5551)
-                {
-                    data = new byte[dataSize * 2]; // 16-bit format, 2 bytes per pixel
-                    texture.GetData(0, rectangle, data, 0, dataSize * 2);
-                }
-                else if (format == SurfaceFormat.Color)
-                {
-                    data = new byte[dataSize * 4]; // 32-bit format, 4 bytes per pixel
-                    texture.GetData(0, rectangle, data, 0, dataSize * 4);
-                }
-                else
-                {
-                    //LoggerHelper.VerboseLog($"Unsupported pixel format: {format}", LogLevel.Error);
-                    throw new ArgumentException("Unsupported pixel format");
-                }
-
-                // Set the pixel data on the new texture
-                croppedTexture.SetData(data);
-            }
-            else
-            {
-                //LoggerHelper.VerboseLog($"Unsupported pixel format: {format}", LogLevel.Error);
+            if (texture.IsDisposed) throw new ObjectDisposedException(nameof(texture));
+            var format = texture.Format;
+            if (format != SurfaceFormat.Bgra5551 && format != SurfaceFormat.Color)
                 throw new ArgumentException("Unsupported pixel format");
-            }
+            if (!SpriteRegionPolicy.IsRegionValid(texture.Width, texture.Height,
+                    rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height))
+                throw new ArgumentOutOfRangeException(nameof(rectangle));
 
-            return croppedTexture;
+            var count = checked(rectangle.Width * rectangle.Height);
+            if (format == SurfaceFormat.Bgra5551)
+            {
+                // Packed 16-bit data is copied without decoding or color math.
+                var packed = new ushort[count];
+                texture.GetData(0, rectangle, packed, 0, count);
+                return TextureOwnership.Create(
+                    () => new Texture2D(texture.GraphicsDevice, rectangle.Width, rectangle.Height, false, format),
+                    result => result.SetData(packed));
+            }
+            var data = new Color[count];
+            texture.GetData(0, rectangle, data, 0, count);
+            return TextureOwnership.Create(
+                () => new Texture2D(texture.GraphicsDevice, rectangle.Width, rectangle.Height, false, format),
+                result => result.SetData(data));
         }
 
+        /// <summary>Legacy API: returns a new caller-owned texture on success, or aliases
+        /// the borrowed input on failure. Prefer ColorImageWithOwnership.</summary>
         public static Texture2D ColorImage(Texture2D texture, string hexColor)
+            => ColorImageWithOwnership(texture, hexColor).Texture;
+
+        public static TextureTransformResult<Texture2D> ColorImageWithOwnership(Texture2D texture, string hexColor)
         {
             try
             {
+                RequireColorSurface(texture);
                 Color color = HexToColor(hexColor);
-                Color[] data = new Color[texture.Width * texture.Height];
+                Color[] data = new Color[checked(texture.Width * texture.Height)];
                 texture.GetData(data);
+                CloneObjectSpriteSource.TintPixels(data, color, DynamicCloneTintMode.Multiply);
 
-                for (int i = 0; i < data.Length; i++)
-                {
-                    data[i] = new Color(
-                        (byte)(data[i].R * color.R / 255f),
-                        (byte)(data[i].G * color.G / 255f),
-                        (byte)(data[i].B * color.B / 255f),
-                        data[i].A
-                    );
-                }
-
-                Texture2D result =
-                    new(Game1.graphics.GraphicsDevice, texture.Width, texture.Height);
-                result.SetData(data);
-                return result;
+                var result = TextureOwnership.Create(
+                    () => new Texture2D(texture.GraphicsDevice, texture.Width, texture.Height),
+                    output => output.SetData(data));
+                return TextureOwnership.Classify(texture, result);
             }
             catch (Exception ex)
             {
-                // Log the exception or handle it as necessary
                 LoggerHelper.VerboseLog($"Error in ColorImage: {ex.Message}");
-                return texture; // Return null in case of an error
+                return TextureOwnership.Classify(texture, texture);
             }
         }
 
+        /// <summary>Returns a distinct caller-owned texture; never disposes the source.</summary>
         public static Texture2D CloneTexture(Texture2D originalTexture)
         {
-            // Create a new texture with the same dimensions as the original
-
-            Texture2D clonedTexture = new Texture2D(
-                originalTexture.GraphicsDevice,
-                originalTexture.Width,
-                originalTexture.Height
-            );
-
-            // Get the pixel data from the original texture
-
-            Color[] pixels = new Color[originalTexture.Width * originalTexture.Height];
-
+            RequireColorSurface(originalTexture);
+            Color[] pixels = new Color[checked(originalTexture.Width * originalTexture.Height)];
             originalTexture.GetData(pixels);
-
-            // Set the pixel data on the new texture
-
-            clonedTexture.SetData(pixels);
-
-            return clonedTexture;
+            return TextureOwnership.Create(
+                () => new Texture2D(originalTexture.GraphicsDevice, originalTexture.Width, originalTexture.Height),
+                result => result.SetData(pixels));
         }
 
+        /// <summary>Mutates and returns the supplied target. Ownership does not change.</summary>
         public static Texture2D PatchTexture(
             Texture2D target,
             Texture2D source,
@@ -716,17 +576,21 @@ namespace LetMeHatch.Helpers
         {
             // If targetArea is not specified, use the entire target texture
 
+            RequireColorSurface(target);
+            RequireColorSurface(source);
             Rectangle targetRect = targetArea ?? new Rectangle(0, 0, target.Width, target.Height);
+            if (!SpriteRegionPolicy.IsRegionValid(target.Width, target.Height, targetRect.X, targetRect.Y, targetRect.Width, targetRect.Height))
+                throw new ArgumentOutOfRangeException(nameof(targetArea));
 
             // Get the pixel data from the source texture
 
-            Color[] sourcePixels = new Color[source.Width * source.Height];
+            Color[] sourcePixels = new Color[checked(source.Width * source.Height)];
 
             source.GetData(sourcePixels);
 
             // Get the pixel data from the target texture
 
-            Color[] targetPixels = new Color[target.Width * target.Height];
+            Color[] targetPixels = new Color[checked(target.Width * target.Height)];
 
             target.GetData(targetPixels);
 

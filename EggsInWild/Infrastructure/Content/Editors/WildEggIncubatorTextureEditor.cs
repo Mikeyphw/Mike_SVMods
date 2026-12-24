@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using StardewValley.Extensions;
 using Mikew.NestCore.Helpers.Content;
 using Mikew.NestCore;
+using EggsInWild.Core.Content;
 
 namespace EggsInWild.Infrastructure.Content.Editors;
 
@@ -12,7 +13,7 @@ namespace EggsInWild.Infrastructure.Content.Editors;
 /// </summary>
 public sealed class WildEggIncubatorTextureEditor : AssetEditorBase<ContentContext>
 {
-    public override string AssetName => $"Mods/{Constants.ModId}/bigcraftables/wildeggincubator";
+    public override string AssetName => IncubatorRefreshPolicy.TextureName(Constants.ModId);
 
     public override void Edit(IAssetData asset, ContentContext context)
     {

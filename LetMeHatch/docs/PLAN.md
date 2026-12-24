@@ -1,5 +1,7 @@
 # LetMeHatch Plan
 
+**B12 current status:** B04 source split verified (2/2). B09 dynamic **object** textures delivered; B23 implements male content-pack texture loading and Release materialization; [game qualification pending](../../docs/ci/B23_MALE_CLONE_TEXTURES.md). B10 active menu is `lmh.editorHub` (breeding, colors, mappings, settings, Dev debug); independent-editor phases below are history. B24–B26 track texture ownership/parity/invalidation; B28–B30 track localization. Full game builds and rendered texture checks remain open. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+
 ## Phase 0 — Dev-only gating + docs hygiene
 - Gate LetMeHatch dev-only code behind `LMH_DEV` (built via `dotnet build -c Dev`).
 - Keep `docs/PLAN.md`, `docs/CHECKLIST.md`, `docs/TODO.md` in sync.
@@ -30,6 +32,8 @@
 - Remove legacy loader from pipeline.
 
 ## Phase 8 — Finalize migration + expand coverage
+
+B09 implements Phase 8–9 source changes; see [texture migration audit](TEXTURE_MIGRATION.md) for the test matrix and pending game qualification.
 1. Remove legacy cloned-items sheet plumbing (asset-load hook + adapter + legacy handler).
 2. Route fertilized eggs through dynamic texture assets (SpriteIndex=0).
 3. Implement tint precedence: config override → clone CustomFields hex → tag fallback.
@@ -237,21 +241,25 @@ public interface IBreedingPlanExecutor
 
 ## R2 — Monolithic file splits
 
+B04: both LetMeHatch source-placement phases pass. All 17 Eggs and 27 Items methods were moved unchanged; the existing base fields, property and constructor remain in `ItemManager.cs`. Full game-dependent build qualification remains pending.
+
 This section documents the R2 refactoring effort to split monolithic files into smaller, more maintainable files.
 
 ### Phase LMH-R2-1 — Move #region Eggs into partial file
 
-- [ ] Convert `ItemManager` to `partial class`
-- [ ] Create `ItemManager.Eggs.cs`
-- [ ] Move `#region Eggs` block to new file
-- [ ] Run build gate
-- [ ] Commit: `r2-lmh-01: split ItemManager eggs region into partial file`
+- [x] Convert `ItemManager` to `partial class`
+- [x] Create `ItemManager.Eggs.cs`
+- [x] Move `#region Eggs` block to new file
+- [x] Pass strengthened R2 source-placement gate
+- [ ] Run full build gate
+- [x] Source split included in combined B04 commit
 
 ### Phase LMH-R2-2 — Move #region Items into partial file
 
-- [ ] Create `ItemManager.Items.cs`
-- [ ] Move `#region Items` block to new file
-- [ ] Run build gate
-- [ ] Commit: `r2-lmh-02: split ItemManager items region into partial file`
+- [x] Create `ItemManager.Items.cs`
+- [x] Move `#region Items` block to new file
+- [x] Pass strengthened R2 source-placement gate
+- [ ] Run full build gate
+- [x] Source split included in combined B04 commit
 
-**Reference**: [Repo-wide R2 Documentation](../refactor/Repo-wide_R2_Monolithic_File_Splits.md)
+**Reference**: [Repo-wide R2 Documentation](../../docs/refactor/Repo-wide_R2_Monolithic_File_Splits.md)

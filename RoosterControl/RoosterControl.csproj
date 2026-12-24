@@ -31,4 +31,8 @@
     <Compile Remove="Framework/ModConfig.cs" />
       <Compile Remove="Application/RoosterCoordinator.FertilizedEggs.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="manifest.json; i18n/**/*; assets/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="data/**/*" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)'=='Dev'" />
+  </ItemGroup>
 </Project>

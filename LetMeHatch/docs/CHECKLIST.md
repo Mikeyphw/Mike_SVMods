@@ -1,21 +1,25 @@
 # LetMeHatch Checklist
 
+**B12 current status:** B04 source split verified (2/2). B09 dynamic **object** textures delivered; B23 implements male content-pack texture loading and Release materialization; [game qualification pending](../../docs/ci/B23_MALE_CLONE_TEXTURES.md). B10 active menu is `lmh.editorHub` (breeding, colors, mappings, settings, Dev debug); independent-editor phases below are history. B24–B26 track texture ownership/parity/invalidation; B28–B30 track localization. Full game builds and rendered texture checks remain open. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+
 ## Phase 0 — Dev-only gating
 - [x] Gate LetMeHatch dev-only code behind `LMH_DEV` (built via `dotnet build -c Dev`).
 
 ## Phase 8 — Finalize dynamic textures migration
-- [ ] Remove legacy cloned-items sheet plumbing.
-- [ ] Route fertilized eggs through dynamic texture assets.
-- [ ] Implement tint precedence (config → custom field → tags).
-- [ ] Add cache debug commands and enhance preview.
+- [x] Remove legacy cloned-items sheet plumbing.
+- [x] Route fertilized eggs through dynamic texture assets.
+- [x] Implement tint precedence (config → saved animal → custom field → tags/palette).
+- [x] Add cache debug commands and enhance preview.
 - [ ] `dotnet build` remains green.
 
 ## Phase 9 — Legacy cleanup + tint parity + cache invalidation
-- [ ] Legacy cloned-items sheet load hook removed.
-- [ ] Loader tint precedence matches legacy behavior.
-- [ ] Cache clears on config updates.
-- [ ] No GrayTextures hooks outside TextureManager.
+- [x] Legacy cloned-items sheet load hook removed.
+- [x] Loader tint precedence matches legacy behavior.
+- [x] Cache clears on config updates.
+- [x] Remove GrayTextures hooks and the unused object-sheet implementation.
 - [ ] `dotnet build` remains green.
+
+- [ ] Execute game-dependent build and in-game texture matrix: [B09 texture migration audit](TEXTURE_MIGRATION.md).
 
 ## Phase 10 — Tint modes + clone texture diagnostics
 - [x] Add DynamicCloneTintMode enum + config + GMCM + i18n.
@@ -143,15 +147,19 @@
 
 ## R2 — Monolithic file splits
 
+B04: both LetMeHatch source-placement phases pass. All 17 Eggs and 27 Items methods were moved unchanged; the existing base fields, property and constructor remain in `ItemManager.cs`. Full game-dependent build qualification remains pending.
+
 ### Phase LMH-R2-1 — Move #region Eggs into partial file
-- [ ] Convert `ItemManager` to `partial class`
-- [ ] Create `ItemManager.Eggs.cs`
-- [ ] Move `#region Eggs` block to new file
-- [ ] Run build gate
-- [ ] Commit: `r2-lmh-01: split ItemManager eggs region into partial file`
+- [x] Convert `ItemManager` to `partial class`
+- [x] Create `ItemManager.Eggs.cs`
+- [x] Move `#region Eggs` block to new file
+- [x] Pass strengthened R2 source-placement gate
+- [ ] Run full build gate
+- [x] Source split included in combined B04 commit
 
 ### Phase LMH-R2-2 — Move #region Items into partial file
-- [ ] Create `ItemManager.Items.cs`
-- [ ] Move `#region Items` block to new file
-- [ ] Run build gate
-- [ ] Commit: `r2-lmh-02: split ItemManager items region into partial file`
+- [x] Create `ItemManager.Items.cs`
+- [x] Move `#region Items` block to new file
+- [x] Pass strengthened R2 source-placement gate
+- [ ] Run full build gate
+- [x] Source split included in combined B04 commit

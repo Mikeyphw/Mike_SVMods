@@ -26,15 +26,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="manifest.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="i18n/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="i18n/**/*" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- Dev: JSON on disk (source of truth). -->
-    <None Include="ModData/**/*" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)'=='Dev'" />
-    <None Include="assets/**/*" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)'=='Dev'" />
+    <None Update="ModData/**/*" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)'=='Dev'" />
+    <None Update="assets/**/*" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)'=='Dev'" />
 
     <!-- Non-Dev: ship non-JSON assets only (JSON is embedded). -->
-    <None Include="assets/**/*" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)'!='Dev'" />
+    <None Update="assets/**/*" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)'!='Dev'" />
     <None Remove="assets/**/*.json" Condition="'$(Configuration)'!='Dev'" />
   </ItemGroup>
 

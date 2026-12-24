@@ -1,5 +1,7 @@
 # Duplicate StardewUI Migration - Implementation TODO
 
+> **Historical migration record (superseded).** B10 consolidated the active editors into one hub per gameplay mod. The old independent registration IDs, unchecked implementation steps and retirement suggestions below are retained for historical context only; do not execute them as a current queue. See [B10](ci/B10_STARDEWUI_RUNTIME.md), [roadmap](ROADMAP.md) and [B12 ledger](ci/B12_BASELINE.md). Keep existing GMCM fallback pages until verified parity.
+
 ## Overview
 This TODO tracks the implementation of duplicate StardewUI editors for GMCM-heavy sections while keeping all GMCM pages intact.
 

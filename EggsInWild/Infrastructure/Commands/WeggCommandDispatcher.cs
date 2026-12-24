@@ -333,16 +333,9 @@ private CommandResult HandleWildAnimalsValidateBulk(string[] args)
 
     private string T(string key, string fallback, params object[] tokens)
     {
-        var translated = _i18n is null
-            ? key
-            : tokens.Length == 0
-                ? _i18n.GetString(key)
-                : _i18n.GetString(key, tokens);
-
-        if (!string.IsNullOrWhiteSpace(translated) && !string.Equals(translated, key, StringComparison.OrdinalIgnoreCase))
-            return translated;
-
-        return tokens.Length == 0 ? fallback : string.Format(fallback, tokens);
+        if (_i18n is not null)
+            return tokens.Length == 0 ? _i18n.GetOrDefault(key, fallback) : _i18n.GetLegacyOrDefault(key, fallback, tokens);
+        return I18TranslationHelper.TryFormatLegacy(fallback, tokens, out var formatted) ? formatted : fallback;
     }
 
     private string HelpText()

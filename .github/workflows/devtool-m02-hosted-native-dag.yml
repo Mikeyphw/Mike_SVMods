@@ -1,0 +1,167 @@
+name: M02 hosted native .NET DAG (non-release)
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: m02-hosted-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  linux-restore-pure:
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: ubuntu-24.04
+      profile: ubuntu-24.04-x64
+      job: restore_pure
+      artifact: linux-restore-pure
+  linux-build-pure:
+    needs: [linux-restore-pure]
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: ubuntu-24.04
+      profile: ubuntu-24.04-x64
+      job: build_pure
+      artifact: linux-build-pure
+      parent: linux-restore-pure
+  linux-test-pure:
+    needs: [linux-build-pure]
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: ubuntu-24.04
+      profile: ubuntu-24.04-x64
+      job: test_pure
+      artifact: linux-test-pure
+      parent: linux-build-pure
+  linux-restore-animal:
+    needs: [linux-test-pure]
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: ubuntu-24.04
+      profile: ubuntu-24.04-x64
+      job: restore_animal
+      artifact: linux-restore-animal
+      parent: linux-test-pure
+  linux-build-animal:
+    needs: [linux-restore-animal]
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: ubuntu-24.04
+      profile: ubuntu-24.04-x64
+      job: build_animal
+      artifact: linux-build-animal
+      parent: linux-restore-animal
+  linux-test-animal:
+    needs: [linux-build-animal]
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: ubuntu-24.04
+      profile: ubuntu-24.04-x64
+      job: test_animal
+      artifact: linux-test-animal
+      parent: linux-build-animal
+  windows-restore-pure:
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: windows-2022
+      profile: windows-2022-x64
+      job: restore_pure
+      artifact: windows-restore-pure
+  windows-build-pure:
+    needs: [windows-restore-pure]
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: windows-2022
+      profile: windows-2022-x64
+      job: build_pure
+      artifact: windows-build-pure
+      parent: windows-restore-pure
+  windows-test-pure:
+    needs: [windows-build-pure]
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: windows-2022
+      profile: windows-2022-x64
+      job: test_pure
+      artifact: windows-test-pure
+      parent: windows-build-pure
+  windows-restore-animal:
+    needs: [windows-test-pure]
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: windows-2022
+      profile: windows-2022-x64
+      job: restore_animal
+      artifact: windows-restore-animal
+      parent: windows-test-pure
+  windows-build-animal:
+    needs: [windows-restore-animal]
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: windows-2022
+      profile: windows-2022-x64
+      job: build_animal
+      artifact: windows-build-animal
+      parent: windows-restore-animal
+  windows-test-animal:
+    needs: [windows-build-animal]
+    uses: ./.github/workflows/m02-native-node.yml
+    with:
+      runner: windows-2022
+      profile: windows-2022-x64
+      job: test_animal
+      artifact: windows-test-animal
+      parent: windows-build-animal
+  final:
+    name: M02 / 12 native nodes and 58 TRX executions (non-release)
+    if: always()
+    needs: [linux-restore-pure, linux-build-pure, linux-test-pure, linux-restore-animal, linux-build-animal, linux-test-animal, windows-restore-pure, windows-build-pure, windows-test-pure, windows-restore-animal, windows-build-animal, windows-test-animal]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DEVTOOL_SOURCE_SHA: '023978eb1a9dba282d32e8cb43693ca77c29b6c1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Require every native node succeeded
+        shell: bash
+        env:
+          M02_NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          python3 -c 'import json,os,sys; n=json.loads(os.environ["M02_NEEDS"]); sys.exit(0 if len(n)==12 and all(x["result"]=="success" for x in n.values()) else 1)'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+          check-latest: false
+      - name: Acquire exact Devtool reviewer
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/Mikeyphw/devtool.git "$RUNNER_TEMP/m02-devtool"
+          git -C "$RUNNER_TEMP/m02-devtool" checkout --detach "$DEVTOOL_SOURCE_SHA"
+          test "$(git -C "$RUNNER_TEMP/m02-devtool" rev-parse HEAD)" = "$DEVTOOL_SOURCE_SHA"
+          python -m pip install --disable-pip-version-check "$RUNNER_TEMP/m02-devtool"
+      - name: Download all native node bundles from this attempt
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: m02-*-${{ github.run_id }}-${{ github.run_attempt }}
+          merge-multiple: false
+          path: ${{ runner.temp }}/m02-artifacts
+      - name: Independently reparse and correlate the entire DAG
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/m02_hosted_qualification.py aggregate --artifacts "$RUNNER_TEMP/m02-artifacts" --output "$RUNNER_TEMP/m02-review.json"
+      - name: Preserve aggregate review (not release or authentication evidence)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: m02-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m02-review.json
+          if-no-files-found: error
+          retention-days: 14

@@ -1,5 +1,7 @@
 # Duplicate StardewUI Migration Plan
 
+> **Historical migration record (superseded).** B10 consolidated the active editors into one hub per gameplay mod. The old independent registration IDs, unchecked implementation steps and retirement suggestions below are retained for historical context only; do not execute them as a current queue. See [B10](ci/B10_STARDEWUI_RUNTIME.md), [roadmap](ROADMAP.md) and [B12 ledger](ci/B12_BASELINE.md). Keep existing GMCM fallback pages until verified parity.
+
 ## Summary
 
 Implement duplicate StardewUI editors for the shortlisted GMCM-heavy sections while keeping all current GMCM pages intact. This migration is split into one plan per subdir so it can be executed deterministically. GMCM remains the fallback surface for now and is only marked for later removal in docs.

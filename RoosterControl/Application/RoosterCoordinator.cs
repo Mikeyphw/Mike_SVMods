@@ -115,7 +115,8 @@ private NextTickScheduler _nextTick;
         _host = host;
         _saveData = saveData;
         _log = new SmapiLog(Monitor);
-        _i18n = new I18TranslationHelper(host.Helper);
+        _i18n = new I18TranslationHelper(host.Helper, Monitor);
+        RoosterControl.Integrations.StardewUi.EditorStrings.Bind(_i18n, () => host.Helper.Translation.Locale);
         _catalogManager = new CatalogManager(_log);
         _nextTick = new NextTickScheduler(host.Helper, _log);
         _invalidations = new AssetInvalidationBatcher(host.Helper, _log, _nextTick);
@@ -141,7 +142,7 @@ private NextTickScheduler _nextTick;
             RaCommand
         );
 
-        AssetHandler = new NestModAssetHandler(ModManifest.UniqueID, Monitor);
+        AssetHandler = new NestModAssetHandler(ModManifest.UniqueID, Helper.DirectoryPath, Monitor);
         AssetHandler.AddAssets(
             new List<NestAssetData>
             {
@@ -171,8 +172,8 @@ private NextTickScheduler _nextTick;
         {
             ModTextures[item] = new Dictionary<TextureDetails, string>
             {
-                { TextureDetails.GamePath, AssetHandler.GetAssetPath(item, NestModAssetHandler.AssetPathType.GamePath) },
-                { TextureDetails.MoldFolderPath, AssetHandler.GetAssetPath(item, NestModAssetHandler.AssetPathType.ModFolderPath) }
+                { TextureDetails.GamePath, AssetHandler.GetAssetPath($"Mods/{ModManifest.UniqueID}/{item}", NestModAssetHandler.AssetPathType.GamePath) },
+                { TextureDetails.MoldFolderPath, AssetHandler.GetAssetPath($"Mods/{ModManifest.UniqueID}/{item}", NestModAssetHandler.AssetPathType.ModFolderPath) }
             };
         }
 
@@ -262,6 +263,9 @@ private NextTickScheduler _nextTick;
 
     public void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
+        DisposeStardewUiEditor();
+        if (Context.ScreenId != 0) return;
+        ClearGmcmCompatDraft();
         _saveState = _saveData.Read<State.RoosterControlSaveState>(SaveStateKey) ?? new State.RoosterControlSaveState();
 
         if (_saveState.SchemaVersion < 2)
@@ -296,6 +300,7 @@ private NextTickScheduler _nextTick;
 
     public void OnSaving(object? sender, SavingEventArgs e)
     {
+        if (Context.ScreenId != 0 || !Context.IsMainPlayer) return;
         if (_femaleAssignmentsDirty)
         {
             ConfigManager.Save(Helper, Config);
@@ -315,6 +320,9 @@ private NextTickScheduler _nextTick;
 
     public void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
     {
+        DisposeStardewUiEditor();
+        if (Context.ScreenId != 0) return;
+        ClearGmcmCompatDraft();
         HasDayStarted = false;
         InvalidateDailyPlanCache("returned to title");
 

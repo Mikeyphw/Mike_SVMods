@@ -43,6 +43,9 @@ public sealed partial class LmhCoordinator
     private readonly ILog _log;
     private readonly AssetInvalidationBatcher _invalidation;
     private readonly LetMeHatchApi _api;
+    private readonly CloneTextureRefresh _textureRefresh;
+    private string? _contentConfigBaseline;
+    private bool _contentConfigDirty;
 
     private IRoosterControlApi? _roosterControl;
     private IWildEggsApi? _wildEggs;
@@ -62,6 +65,8 @@ public sealed partial class LmhCoordinator
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _api = api ?? throw new ArgumentNullException(nameof(api));
         _invalidation = invalidation ?? throw new ArgumentNullException(nameof(invalidation));
+        _textureRefresh = new CloneTextureRefresh(core.Helper, config.Get());
+        _contentConfigBaseline = ContentConfigFingerprint(config.Get());
     }
 
     public void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
@@ -74,6 +79,8 @@ public sealed partial class LmhCoordinator
             configProvider: _config,
             onSaved: () =>
             {
+                // RGB/mode-only changes are queued by the texture refresh coordinator.
+                if (!_contentConfigDirty) return;
                 InvalidateAllContent();
                 InvalidateGameContentCache();
             }
@@ -84,12 +91,58 @@ public sealed partial class LmhCoordinator
 
     public void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
+        DisposeStardewUiEditor();
+        if (Context.ScreenId != 0) return;
+        _textureRefresh.Attach();
+        MaleCloneTextureLoader.ClearCache();
         RequestEarlyInit();
+    }
+
+    private static string? ContentConfigFingerprint(ModConfig cfg)
+    {
+        try
+        {
+            return JsonSerializer.Serialize(new
+            {
+                cfg.EditEggListByName, cfg.EditBirthText, cfg.AlternateBirthText, cfg.ShowAnimalKeys,
+                cfg.CloneVanillaEggs, cfg.DinoEggAsArtifact, cfg.CloneMachineRules, cfg.ChangeEggColors,
+                cfg.OnlyFertilizedEggs, cfg.BreedingSystemEnabled, cfg.DeterministicBreedingRng,
+                cfg.StabilizeFarmAnimalsAssetOrder, cfg.ItemToClone, cfg.LinkAnimalColorToEgg,
+                cfg.DailyLuckBonus, cfg.EggColors, cfg.EditedEggListsOptions, cfg.EditedBirthTextOptions,
+                cfg.ClonedVanillaEggsOptions, cfg.EggChances, cfg.EditedAnimals, cfg.ExclusiveRabbitWool
+            });
+        }
+        catch { return null; } // comparison unavailable: keep broad refresh for correctness
+    }
+
+    internal void OnTextureConfigUpdated(ModConfig cfg)
+    {
+        _textureRefresh.ConfigChanged(cfg);
+        var next = ContentConfigFingerprint(cfg);
+        _contentConfigDirty |= next is null || _contentConfigBaseline is null || next != _contentConfigBaseline;
+        _contentConfigBaseline = next;
+    }
+
+    internal void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
+    {
+        DisposeStardewUiEditor();
+        if (Context.ScreenId != 0) return;
+        _textureRefresh.Detach();
+        _invalidation.ResetPending();
+        _assetPipeline?.ResetPendingInvalidations();
+        _core.Helper.Events.GameLoop.UpdateTicked -= OnUpdateTicked;
+        _earlyInitRequested = false;
     }
 
     public void OnWarped(object? sender, WarpedEventArgs e)
     {
         _invalidation.Request(AssetNames.Machines);
+    }
+
+    public void OnLocaleChanged(object? sender, LocaleChangedEventArgs e)
+    {
+        _invalidation.Request(AssetNames.FarmAnimals);
+        _invalidation.Request(AssetNames.Objects);
     }
 
     public void OnDayStarted(object? sender, DayStartedEventArgs e)
@@ -99,7 +152,7 @@ public sealed partial class LmhCoordinator
             return;
         }
 
-        DynamicCloneObjectTextureLoader.ClearCache();
+        DynamicCloneObjectTextureLoader.QueueAll();
 
         if (_config.Get().CloneVanillaEggs && _assetManager.ItemsToAdd.Count <= 0)
         {
@@ -109,7 +162,6 @@ public sealed partial class LmhCoordinator
 
         _invalidation.Request(AssetNames.FarmAnimals);
         _invalidation.Request(AssetNames.Objects);
-        _invalidation.Request(AssetNames.SpringObjects);
     }
 
     public void OnDayEnding(object? sender, DayEndingEventArgs e)
@@ -167,9 +219,6 @@ public sealed partial class LmhCoordinator
 
     public void CheckI18n()
     {
-        var jsonFile = _core.Helper.Data.ReadJsonFile<Dictionary<string, string>>("i18n/default.json") ?? new();
-        _core.Helper.Data.WriteJsonFile("i18n/default.json.bak", jsonFile);
-
         ModEntry.TranslationHelper.Checki18nKeys(_log);
     }
 
@@ -207,7 +256,10 @@ public sealed partial class LmhCoordinator
             return;
         }
 
+        DynamicCloneObjectTextureLoader.ClearCache();
+        MaleCloneTextureLoader.ClearCache();
         _assetPipeline.RequestInvalidateAll();
+        _contentConfigDirty = false;
 
         LogScopedHelper.Log(_log, ScopedLogCatalog.ModLthteCategory.ContentPipeline, "Invalidated caches for all registered content handlers.", LogLevel.Info);
     }
@@ -322,7 +374,6 @@ private void InitializeAssetEditor()
 
     _assetManager = new GameAssetManager(_wildEggs, _roosterControl);
     ModEntry.CurrentAssetManager = _assetManager;
-    _assetManager.TextureManager.SetUpModAssets();
 
     _app = new LmhApplicationServices(
         new GameRandomProvider(),
@@ -375,6 +426,7 @@ private void InitializeAssetEditor()
 
         DynamicCloneObjectTextureLoader.ClearCache();
 
+        MaleCloneTextureLoader.ClearCache();
         _assetManager.BreedingDataLoader.LoadBreedingData();
 
         var loadedFemaleBreedingData = _assetManager.LoadedFemaleBreedingData;
@@ -618,7 +670,9 @@ public void DebugCloneTexturePreview(string cloneId)
         cloneData,
         original);
 
-    var assetKey = $"Mods/{ModEntry.ModManifestInstance.UniqueID}/Objects/Clones/{cloneId}";
+    var assetKey = Core.Cloning.CloneObjectTexturePolicy.AssetName(ModEntry.ModManifestInstance.UniqueID, cloneId);
+    var source = DynamicCloneObjectTextureLoader.DescribeSource(original, cloneId, originalItemId);
+    _log.Log($"[clone texture preview] sourceTexture={source.TextureName} crop={source.Crop}", LogLevel.Info);
 
     _log.Log($"[clone texture preview] cloneId={cloneId}", LogLevel.Info);
     _log.Log($"[clone texture preview] originalItemId={originalItemId} name={original.DisplayName ?? original.Name}", LogLevel.Info);
@@ -658,7 +712,7 @@ public void DebugCloneTextureHealthcheck(string countArg)
 
     var ok = 0;
     var fail = 0;
-    var assetPrefix = $"Mods/{ModEntry.ModManifestInstance.UniqueID}/Objects/Clones/";
+    var assetPrefix = Core.Cloning.CloneObjectTexturePolicy.AssetPrefix(ModEntry.ModManifestInstance.UniqueID);
 
     foreach (var cloneId in cloneIds)
     {

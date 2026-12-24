@@ -1,3 +1,4 @@
+using static EggsInWild.Infrastructure.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,6 +12,24 @@ namespace EggsInWild.Infrastructure.Integrations.StardewUi.WildAnimals;
 
 public sealed class WildAnimalsEditorViewModel : ObservableObject
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(PageTitle));
+        OnPropertyChanged(nameof(HeaderSummary));
+        OnPropertyChanged(nameof(StatsSummary));
+        OnPropertyChanged(nameof(VisibilitySummary));
+        OnPropertyChanged(nameof(DirtyStatusText));
+        OnPropertyChanged(nameof(PickerSummary));
+        OnPropertyChanged(nameof(AuthoringTitle));
+        OnPropertyChanged(nameof(AuthoringHelpText));
+        OnPropertyChanged(nameof(AuthoringErrorText));
+        OnPropertyChanged(nameof(MagicFilterFormat));
+        OnPropertyChanged(nameof(SizeFilterFormat));
+        SelectedAnimal?.RefreshEditorLocale();
+        foreach (var item in VisibleAnimals) item.RefreshEditorLocale();
+        foreach (var item in PickerItems) item.RefreshEditorLocale();
+    }
+
     private const string FilterAny = "Any";
     private const string FilterMagic = "Magic";
     private const string FilterNoMagic = "No magic";
@@ -27,7 +46,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
     private WildAnimalsEditorCatalog _catalog = new(new Dictionary<string, EggsInWild.Infrastructure.ModData.Models.WildAnimalJson>(), Array.Empty<WildAnimalsEditorAnimalRecord>(), Array.Empty<string>());
     private string? _selectedKey;
     private string? _pendingSelectedKey;
-    private string _statusText = "Select a wild animal to edit.";
+    private string _statusText = UiText("ui.label.select-a-wild-animal-to-edit", "Select a wild animal to edit.");
     private string _searchText = "";
     private bool _filterOverridden;
     private bool _filterDisabled;
@@ -92,6 +111,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         get => _selectedAnimal;
         private set
         {
+            ShowCloseConfirmation = false;
             if (_selectedAnimal is not null)
                 _selectedAnimal.PropertyChanged -= OnSelectedAnimalPropertyChanged;
 
@@ -130,8 +150,8 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
     }
 
     public string PageTitle => SelectedAnimal is null
-        ? "Eggs In Wild Editor - Wild Animals"
-        : $"Eggs In Wild Editor - {SelectedAnimal.Key}";
+        ? UiText("ui.label.eggs-in-wild-editor-wild-animals", "Eggs In Wild Editor - Wild Animals")
+        : UiText("ui.message.eggs-in-wild-editor", "Eggs In Wild Editor - {{key}}", ("key", SelectedAnimal.Key));
 
     public string SearchText
     {
@@ -170,6 +190,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
     }
 
     public IReadOnlyList<string> MagicFilterOptions { get; } = new[] { FilterAny, FilterMagic, FilterNoMagic };
+    public Func<string, string> MagicFilterFormat => UiChoice;
 
     public string SelectedMagicFilter
     {
@@ -184,6 +205,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
     }
 
     public IReadOnlyList<string> SizeFilterOptions { get; } = new[] { FilterAny, FilterLarge, FilterNormal };
+    public Func<string, string> SizeFilterFormat => UiChoice;
 
     public string SelectedSizeFilter
     {
@@ -266,21 +288,21 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         }
     }
 
-    public string HeaderSummary => $"Showing {FilteredAnimalCount} of {TotalAnimalCount} animals.";
-    public string StatsSummary => $"{OverrideCount} overridden | {WarningCount} warning states";
+    public string HeaderSummary => UiText("ui.message.showing-of-animals", "Showing {{filteredAnimalCount}} of {{totalAnimalCount}} animals.", ("filteredAnimalCount", FilteredAnimalCount), ("totalAnimalCount", TotalAnimalCount));
+    public string StatsSummary => UiText("ui.message.overridden-warning-states", "{{overrideCount}} overridden | {{warningCount}} warning states", ("overrideCount", OverrideCount), ("warningCount", WarningCount));
     public bool ShowEmptyState => FilteredAnimalCount == 0;
-    public string VisibilitySummary => ShowInvalidAnimals ? "Invalid groups visible." : "Invalid-only groups hidden.";
+    public string VisibilitySummary => ShowInvalidAnimals ? UiText("ui.label.invalid-groups-visible", "Invalid groups visible.") : UiText("ui.label.invalid-only-groups-hidden", "Invalid-only groups hidden.");
     public string DirtyStatusText
     {
         get
         {
             if (SelectedAnimal is null)
-                return "No selection";
+                return UiText("ui.label.no-selection", "No selection");
             if (SelectedAnimal.HasValidationErrors)
-                return "Fix validation errors before saving.";
+                return UiText("ui.label.fix-validation-errors-before-saving", "Fix validation errors before saving.");
             if (SelectedAnimal.IsDirty)
-                return "Unsaved changes";
-            return "All changes saved";
+                return UiText("ui.label.unsaved-changes", "Unsaved changes");
+            return UiText("ui.label.all-changes-saved", "All changes saved");
         }
     }
 
@@ -297,12 +319,12 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
     public RelayCommand CancelAuthoringCommand { get; }
 
     public IReadOnlyList<WildAnimalFarmAnimalPickerItemViewModel> PickerItems => _pickerItems;
-    public string PickerSummary => $"{SelectedPickerCount} selected";
+    public string PickerSummary => UiText("ui.message.selected", "{{selectedPickerCount}} selected", ("selectedPickerCount", SelectedPickerCount));
     public int SelectedPickerCount => _pickerItems.Count(item => item.IsSelected);
-    public string AuthoringTitle => IsAuthoringNewAnimal ? "Add Wild Animal" : "Add Mod Group";
+    public string AuthoringTitle => IsAuthoringNewAnimal ? UiText("ui.label.add-wild-animal", "Add Wild Animal") : UiText("ui.label.add-mod-group", "Add Mod Group");
     public string AuthoringHelpText => IsAuthoringNewAnimal
-        ? "Pick farm animals, then choose the new WildAnimalsList entry key."
-        : "Pick farm animals for the new ExtraModAnimalKeys group.";
+        ? UiText("ui.label.pick-farm-animals-then-choose-the-new-wildanimalslist-entry-key", "Pick farm animals, then choose the new WildAnimalsList entry key.")
+        : UiText("ui.label.pick-farm-animals-for-the-new-extramodanimalkeys-group", "Pick farm animals for the new ExtraModAnimalKeys group.");
     public string AuthoringErrorText
     {
         get => _authoringErrorText;
@@ -356,14 +378,9 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         if (SelectedAnimal?.IsDirty != true)
             return true;
 
-        if (!ShowCloseConfirmation)
-        {
-            ShowCloseConfirmation = true;
-            StatusText = $"Unsaved changes for {SelectedAnimal.Key}. Close again or use the confirmation banner.";
-            return false;
-        }
-
-        return true;
+        ShowCloseConfirmation = true;
+        StatusText = UiText("ui.message.unsaved-changes-for-save-or-discard-your-changes-before-closing", "Unsaved changes for {{key}}. Save or discard your changes before closing.", ("key", SelectedAnimal.Key));
+        return false;
     }
 
     public void Save() => SaveCommand.Execute(null);
@@ -383,8 +400,8 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(IsShowingDetail));
             StatusText = SelectedAnimal is null
-                ? "Browse wild animals."
-                : $"Browsing wild animals. Selected: {SelectedAnimal.Key}.";
+                ? UiText("ui.label.browse-wild-animals", "Browse wild animals.")
+                : UiText("ui.message.browsing-wild-animals-selected", "Browsing wild animals. Selected: {{key}}.", ("key", SelectedAnimal.Key));
         }
 
         ApplyFilters();
@@ -404,14 +421,13 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
     {
         if (IsAuthoring)
         {
-            StatusText = "Finish or cancel the current authoring action before reloading.";
+            StatusText = UiText("ui.label.finish-or-cancel-the-current-authoring-action-before-reloading", "Finish or cancel the current authoring action before reloading.");
             return;
         }
 
         if (SelectedAnimal?.IsDirty == true)
         {
-            ShowCloseConfirmation = true;
-            StatusText = $"Unsaved changes for {SelectedAnimal.Key}. Discard or save before reloading.";
+            StatusText = UiText("ui.message.unsaved-changes-for-discard-or-save-before-reloading", "Unsaved changes for {{key}}. Discard or save before reloading.", ("key", SelectedAnimal.Key));
             return;
         }
 
@@ -428,7 +444,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
 
         if (_selectedKey is not null && _catalog.Animals.Any(animal => string.Equals(animal.Key, _selectedKey, StringComparison.OrdinalIgnoreCase)))
         {
-            SetSelectedAnimal(_selectedKey, announce: $"Reloaded {_selectedKey}.", showDetail: _isBrowsing ? false : IsShowingDetail);
+            SetSelectedAnimal(_selectedKey, announce: UiText("ui.message.reloaded", "Reloaded {{selectedKey}}.", ("selectedKey", _selectedKey)), showDetail: _isBrowsing ? false : IsShowingDetail);
             return;
         }
 
@@ -436,10 +452,10 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         SelectedAnimal = null;
         if (_catalog.Animals.Count == 0)
         {
-            StatusText = "No wild animals were found in WildAnimalsList.";
+            StatusText = UiText("ui.label.no-wild-animals-were-found-in-wildanimalslist", "No wild animals were found in WildAnimalsList.");
             return;
         }
-        StatusText = "Select a wild animal to edit.";
+        StatusText = UiText("ui.label.select-a-wild-animal-to-edit", "Select a wild animal to edit.");
     }
 
     private void ApplyFilters()
@@ -466,20 +482,20 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(CanOpenPreviousAnimal));
         OnPropertyChanged(nameof(CanOpenNextAnimal));
         if (filtered.Count == 0)
-            StatusText = "No animals match the current search and filters.";
+            StatusText = UiText("ui.label.no-animals-match-the-current-search-and-filters", "No animals match the current search and filters.");
     }
 
     private WildAnimalListItemViewModel CreateListItem(WildAnimalsEditorAnimalRecord animal)
     {
         var badges = new List<WildAnimalBadgeViewModel>();
         if (!animal.EffectiveEnabled)
-            badges.Add(new WildAnimalBadgeViewModel("Disabled"));
+            badges.Add(new WildAnimalBadgeViewModel(UiText("ui.label.disabled", "Disabled")));
         if (animal.EffectiveIsMagic)
-            badges.Add(new WildAnimalBadgeViewModel("Magic"));
+            badges.Add(new WildAnimalBadgeViewModel(UiText("ui.label.magic", "Magic")));
         if (animal.HasOverrides)
-            badges.Add(new WildAnimalBadgeViewModel("Override"));
+            badges.Add(new WildAnimalBadgeViewModel(UiText("ui.label.override", "Override")));
         if (animal.HasWarnings)
-            badges.Add(new WildAnimalBadgeViewModel("Warning"));
+            badges.Add(new WildAnimalBadgeViewModel(UiText("ui.label.warning", "Warning")));
 
         return new WildAnimalListItemViewModel(
             animal.Key,
@@ -525,7 +541,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
     {
         if (IsAuthoring)
         {
-            StatusText = "Finish or cancel the current authoring action before switching animals.";
+            StatusText = UiText("ui.label.finish-or-cancel-the-current-authoring-action-before-switching-animals", "Finish or cancel the current authoring action before switching animals.");
             return;
         }
 
@@ -533,12 +549,12 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         {
             _pendingSelectedKey = key;
             ShowSelectionConfirmation = true;
-            StatusText = $"Unsaved changes for {SelectedAnimal.Key}. Confirm before switching to {key}.";
+            StatusText = UiText("ui.message.unsaved-changes-for-confirm-before-switching-to", "Unsaved changes for {{key}}. Confirm before switching to {{key2}}.", ("key", SelectedAnimal.Key), ("key2", key));
             RefreshCommandStates();
             return;
         }
 
-        SetSelectedAnimal(key, announce: $"Editing {key}.", showDetail: true);
+        SetSelectedAnimal(key, announce: UiText("ui.message.editing", "Editing {{key}}.", ("key", key)), showDetail: true);
     }
 
     private void SetSelectedAnimal(string key, string announce, bool showDetail)
@@ -574,7 +590,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         _saveDraft(config, draft, SelectedAnimal.BuildProgressionOverride());
         _selectedKey = draft.Key;
         SelectedAnimal = CreateSelectedAnimalViewModel(draft.Key);
-        StatusText = $"Saved {draft.Key}.";
+        StatusText = UiText("ui.message.saved", "Saved {{key}}.", ("key", draft.Key));
         ReloadCatalog();
     }
 
@@ -594,7 +610,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         SelectedAnimal = CreateSelectedAnimalViewModel(key);
         ShowSelectionConfirmation = false;
         ShowCloseConfirmation = false;
-        StatusText = $"Discarded unsaved changes for {key}.";
+        StatusText = UiText("ui.message.discarded-unsaved-changes-for", "Discarded unsaved changes for {{key}}.", ("key", key));
         ApplyFilters();
     }
 
@@ -603,30 +619,32 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(_pendingSelectedKey))
             return;
 
-        SetSelectedAnimal(_pendingSelectedKey, announce: $"Editing {_pendingSelectedKey}.", showDetail: true);
+        SetSelectedAnimal(_pendingSelectedKey, announce: UiText("ui.message.editing.5ac30bd0", "Editing {{pendingSelectedKey}}.", ("pendingSelectedKey", _pendingSelectedKey)), showDetail: true);
     }
 
     private void CancelSelectionChangeCore()
     {
         _pendingSelectedKey = null;
         ShowSelectionConfirmation = false;
-        StatusText = SelectedAnimal is null ? "Selection unchanged." : $"Stayed on {SelectedAnimal.Key}.";
+        StatusText = SelectedAnimal is null ? UiText("ui.label.selection-unchanged", "Selection unchanged.") : UiText("ui.message.stayed-on", "Stayed on {{key}}.", ("key", SelectedAnimal.Key));
     }
 
     private void ConfirmCloseCore()
     {
+        DiscardSelectedAnimal();
         ShowCloseConfirmation = false;
-        StatusText = SelectedAnimal is null ? "Close confirmation cleared." : $"Close confirmation armed for {SelectedAnimal.Key}.";
+        StatusText = UiText("ui.label.unsaved-changes-discarded-you-can-now-close-the-editor", "Unsaved changes discarded. You can now close the editor.");
     }
 
     private void CancelCloseCore()
     {
         ShowCloseConfirmation = false;
-        StatusText = SelectedAnimal is null ? "Close canceled." : $"Close canceled for {SelectedAnimal.Key}.";
+        StatusText = SelectedAnimal is null ? UiText("ui.label.close-canceled", "Close canceled.") : UiText("ui.message.close-canceled-for", "Close canceled for {{key}}.", ("key", SelectedAnimal.Key));
     }
 
     private void OnSelectedAnimalPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        ShowCloseConfirmation = false;
         switch (e.PropertyName)
         {
             case nameof(WildAnimalDraftViewModel.IsDirty):
@@ -686,7 +704,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
     {
         if (SelectedAnimal?.IsDirty == true)
         {
-            StatusText = $"Save or discard changes for {SelectedAnimal.Key} before creating a new wild animal.";
+            StatusText = UiText("ui.message.save-or-discard-changes-for-before-creating-a-new-wild-animal", "Save or discard changes for {{key}} before creating a new wild animal.", ("key", SelectedAnimal.Key));
             return;
         }
 
@@ -696,7 +714,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         AuthoringErrorText = "";
         LoadPickerItems(Array.Empty<string>());
         SetBrowsingState(false);
-        StatusText = "Pick farm animals for the new wild animal.";
+        StatusText = UiText("ui.label.pick-farm-animals-for-the-new-wild-animal", "Pick farm animals for the new wild animal.");
         RaiseAuthoringStateChanged();
     }
 
@@ -707,7 +725,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
 
         if (SelectedAnimal.IsDirty)
         {
-            StatusText = $"Save or discard changes for {SelectedAnimal.Key} before adding a new mod group.";
+            StatusText = UiText("ui.message.save-or-discard-changes-for-before-adding-a-new-mod-group", "Save or discard changes for {{key}} before adding a new mod group.", ("key", SelectedAnimal.Key));
             return;
         }
 
@@ -718,7 +736,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         var referencedKeys = SelectedAnimal.ModGroups.SelectMany(group => WildAnimalsEditorHelpers.ParseCsvKeyList(group.KeysText)).ToList();
         LoadPickerItems(referencedKeys);
         SetBrowsingState(false);
-        StatusText = $"Pick farm animals for a new mod group on {SelectedAnimal.Key}.";
+        StatusText = UiText("ui.message.pick-farm-animals-for-a-new-mod-group-on", "Pick farm animals for a new mod group on {{key}}.", ("key", SelectedAnimal.Key));
         RaiseAuthoringStateChanged();
     }
 
@@ -787,7 +805,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
             {
                 _service.CreateWildAnimalDefinition(NewWildAnimalKey.Trim(), selectedKeys, _catalog.LocationTypeKeys);
                 ReloadCatalog();
-                SetSelectedAnimal(NewWildAnimalKey.Trim(), announce: $"Created {NewWildAnimalKey.Trim()}.", showDetail: true);
+                SetSelectedAnimal(NewWildAnimalKey.Trim(), announce: UiText("ui.message.created", "Created {{value}}.", ("value", NewWildAnimalKey.Trim())), showDetail: true);
                 return;
             }
 
@@ -797,7 +815,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
             _service.AddOrUpdateModGroupDefinition(SelectedAnimal.Key, AuthoringModGroupId.Trim(), selectedKeys);
             var currentKey = SelectedAnimal.Key;
             ReloadCatalog();
-            SetSelectedAnimal(currentKey, announce: $"Added {AuthoringModGroupId.Trim()} to {currentKey}.", showDetail: true);
+            SetSelectedAnimal(currentKey, announce: UiText("ui.message.added-to", "Added {{value}} to {{currentKey}}.", ("value", AuthoringModGroupId.Trim()), ("currentKey", currentKey)), showDetail: true);
         }
         catch (Exception ex)
         {
@@ -816,7 +834,7 @@ public sealed class WildAnimalsEditorViewModel : ObservableObject
         _pickerItems = Array.Empty<WildAnimalFarmAnimalPickerItemViewModel>();
         RaiseAuthoringStateChanged();
         SetBrowsingState(SelectedAnimal is null);
-        StatusText = SelectedAnimal is null ? "Browsing wild animals." : $"Editing {SelectedAnimal.Key}.";
+        StatusText = SelectedAnimal is null ? UiText("ui.label.browsing-wild-animals", "Browsing wild animals.") : UiText("ui.message.editing", "Editing {{key}}.", ("key", SelectedAnimal.Key));
     }
 
     private void SetBrowsingState(bool isBrowsing)
@@ -873,6 +891,11 @@ public sealed record WildAnimalGroupViewModel(string Title, IReadOnlyList<WildAn
 
 public sealed class WildAnimalListItemViewModel : ObservableObject
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(SelectionText));
+    }
+
     public WildAnimalListItemViewModel(
         string key,
         string displayName,
@@ -908,13 +931,18 @@ public sealed class WildAnimalListItemViewModel : ObservableObject
     public string ButtonText => "";
     public string MetaText => string.IsNullOrWhiteSpace(BadgesSummary) ? PreviewStatus : $"{PreviewStatus} | {BadgesSummary}";
     public string DisplayTooltip => $"{DisplayName}\n{MetaText}";
-    public string SelectionText => IsSelected ? "[Selected]" : "";
+    public string SelectionText => IsSelected ? UiText("ui.label.selected-marker", "[Selected]") : "";
 }
 
 public sealed record WildAnimalBadgeViewModel(string Text);
 
 public sealed class WildAnimalFarmAnimalPickerItemViewModel : ObservableObject
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(SelectionText));
+    }
+
     private readonly Action<WildAnimalFarmAnimalPickerItemViewModel> _toggleSelection;
     private bool _isSelected;
     private bool _isVisible = true;
@@ -967,5 +995,5 @@ public sealed class WildAnimalFarmAnimalPickerItemViewModel : ObservableObject
         set => SetProperty(ref _isVisible, value);
     }
 
-    public string SelectionText => IsSelected ? "[Selected]" : "";
+    public string SelectionText => IsSelected ? UiText("ui.label.selected-marker", "[Selected]") : "";
 }

@@ -12,7 +12,7 @@ namespace RoosterControl.Application.Assets;
 internal sealed class FertilizedEggsAssetEditor
 {
     private readonly RoosterHelper _roosterHelper;
-    private readonly Func<string> _getFertilizedNameSuffix;
+    private readonly Func<ObjectData, string> _formatFertilizedName;
     private readonly Func<string> _getFertilizedDescription;
     private readonly Func<bool> _cloneEggsEnabled;
 
@@ -20,13 +20,13 @@ internal sealed class FertilizedEggsAssetEditor
 
     public FertilizedEggsAssetEditor(
         RoosterHelper roosterHelper,
-        Func<string> getFertilizedNameSuffix,
+        Func<ObjectData, string> formatFertilizedName,
         Func<string> getFertilizedDescription,
         Func<bool> cloneEggsEnabled
     )
     {
         _roosterHelper = roosterHelper ?? throw new ArgumentNullException(nameof(roosterHelper));
-        _getFertilizedNameSuffix = getFertilizedNameSuffix ?? throw new ArgumentNullException(nameof(getFertilizedNameSuffix));
+        _formatFertilizedName = formatFertilizedName ?? throw new ArgumentNullException(nameof(formatFertilizedName));
         _getFertilizedDescription = getFertilizedDescription ?? throw new ArgumentNullException(nameof(getFertilizedDescription));
         _cloneEggsEnabled = cloneEggsEnabled ?? throw new ArgumentNullException(nameof(cloneEggsEnabled));
     }
@@ -52,7 +52,7 @@ internal sealed class FertilizedEggsAssetEditor
                 _service.Apply(
                     objects: (System.Collections.Generic.Dictionary<string, ObjectData>)objects,
                     femaleEggs: _roosterHelper.FemaleEggs,
-                    getFertilizedNameSuffix: _getFertilizedNameSuffix,
+                    formatFertilizedName: _formatFertilizedName,
                     getFertilizedDescription: _getFertilizedDescription,
                     enableSynthesis: enableSynthesis
                 );

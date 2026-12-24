@@ -14,11 +14,37 @@ public sealed class StardewUiLayout
     private readonly Dictionary<string, Action<StardewUiMenuBuilder>> _menuDefinitions = new();
     private readonly Dictionary<string, Action<StardewUiHudBuilder>> _hudDefinitions = new();
 
+    private bool _frozen;
+    private void CheckMutable()
+    {
+        if (_frozen) throw new InvalidOperationException("Published StardewUI layouts are immutable.");
+    }
+
+    internal void ValidateAndFreeze()
+    {
+        foreach (var (id, define) in _menuDefinitions)
+        {
+            var builder = new StardewUiMenuBuilder();
+            define(builder);
+            if (string.IsNullOrWhiteSpace(builder.ViewName))
+                throw new InvalidOperationException($"Menu '{id}' must have a view specified.");
+        }
+        foreach (var (id, define) in _hudDefinitions)
+        {
+            var builder = new StardewUiHudBuilder();
+            define(builder);
+            if (string.IsNullOrWhiteSpace(builder.ViewName))
+                throw new InvalidOperationException($"HUD '{id}' must have a view specified.");
+        }
+        _frozen = true;
+    }
+
     /// <summary>
     /// Clears all registered menu and HUD definitions so a rebuild replaces prior layout state.
     /// </summary>
     public void Clear()
     {
+        CheckMutable();
         _menuDefinitions.Clear();
         _hudDefinitions.Clear();
     }
@@ -33,7 +59,9 @@ public sealed class StardewUiLayout
         if (string.IsNullOrWhiteSpace(menuId))
             throw new ArgumentException("Menu ID cannot be null or empty.", nameof(menuId));
         
-        _menuDefinitions[menuId] = define ?? throw new ArgumentNullException(nameof(define));
+        CheckMutable();
+        if (_hudDefinitions.ContainsKey(menuId) || !_menuDefinitions.TryAdd(menuId, define ?? throw new ArgumentNullException(nameof(define))))
+            throw new ArgumentException($"Duplicate layout ID '{menuId}'.");
     }
 
     /// <summary>
@@ -46,7 +74,9 @@ public sealed class StardewUiLayout
         if (string.IsNullOrWhiteSpace(hudId))
             throw new ArgumentException("HUD ID cannot be null or empty.", nameof(hudId));
         
-        _hudDefinitions[hudId] = define ?? throw new ArgumentNullException(nameof(define));
+        CheckMutable();
+        if (_menuDefinitions.ContainsKey(hudId) || !_hudDefinitions.TryAdd(hudId, define ?? throw new ArgumentNullException(nameof(define))))
+            throw new ArgumentException($"Duplicate layout ID '{hudId}'.");
     }
 
     /// <summary>

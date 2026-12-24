@@ -59,7 +59,7 @@ If a new feature needs the same field to be changed by two mods, stop and define
 
 | Provider | API | Current version signal | Intent |
 |---|---|---|---|
-| `NestCore` | `INestCoreApi` | `ApiVersion = 2` | Shared GMCM/StardewUI/integration helpers |
+| `NestCore` | `INestCoreApi` | `ApiVersion = 3` | Shared GMCM/StardewUI/integration helpers |
 | `EggsInWild` | `IWildEggsApi` | `ApiVersion = 1` | Query stable Wild Eggs state |
 | `LetMeHatch` | `ILetMeHatchApi` | none | Query clone animal/egg state |
 | `RoosterControl` | `IRoosterHatchingAPI` | none | Query rooster hatching state |

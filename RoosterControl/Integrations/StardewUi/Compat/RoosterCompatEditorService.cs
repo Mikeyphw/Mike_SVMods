@@ -1,3 +1,4 @@
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -37,30 +38,35 @@ internal sealed class RoosterCompatEditorService
     /// <summary>
     /// Applies changes from a draft back to the selection state.
     /// </summary>
-    public void ApplyDraft(CompatSelectionState state, RoosterCompatEditorDraft draft)
+    public bool TryPrepareDraft(CompatSelectionState state, RoosterCompatEditorDraft draft,
+        out CompatSelectionState candidate, out string? error)
     {
+        candidate = ProviderSelectionPolicy.Copy(state);
+        error = null;
         if (draft.EggSelections is not null)
         {
             foreach (var (kind, sourceId) in draft.EggSelections)
-            {
-                if (_selectionService.TrySetEggSource(state, kind, sourceId, out _, out var changed, out var error) && changed)
-                {
-                    // Selection changed, state is already updated
-                }
-            }
+                if (!_selectionService.TrySetEggSource(candidate, kind, sourceId, out _, out _, out error))
+                    return false;
         }
 
-        if (draft.UseAllProviders.HasValue)
+        var catalog = ProviderSelectionPolicy.Catalog(_selectionService.RoosterCatalog.Sources.Select(s => s.SourceId));
+        var choice = draft.ProviderChoice;
+        var offered = draft.OfferedProviderIds;
+        if (choice is null && draft.UseAllProviders.HasValue)
         {
-            if (draft.UseAllProviders.Value)
-            {
-                _selectionService.EnableAllRoosterProviders(state, out _, out _, out _);
-            }
-            else if (!string.IsNullOrWhiteSpace(draft.SelectedProviderId))
-            {
-                _selectionService.TrySetRoosterProviderSingle(state, draft.SelectedProviderId, out _, out _, out _);
-            }
+            choice = draft.UseAllProviders.Value ? ProviderSelectionPolicy.All
+                : ProviderSelectionPolicy.Single(draft.SelectedProviderId ?? "");
+            offered = catalog;
         }
+        if (!ProviderSelectionPolicy.TryResolve(choice, offered, catalog,
+                state.EnabledRoosterSources, out var enabled))
+        {
+            error = UiText("ui.label.rooster-provider-catalog-changed-or-selection-is-invalid-reopen-the-editor", "Rooster provider catalog changed or selection is invalid. Reopen the editor.");
+            return false;
+        }
+        candidate.EnabledRoosterSources = enabled.ToList();
+        return true;
     }
 
     /// <summary>
@@ -86,12 +92,12 @@ internal sealed class RoosterCompatEditorService
 
         var enabledProviders = state.EnabledRoosterSources?.Count ?? 0;
         var roosterKeys = _selectionService.GetEnabledRoosterFarmAnimalKeys(state);
-        var roosterPart = $"roosters=providers:{enabledProviders} keys:{roosterKeys.Count}";
+        var roosterPart = UiText("ui.message.roosters-providers-keys", "roosters=providers:{{enabledProviders}} keys:{{roosterKeysCount}}", ("enabledProviders", enabledProviders), ("roosterKeysCount", roosterKeys.Count));
         parts.Add(roosterPart);
 
-        var summary = $"Compat sources: {string.Join(", ", parts)}";
+        var summary = UiText("ui.message.compat-sources", "Compat sources: {{value}}", ("value", string.Join(", ", parts)));
         if (errors > 0)
-            summary += $" (errors:{errors})";
+            summary += UiText("ui.message.errors", " (errors:{{errors}})", ("errors", errors));
 
         return summary;
     }
@@ -105,11 +111,11 @@ internal sealed class RoosterCompatEditorService
         {
             var sourceId = state.SelectedEggSources.TryGetValue(kind, out var sid) && !string.IsNullOrWhiteSpace(sid)
                 ? sid
-                : "(default)";
-            return $"{kind}: OK ({sourceId} => {itemId})";
+                : UiText("ui.label.default-source", "(default)");
+            return UiText("ui.message.compat-egg-ok", "{{kind}}: OK ({{sourceId}} => {{itemId}})", ("kind", UiEggKind(kind.ToString())), ("sourceId", sourceId), ("itemId", itemId));
         }
 
-        return $"{kind}: ERR ({error ?? "unresolved"})";
+        return UiText("ui.message.compat-egg-error", "{{kind}}: ERR ({{error}})", ("kind", UiEggKind(kind.ToString())), ("error", error ?? UiText("ui.label.unresolved-source", "unresolved")));
     }
 
     /// <summary>
@@ -122,9 +128,9 @@ internal sealed class RoosterCompatEditorService
 
         var missing = keys.Where(k => !data.ContainsKey(k)).ToList();
         if (missing.Count == 0)
-            return $"Roosters: OK (providers:{enabledProviders} keys:{keys.Count})";
+            return UiText("ui.message.compat-roosters-ok", "Roosters: OK (providers:{{providers}} keys:{{keys}})", ("providers", enabledProviders), ("keys", keys.Count));
 
-        return $"Roosters: WARN (providers:{enabledProviders} keys:{keys.Count} missing:{missing.Count})";
+        return UiText("ui.message.compat-roosters-warning", "Roosters: WARN (providers:{{providers}} keys:{{keys}} missing:{{missing}})", ("providers", enabledProviders), ("keys", keys.Count), ("missing", missing.Count));
     }
 
     private List<RoosterCompatEggGroupRecord> BuildEggGroups(CompatSelectionState state, IDictionary<string, FarmAnimalData>? animalData)

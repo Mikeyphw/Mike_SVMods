@@ -1,4 +1,5 @@
 using System;
+using Mikew.NestCore.Helpers;
 using Mikew.NestCore.Integrations.Gmcm;
 using Mikew.NestCore.Integrations.StardewUI;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
@@ -8,14 +9,15 @@ namespace Mikew.NestCore.Framework;
 
 public sealed class NestCoreApi : INestCoreApi
 {
-    public int ApiVersion => 2;
+    public int ApiVersion => 3;
 
-    public GmcmIntegration? TryCreateGmcmIntegration(IModHelper helper, IManifest manifest)
-        => GmcmIntegration.TryCreate(helper, manifest);
+    public GmcmIntegration? TryCreateGmcmIntegration(IModHelper helper, IManifest manifest, I18TranslationHelper translation)
+        => GmcmIntegration.TryCreate(helper, manifest, translation);
 
     public GmcmIntegration? RegisterGmcmMenu<TConfig>(
         IModHelper helper,
         IManifest manifest,
+        I18TranslationHelper translation,
         Func<TConfig> getConfig,
         Action reset,
         Action save,
@@ -25,7 +27,7 @@ public sealed class NestCoreApi : INestCoreApi
         bool force = true,
         bool attachLocaleHandler = true)
     {
-        var gmcm = GmcmIntegration.TryCreate(helper, manifest);
+        var gmcm = GmcmIntegration.TryCreate(helper, manifest, translation);
         if (gmcm is null)
             return null;
 

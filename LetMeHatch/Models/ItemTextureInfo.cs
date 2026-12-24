@@ -1,5 +1,5 @@
 using Microsoft.Xna.Framework;
-using Mikew.NestCore.Helpers;
+using LetMeHatch.Core.Cloning;
 using static LetMeHatch.EnumsAndStrings.Enums;
 using static Mikew.NestCore.EnumsAndStrings.Strings;
 
@@ -34,37 +34,18 @@ namespace LetMeHatch.Models
         public ItemTextureInfo(string id, string? textureName = AssetNames.SpringObjects)
         {
             ID = id;
-            SpriteIndex = Int32.Parse(id);
+            SpriteIndex = int.TryParse(id, out var index) ? index : -1;
             TextureName = textureName ?? AssetNames.SpringObjects;
             //  Options = _options[id];
         }
 
-        public Rectangle GetCropRectangle(int imageWidth)
-        {
-            int cropX = 0;
-            int cropY = 0;
+        /// <summary>Legacy square-atlas overload. Pass both dimensions for actual texture bounds.</summary>
+        [Obsolete("Use GetCropRectangle(width, height) with real texture dimensions.")]
+        public Rectangle GetCropRectangle(int imageWidth) => GetCropRectangle(imageWidth, imageWidth);
 
-            int spriteWidth = Math.Min(imageWidth, 16);
-            int spriteHeight = Math.Min(imageWidth, 16); // assuming image is square
-
-            try
-            {
-                cropX = SpriteIndex % (imageWidth / spriteWidth) * spriteWidth;
-                cropY = SpriteIndex / (imageWidth / spriteWidth) * spriteHeight;
-            }
-            catch (System.Exception ex)
-            {
-                LoggerHelper.VerboseLog($"Error: {ex.Message}");
-            }
-
-            // Check if cropX is outside the image bounds
-            if (cropX + spriteWidth > imageWidth)
-            {
-                cropX = (cropX + spriteWidth) % imageWidth;
-                cropY += spriteHeight; // Move to the next row
-            }
-
-            return new Rectangle(cropX, cropY, spriteWidth, spriteHeight);
-        }
+        public Rectangle GetCropRectangle(int imageWidth, int imageHeight)
+            => CloneObjectTexturePolicy.Crop(imageWidth, imageHeight, SpriteIndex, clamp: false) is { } crop
+                ? new Rectangle(crop.X, crop.Y, 16, 16)
+                : Rectangle.Empty;
     }
 }

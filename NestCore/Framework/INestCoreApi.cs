@@ -1,4 +1,5 @@
 using System;
+using Mikew.NestCore.Helpers;
 using Mikew.NestCore.Integrations.Gmcm;
 using Mikew.NestCore.Integrations.StardewUI;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
@@ -16,7 +17,7 @@ public interface INestCoreApi
     /// Try to create a GMCM integration instance using NestCore's GMCM builder.
     /// Returns <c>null</c> when GMCM isn't installed.
     /// </summary>
-    GmcmIntegration? TryCreateGmcmIntegration(IModHelper helper, IManifest manifest);
+    GmcmIntegration? TryCreateGmcmIntegration(IModHelper helper, IManifest manifest, I18TranslationHelper translation);
 
     /// <summary>
     /// Register (or rebuild) a GMCM menu for the caller using NestCore's GMCM builder DSL.
@@ -36,6 +37,7 @@ public interface INestCoreApi
     GmcmIntegration? RegisterGmcmMenu<TConfig>(
         IModHelper helper,
         IManifest manifest,
+        I18TranslationHelper translation,
         Func<TConfig> getConfig,
         Action reset,
         Action save,

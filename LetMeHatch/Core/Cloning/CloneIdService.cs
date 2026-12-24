@@ -10,10 +10,17 @@ namespace LetMeHatch.Core.Cloning;
 public static class CloneIdService
 {
     private static readonly Regex AnyCloneRegex = new(@"^[^#]+#(?<animal>[^#]+)#(?<original>[^#]+)_(?<suffix>Cloned.*)$", RegexOptions.Compiled);
-    private static readonly Regex AnyClonedEggRegex = new(@"^.*#(?<animal>.*)#(?<original>\d*)_Cloned.*Egg$", RegexOptions.Compiled);
     private static readonly Regex FertilizedEggRegex = new(@"^[^#]+#(?<animal>.*)#(?<original>.*)_ClonedFertilizedEgg$", RegexOptions.Compiled);
 
-    public static bool IsClonedEgg(string clonedEggId) => !string.IsNullOrWhiteSpace(clonedEggId) && AnyClonedEggRegex.IsMatch(clonedEggId);
+    public static bool IsClonedEgg(string clonedEggId) => TryParseCloneId(clonedEggId, out _, out _, out var suffix)
+        && suffix.EndsWith("Egg", StringComparison.Ordinal);
+
+    public static string GetFertilizedClonedEggId(string modUniqueId, string animalKey, string originalEggId)
+    {
+        if (TryParseCloneId(originalEggId, out _, out _, out var suffix) && suffix.EndsWith("Egg", StringComparison.Ordinal))
+            return originalEggId[..^suffix.Length] + "ClonedFertilizedEgg";
+        return GetClonedItemId(modUniqueId, animalKey, originalEggId, CloneItemType.Egg, isFertilized: true);
+    }
 
     public static bool IsClonedItem(string clonedItemId, CloneItemType? cloneItemType = null, bool fertilized = false)
     {

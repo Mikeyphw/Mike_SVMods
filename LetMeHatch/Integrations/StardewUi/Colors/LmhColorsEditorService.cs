@@ -66,8 +66,10 @@ public sealed class LmhColorsEditorService
             x => new Dictionary<string, bool>(x.Value, StringComparer.OrdinalIgnoreCase),
             StringComparer.OrdinalIgnoreCase);
 
-        config.EggColors_ColorObject = draft.OverrideColors
-            .Where(x => CloneIdService.IsClonedEgg(x.Key))
+        // Preserve legacy original-ID overrides and non-egg entries managed outside this editor.
+        config.EggColors_ColorObject = config.EggColors_ColorObject
+            .Where(x => !CloneIdService.IsClonedEgg(x.Key))
+            .Concat(draft.OverrideColors.Where(x => CloneIdService.IsClonedEgg(x.Key)))
             .Where(x => x.Value != Color.Transparent)
             .ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
     }
@@ -118,6 +120,10 @@ public sealed class LmhColorsEditorService
         {
             var animals = helper.GameContent.Load<Dictionary<string, FarmAnimalData>>(Mikew.NestCore.EnumsAndStrings.Strings.AssetNames.FarmAnimals);
             var objects = helper.GameContent.Load<Dictionary<string, ObjectData>>(Mikew.NestCore.EnumsAndStrings.Strings.AssetNames.Objects);
+
+            foreach (var (id, obj) in objects)
+                if (CloneIdService.IsClonedEgg(id))
+                    Add(eggs, id, obj?.DisplayName ?? obj?.Name ?? id);
 
             foreach (var animal in animals.Values)
             {

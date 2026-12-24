@@ -1,3 +1,4 @@
+using static LetMeHatch.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -11,6 +12,18 @@ namespace LetMeHatch.Integrations.StardewUi;
 
 public sealed class LmhSettingsEditorViewModel : INotifyPropertyChanged
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(BreedingAvailabilityText));
+        OnPropertyChanged(nameof(ColorsAvailabilityText));
+        OnPropertyChanged(nameof(MappingsAvailabilityText));
+        OnPropertyChanged(nameof(SelectedAnimalLabel));
+        OnPropertyChanged(nameof(ValidationText));
+        OnPropertyChanged(nameof(TintModeFormat));
+        OnPropertyChanged(nameof(AnimalFormat));
+    }
+
     private readonly Func<ModConfig> _getConfig;
     private readonly Action<LmhSettingsDraft> _saveDraft;
     private readonly Func<IReadOnlyList<LmhSettingsAnimalOption>> _loadAnimals;
@@ -42,7 +55,7 @@ public sealed class LmhSettingsEditorViewModel : INotifyPropertyChanged
         Reload();
     }
 
-    public string SummaryText => $"{AnimalOptions.Count} animals | Clone vanilla eggs: {(CloneVanillaEggs ? "On" : "Off")} | Breeding system: {(BreedingSystemEnabled ? "On" : "Off")}";
+    public string SummaryText => UiText("ui.message.animals-clone-vanilla-eggs-breeding-system", "{{animalOptionsCount}} animals | Clone vanilla eggs: {{state}} | Breeding system: {{state2}}", ("animalOptionsCount", AnimalOptions.Count), ("state", (CloneVanillaEggs ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off"))), ("state2", (BreedingSystemEnabled ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off"))));
     public string BreedingKeybindText => _draft.BreedingKeybindText;
     public string ColorsKeybindText => _draft.ColorsKeybindText;
     public string MappingsKeybindText => _draft.MappingsKeybindText;
@@ -64,6 +77,7 @@ public sealed class LmhSettingsEditorViewModel : INotifyPropertyChanged
     public bool DeterministicBreedingRng { get => _draft.DeterministicBreedingRng; set => SetBool(value, _draft.DeterministicBreedingRng, v => _draft.DeterministicBreedingRng = v, nameof(DeterministicBreedingRng)); }
 
     public IReadOnlyList<string> DynamicCloneTintModeOptions => Enum.GetNames(typeof(DynamicCloneTintMode));
+    public Func<string, string> TintModeFormat => UiChoice;
     public string SelectedDynamicCloneTintMode
     {
         get => _draft.DynamicCloneTintMode.ToString();
@@ -126,6 +140,7 @@ public sealed class LmhSettingsEditorViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<LmhSettingsAnimalOption> AnimalOptions => _animals;
     public IReadOnlyList<string> AnimalOptionKeys => _animals.Select(a => a.Key).ToList();
+    public Func<string, string> AnimalFormat => value => _animals.FirstOrDefault(a => a.Key == value)?.Label ?? value;
     public string SelectedAnimalKey
     {
         get => _selectedAnimalKey ?? string.Empty;
@@ -138,7 +153,7 @@ public sealed class LmhSettingsEditorViewModel : INotifyPropertyChanged
         }
     }
 
-    public string SelectedAnimalLabel => _animals.FirstOrDefault(a => string.Equals(a.Key, _selectedAnimalKey, StringComparison.OrdinalIgnoreCase))?.Label ?? "Select an animal";
+    public string SelectedAnimalLabel => _animals.FirstOrDefault(a => string.Equals(a.Key, _selectedAnimalKey, StringComparison.OrdinalIgnoreCase))?.Label ?? UiText("ui.label.select-an-animal", "Select an animal");
     public bool EnableEggListEdit
     {
         get => GetAnimalOverride(EditType.EggList);
@@ -230,20 +245,20 @@ public sealed class LmhSettingsEditorViewModel : INotifyPropertyChanged
     private string BuildValidationText()
     {
         if (!TryParseChance(_draft.DailyLuckBonusText, out _))
-            return "Daily luck bonus must be a number from 0 to 1.";
+            return UiText("ui.label.daily-luck-bonus-must-be-a-number-from-0-to-1", "Daily luck bonus must be a number from 0 to 1.");
         if (!TryParseChance(_draft.NormalEggChanceText, out _))
-            return "Normal egg chance must be a number from 0 to 1.";
+            return UiText("ui.label.normal-egg-chance-must-be-a-number-from-0-to-1", "Normal egg chance must be a number from 0 to 1.");
         if (!TryParseChance(_draft.LargeEggChanceText, out _))
-            return "Large egg chance must be a number from 0 to 1.";
+            return UiText("ui.label.large-egg-chance-must-be-a-number-from-0-to-1", "Large egg chance must be a number from 0 to 1.");
         if (!TryParseChance(_draft.FertilizedEggChanceText, out _))
-            return "Fertilized egg chance must be a number from 0 to 1.";
+            return UiText("ui.label.fertilized-egg-chance-must-be-a-number-from-0-to-1", "Fertilized egg chance must be a number from 0 to 1.");
 
         return string.Empty;
     }
 
     private static bool TryParseChance(string raw, out float value)
     {
-        if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+        if (!UiTryFloat(raw, out value))
             return false;
         return value >= 0f && value <= 1f;
     }
@@ -433,10 +448,10 @@ public sealed class LmhSettingsDraft
             ExclusiveRabbitWool = config.ExclusiveRabbitWool,
             BreedingSystemEnabled = config.BreedingSystemEnabled,
             DeterministicBreedingRng = config.DeterministicBreedingRng,
-            DailyLuckBonusText = config.DailyLuckBonus.ToString(CultureInfo.InvariantCulture),
-            NormalEggChanceText = GetEggChance(config, ItemType.Normal).ToString(CultureInfo.InvariantCulture),
-            LargeEggChanceText = GetEggChance(config, ItemType.Large).ToString(CultureInfo.InvariantCulture),
-            FertilizedEggChanceText = GetEggChance(config, ItemType.FertilizedEgg).ToString(CultureInfo.InvariantCulture),
+            DailyLuckBonusText = config.DailyLuckBonus.ToString(UiCulture),
+            NormalEggChanceText = GetEggChance(config, ItemType.Normal).ToString(UiCulture),
+            LargeEggChanceText = GetEggChance(config, ItemType.Large).ToString(UiCulture),
+            FertilizedEggChanceText = GetEggChance(config, ItemType.FertilizedEgg).ToString(UiCulture),
             BreedingKeybindText = config.OpenBreedingEditorKey.ToString(),
             ColorsKeybindText = config.OpenColorsEditorKey.ToString(),
             MappingsKeybindText = config.OpenAdvancedMappingsEditorKey.ToString(),

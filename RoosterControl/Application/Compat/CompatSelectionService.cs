@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Text;
 using Mikew.NestCore.Helpers.Logging;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.GameData.FarmAnimals;
+using StardewValley.GameData.Objects;
 
 using static Mikew.NestCore.Helpers.Logging.ScopedLogCatalog;
 
@@ -18,20 +18,7 @@ namespace RoosterControl.Application.Compat;
 /// </summary>
 internal sealed class CompatSelectionService
 {
-    public static readonly IReadOnlyList<EggKind> ManagedEggKinds = new[]
-    {
-        EggKind.BrownEgg,
-        EggKind.LargeBrownEgg,
-        EggKind.WhiteEgg,
-        EggKind.LargeWhiteEgg,
-        EggKind.VoidEgg,
-        EggKind.GoldEgg,
-        EggKind.LargeVoidEgg,
-        EggKind.LargeGoldEgg,
-        EggKind.BlueEgg,
-        EggKind.LargeBlueEgg,
-        EggKind.RoosterEgg,
-    };
+    public static readonly IReadOnlyList<EggKind> ManagedEggKinds = CompatCatalogPolicy.ManagedEggKinds;
 
     private readonly IModHelper _helper;
     private readonly IManifest _manifest;
@@ -52,44 +39,18 @@ internal sealed class CompatSelectionService
         _log = log;
     }
 
-    private static bool NormalizeState(CompatSelectionState state)
-    {
-        var changed = false;
-
-        if (state.SelectedEggSources is null)
-        {
-            state.SelectedEggSources = new Dictionary<EggKind, string>();
-            changed = true;
-        }
-        else
-        {
-            foreach (var unsupported in state.SelectedEggSources.Keys.Except(ManagedEggKinds).ToList())
-            {
-                state.SelectedEggSources.Remove(unsupported);
-                changed = true;
-            }
-        }
-
-        if (state.EnabledRoosterSources is null)
-        {
-            state.EnabledRoosterSources = new List<string>();
-            changed = true;
-        }
-
-        return changed;
-    }
-
+    private static bool NormalizeState(CompatSelectionState state) => CompatCatalogPolicy.NormalizeState(state);
 
     public bool InitializeOrRepair(CompatSelectionState state, out string? repairSummary)
     {
-        _eggCatalog = NormalizeEggCatalog(LoadCatalog<EggSourcesCatalog>(GetEggCatalogAssetName()));
-        _roosterCatalog = NormalizeRoosterCatalog(LoadCatalog<RoosterSourcesCatalog>(GetRoosterCatalogAssetName()));
+        _eggCatalog = CompatCatalogPolicy.NormalizeEggCatalog(LoadCatalog<EggSourcesCatalog>(GetEggCatalogAssetName()), BuildDefaultEggSources(), IsModInstalled);
+        _roosterCatalog = CompatCatalogPolicy.NormalizeRoosterCatalog(LoadCatalog<RoosterSourcesCatalog>(GetRoosterCatalogAssetName()), BuildDefaultRoosterSources(), IsModInstalled);
 
         var notes = new List<string>();
         var changed = NormalizeState(state);
 
-        changed |= RepairEggSelections(state, notes);
-        changed |= RepairRoosterSelections(state, notes);
+        changed |= CompatCatalogPolicy.RepairEggSelections(state, EggCatalog, IsEggSourceValid, notes);
+        changed |= CompatCatalogPolicy.RepairRoosterSelections(state, RoosterCatalog, notes);
 
         repairSummary = notes.Count == 0
             ? null
@@ -175,52 +136,6 @@ internal sealed class CompatSelectionService
         }
     }
 
-    private EggSourcesCatalog NormalizeEggCatalog(EggSourcesCatalog? catalog)
-    {
-        catalog ??= new EggSourcesCatalog();
-
-        var sources = BuildDefaultEggSources().ToList();
-
-        if (catalog.Sources is not null)
-            sources.AddRange(catalog.Sources);
-
-        if (catalog.Eggs is not null)
-        {
-            foreach (var group in catalog.Eggs)
-            {
-                foreach (var egg in group.Eggs ?? new List<EggSourceOptionDef>())
-                {
-                    sources.Add(new EggSourceDef
-                    {
-                        SourceId = egg.SourceId,
-                        ModId = egg.ModId,
-                        DisplayName = egg.DisplayName,
-                        EggKind = group.EggKind,
-                        ItemId = egg.ItemId,
-                        FarmAnimalRef = egg.FarmAnimalRef
-                    });
-                }
-            }
-        }
-
-        var normalized = sources
-            .Where(s => ManagedEggKinds.Contains(s.EggKind))
-            .Where(IsModInstalled)
-            .Select(NormalizeEggSource)
-            .Where(s => !string.IsNullOrWhiteSpace(s.SourceId))
-            .GroupBy(s => $"{s.EggKind}|{s.SourceId}", StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())
-            .OrderBy(s => s.EggKind)
-            .ThenBy(s => s.SourceId, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        return new EggSourcesCatalog
-        {
-            SchemaVersion = Math.Max(catalog.SchemaVersion, 2),
-            Sources = normalized
-        };
-    }
-
     private IEnumerable<EggSourceDef> BuildDefaultEggSources()
     {
         foreach (var def in GetDefaultFarmAnimalEggMappings())
@@ -299,30 +214,6 @@ internal sealed class CompatSelectionService
             FarmAnimalRef = new FarmAnimalEggRef(farmAnimalKey, list, index)
         };
 
-    private RoosterSourcesCatalog NormalizeRoosterCatalog(RoosterSourcesCatalog? catalog)
-    {
-        catalog ??= new RoosterSourcesCatalog();
-
-        var sources = BuildDefaultRoosterSources().ToList();
-        if (catalog.Sources is not null)
-            sources.AddRange(catalog.Sources);
-
-        var normalized = sources
-            .Where(IsModInstalled)
-            .Select(NormalizeRoosterSource)
-            .Where(s => !string.IsNullOrWhiteSpace(s.SourceId))
-            .GroupBy(s => s.SourceId, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())
-            .OrderBy(s => s.SourceId, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        return new RoosterSourcesCatalog
-        {
-            SchemaVersion = Math.Max(catalog.SchemaVersion, 2),
-            Sources = normalized
-        };
-    }
-
     private static IEnumerable<RoosterSourceDef> BuildDefaultRoosterSources()
     {
         yield return new RoosterSourceDef
@@ -355,218 +246,30 @@ internal sealed class CompatSelectionService
         };
     }
 
-    private bool IsModInstalled(EggSourceDef source) => IsModInstalled(source.ModId);
-
-    private bool IsModInstalled(RoosterSourceDef source) => IsModInstalled(source.ModId);
-
     private bool IsModInstalled(string? modId)
         => string.IsNullOrWhiteSpace(modId) || _helper.ModRegistry.IsLoaded(modId.Trim());
 
-    private EggSourceDef NormalizeEggSource(EggSourceDef source)
-        => source with
-        {
-            SourceId = NormalizeEggSourceId(source),
-            DisplayName = NormalizeDisplayName(source.DisplayName, source.ModId, source.ItemId, source.FarmAnimalRef)
-        };
-
-    private RoosterSourceDef NormalizeRoosterSource(RoosterSourceDef source)
-        => source with
-        {
-            SourceId = NormalizeRoosterSourceId(source),
-            DisplayName = NormalizeDisplayName(source.DisplayName, source.ModId, null, null)
-        };
-
-    private static string NormalizeDisplayName(string? displayName, string? modId, string? itemId, FarmAnimalEggRef? farmAnimalRef)
-    {
-        if (!string.IsNullOrWhiteSpace(displayName))
-            return displayName.Trim();
-
-        if (!string.IsNullOrWhiteSpace(itemId))
-            return itemId.Trim();
-
-        if (farmAnimalRef is not null)
-            return $"{farmAnimalRef.FarmAnimalKey} ({farmAnimalRef.List}[{farmAnimalRef.Index}])";
-
-        if (!string.IsNullOrWhiteSpace(modId))
-            return modId.Trim();
-
-        return "Unknown";
-    }
-
-    private static string NormalizeEggSourceId(EggSourceDef source)
-    {
-        if (!string.IsNullOrWhiteSpace(source.SourceId))
-            return source.SourceId.Trim();
-
-        if (source.FarmAnimalRef is not null)
-        {
-            var listAlias = source.FarmAnimalRef.List switch
-            {
-                EggSourceRefList.EggItemIds => $"egg{source.FarmAnimalRef.Index}",
-                EggSourceRefList.ProduceItemIds => $"produce{source.FarmAnimalRef.Index}",
-                EggSourceRefList.DeluxeProduceItemIds => $"deluxe{source.FarmAnimalRef.Index}",
-                _ => $"{source.FarmAnimalRef.List}:{source.FarmAnimalRef.Index}"
-            };
-
-            return $"farmanimal:{Slugify(source.FarmAnimalRef.FarmAnimalKey)}:{listAlias}";
-        }
-
-        var modSegment = !string.IsNullOrWhiteSpace(source.ModId)
-            ? Slugify(source.ModId)
-            : "vanilla";
-        var itemSegment = !string.IsNullOrWhiteSpace(source.ItemId)
-            ? Slugify(source.ItemId)
-            : "unknown";
-
-        return $"{modSegment}:{itemSegment}";
-    }
-
-    private static string NormalizeRoosterSourceId(RoosterSourceDef source)
-    {
-        if (!string.IsNullOrWhiteSpace(source.SourceId))
-            return source.SourceId.Trim();
-
-        if (!string.IsNullOrWhiteSpace(source.ModId))
-            return source.ModId.Trim();
-
-        if (!string.IsNullOrWhiteSpace(source.DisplayName))
-            return Slugify(source.DisplayName);
-
-        return "provider";
-    }
-
-    private static string Slugify(string value)
-    {
-        var slug = Regex.Replace(value.Trim().ToLowerInvariant(), @"[^a-z0-9._-]+", "-");
-        return slug.Trim('-');
-    }
-
-        private bool RepairEggSelections(CompatSelectionState state, ICollection<string>? notes)
-    {
-        var changed = false;
-
-        foreach (var kind in ManagedEggKinds)
-        {
-            var options = EggCatalog.Sources
-                .Where(s => s.EggKind == kind && !string.IsNullOrWhiteSpace(s.SourceId) && IsEggSourceValid(s))
-                .OrderBy(s => s.SourceId, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            if (options.Count == 0)
-            {
-                if (state.SelectedEggSources.TryGetValue(kind, out var existing) && !string.IsNullOrWhiteSpace(existing))
-                {
-                    state.SelectedEggSources.Remove(kind);
-                    notes?.Add($"EggKind {kind}: '{existing}' removed (no valid sources available)");
-                    changed = true;
-                }
-
-                continue;
-            }
-
-            if (!state.SelectedEggSources.TryGetValue(kind, out var selected) || string.IsNullOrWhiteSpace(selected))
-            {
-                state.SelectedEggSources[kind] = options[0].SourceId;
-                notes?.Add($"EggKind {kind}: (unset) -> '{options[0].SourceId}'");
-                changed = true;
-                continue;
-            }
-
-            if (!options.Any(o => o.SourceId.Equals(selected, StringComparison.OrdinalIgnoreCase)))
-            {
-                state.SelectedEggSources[kind] = options[0].SourceId;
-                notes?.Add($"EggKind {kind}: '{selected}' invalid -> '{options[0].SourceId}'");
-                changed = true;
-            }
-        }
-
-        return changed;
-    }
-
-
-        private bool RepairRoosterSelections(CompatSelectionState state, ICollection<string>? notes)
-    {
-        var changed = false;
-
-        var allSourceIds = RoosterCatalog.Sources
-            .Select(s => s.SourceId)
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        // Default behavior: enable all providers so multiple rooster mods can coexist.
-        if (state.EnabledRoosterSources is null)
-        {
-            state.EnabledRoosterSources = allSourceIds.ToList();
-            notes?.Add(allSourceIds.Count == 0
-                ? "Rooster providers: (unset) -> (none available)"
-                : $"Rooster providers: (unset) -> all ({allSourceIds.Count})");
-            return true;
-        }
-
-        if (state.EnabledRoosterSources.Count == 0)
-        {
-            if (allSourceIds.Count == 0)
-                return false; // nothing to enable
-
-            state.EnabledRoosterSources = allSourceIds.ToList();
-            notes?.Add($"Rooster providers: empty -> all ({allSourceIds.Count})");
-            return true;
-        }
-
-        var before = state.EnabledRoosterSources
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Select(id => id.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var cleaned = before
-            .Where(id => allSourceIds.Contains(id, StringComparer.OrdinalIgnoreCase))
-            .ToList();
-
-        var removed = before.Except(cleaned, StringComparer.OrdinalIgnoreCase).ToList();
-
-        if (removed.Count > 0)
-        {
-            notes?.Add($"Rooster providers: removed invalid ids [{string.Join(", ", removed)}]");
-            changed = true;
-        }
-
-        if (cleaned.Count != state.EnabledRoosterSources.Count || removed.Count > 0)
-        {
-            state.EnabledRoosterSources = cleaned;
-            changed = true;
-        }
-
-        // Ensure at least one enabled provider if any exist.
-        if (state.EnabledRoosterSources.Count == 0 && allSourceIds.Count > 0)
-        {
-            state.EnabledRoosterSources = allSourceIds.ToList();
-            notes?.Add($"Rooster providers: empty -> all ({allSourceIds.Count})");
-            changed = true;
-        }
-
-        return changed;
-    }
-
-
     private bool IsEggSourceValid(EggSourceDef src)
     {
-        if (!string.IsNullOrWhiteSpace(src.ItemId))
-            return true;
-
-        if (src.FarmAnimalRef is null)
-            return false;
-
         if (!Context.IsWorldReady)
-            return true; // can't validate without game data yet; repair will still pick a deterministic value
+            return true; // postpone game data validation until the save is ready
 
         try
         {
+            if (!string.IsNullOrWhiteSpace(src.ItemId))
+            {
+                var objects = _helper.GameContent.Load<Dictionary<string, ObjectData>>("Data/Objects");
+                var id = src.ItemId.Trim();
+                if (id.StartsWith("(O)", StringComparison.Ordinal))
+                    id = id.Substring(3);
+                return objects.ContainsKey(id);
+            }
+
+            if (src.FarmAnimalRef is null)
+                return false;
+
             var data = _helper.GameContent.Load<Dictionary<string, FarmAnimalData>>("Data/FarmAnimals");
-            if (!data.TryGetValue(src.FarmAnimalRef.FarmAnimalKey, out var fa))
+            if (!data.TryGetValue(src.FarmAnimalRef.FarmAnimalKey, out var fa) || fa is null)
                 return false;
 
             var idx = src.FarmAnimalRef.Index;
@@ -908,112 +611,7 @@ internal sealed class CompatSelectionService
             return false;
         }
 
-        if (!IsEggSourceValid(src))
-        {
-            error = $"Selected egg source '{selectedId}' for EggKind '{kind}' is invalid.";
-            return false;
-        }
-
-        if (!string.IsNullOrWhiteSpace(src.ItemId))
-        {
-            itemId = src.ItemId.Trim();
-            return true;
-        }
-
-        if (src.FarmAnimalRef is null)
-        {
-            error = $"Selected egg source '{selectedId}' for EggKind '{kind}' has no FarmAnimalRef.";
-            return false;
-        }
-
-        if (!animalData.TryGetValue(src.FarmAnimalRef.FarmAnimalKey, out var farmAnimal))
-        {
-            error = $"Farm animal key '{src.FarmAnimalRef.FarmAnimalKey}' not found in Data/FarmAnimals.";
-            return false;
-        }
-
-var index = src.FarmAnimalRef.Index;
-switch (src.FarmAnimalRef.List)
-{
-    case EggSourceRefList.EggItemIds:
-    {
-        var list = farmAnimal.EggItemIds;
-        if (list is null)
-        {
-            error = $"Farm animal '{src.FarmAnimalRef.FarmAnimalKey}' has no list '{src.FarmAnimalRef.List}'.";
-            return false;
-        }
-
-        if (index < 0 || index >= list.Count)
-        {
-            error = $"Farm animal '{src.FarmAnimalRef.FarmAnimalKey}' list '{src.FarmAnimalRef.List}' index {index} is out of range (count={list.Count}).";
-            return false;
-        }
-
-        var resolved = list[index];
-        if (string.IsNullOrWhiteSpace(resolved))
-        {
-            error = $"Farm animal '{src.FarmAnimalRef.FarmAnimalKey}' list '{src.FarmAnimalRef.List}' index {index} resolved to an empty item id.";
-            return false;
-        }
-
-        itemId = resolved.Trim();
-        return true;
-    }
-    case EggSourceRefList.ProduceItemIds:
-    {
-        var list = farmAnimal.ProduceItemIds;
-        if (list is null)
-        {
-            error = $"Farm animal '{src.FarmAnimalRef.FarmAnimalKey}' has no list '{src.FarmAnimalRef.List}'.";
-            return false;
-        }
-
-        if (index < 0 || index >= list.Count)
-        {
-            error = $"Farm animal '{src.FarmAnimalRef.FarmAnimalKey}' list '{src.FarmAnimalRef.List}' index {index} is out of range (count={list.Count}).";
-            return false;
-        }
-
-        var resolved = list[index]?.ItemId;
-        if (string.IsNullOrWhiteSpace(resolved))
-        {
-            error = $"Farm animal '{src.FarmAnimalRef.FarmAnimalKey}' list '{src.FarmAnimalRef.List}' index {index} resolved to an empty item id.";
-            return false;
-        }
-
-        itemId = resolved.Trim();
-        return true;
-    }
-    case EggSourceRefList.DeluxeProduceItemIds:
-    {
-        var list = farmAnimal.DeluxeProduceItemIds;
-        if (list is null)
-        {
-            error = $"Farm animal '{src.FarmAnimalRef.FarmAnimalKey}' has no list '{src.FarmAnimalRef.List}'.";
-            return false;
-        }
-
-        if (index < 0 || index >= list.Count)
-        {
-            error = $"Farm animal '{src.FarmAnimalRef.FarmAnimalKey}' list '{src.FarmAnimalRef.List}' index {index} is out of range (count={list.Count}).";
-            return false;
-        }
-
-        var resolved = list[index]?.ItemId;
-        if (string.IsNullOrWhiteSpace(resolved))
-        {
-            error = $"Farm animal '{src.FarmAnimalRef.FarmAnimalKey}' list '{src.FarmAnimalRef.List}' index {index} resolved to an empty item id.";
-            return false;
-        }
-
-        itemId = resolved.Trim();
-        return true;
-    }
-    default:
-        error = $"Farm animal '{src.FarmAnimalRef.FarmAnimalKey}' has no list '{src.FarmAnimalRef.List}'.";
-        return false;
-}
+        return TryResolveEggSourceItemId(src, animalData, out itemId, out error);
     }
 
 public bool TryResolveEggSourceItemId(
@@ -1038,12 +636,6 @@ public bool TryResolveEggSourceItemId(
         return false;
     }
 
-    if (!IsEggSourceValid(src))
-    {
-        error = $"Egg source '{src.SourceId}' is invalid.";
-        return false;
-    }
-
     if (!string.IsNullOrWhiteSpace(src.ItemId))
     {
         itemId = src.ItemId.Trim();
@@ -1056,7 +648,7 @@ public bool TryResolveEggSourceItemId(
         return false;
     }
 
-    if (!animalData.TryGetValue(src.FarmAnimalRef.FarmAnimalKey, out var farmAnimal))
+    if (!animalData.TryGetValue(src.FarmAnimalRef.FarmAnimalKey, out var farmAnimal) || farmAnimal is null)
     {
         error = $"Farm animal key '{src.FarmAnimalRef.FarmAnimalKey}' not found in Data/FarmAnimals.";
         return false;

@@ -53,8 +53,10 @@ namespace LetMeHatch
 
             _configProvider.ConfigUpdated += (_, cfg) =>
             {
-                InitializeStaticFields(Monitor, helper, ModManifest, cfg);
-                DynamicCloneObjectTextureLoader.ClearCache();
+                // Keep the asset handler already captured by the active content pipeline.
+                Config = cfg;
+                LoggerHelper = new Logger(Monitor, cfg);
+                _coordinator?.OnTextureConfigUpdated(cfg);
             };
 
             _core = new CoreContext(helper, Monitor, ModManifest, TranslationHelper);
@@ -78,18 +80,21 @@ namespace LetMeHatch
             Config = config;
 
             LoggerHelper = new Logger(monitor, Config);
-            TranslationHelper = new I18TranslationHelper(helper);
-            AssetHandler = new ModAssetHandler(manifest.UniqueID, monitor);
+            TranslationHelper = new I18TranslationHelper(helper, monitor);
+            Integrations.StardewUi.EditorStrings.Bind(TranslationHelper, () => helper.Translation.Locale);
+            AssetHandler = new ModAssetHandler(manifest.UniqueID, helper.DirectoryPath, monitor);
         }
 
         private static void BindEvents(IModHelper helper, LmhCoordinator coordinator)
         {
+            helper.Events.Content.LocaleChanged += coordinator.OnLocaleChanged;
             helper.Events.GameLoop.DayStarted += coordinator.OnDayStarted;
             helper.Events.GameLoop.DayEnding += coordinator.OnDayEnding;
             helper.Events.GameLoop.GameLaunched += coordinator.OnGameLaunched;
             helper.Events.GameLoop.SaveLoaded += coordinator.OnSaveLoaded;
             helper.Events.Player.Warped += coordinator.OnWarped;
             helper.Events.Input.ButtonPressed += coordinator.OnButtonPressed;
+            helper.Events.GameLoop.ReturnedToTitle += coordinator.OnReturnedToTitle;
         }
     }
 }

@@ -1,3 +1,4 @@
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -10,6 +11,19 @@ namespace RoosterControl.Integrations.StardewUi;
 
 internal sealed class RoosterSettingsEditorViewModel : INotifyPropertyChanged
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(CompatAvailabilityText));
+        OnPropertyChanged(nameof(ProduceAvailabilityText));
+        OnPropertyChanged(nameof(ValidationText));
+        OnPropertyChanged(nameof(UpdateRateFormat));
+        OnPropertyChanged(nameof(HarvestTypeFormat));
+        OnPropertyChanged(nameof(RequiredBuildingFormat));
+        OnPropertyChanged(nameof(RoosterTypeFormat));
+    }
+
     private readonly RoosterControlConfig _config;
     private readonly Action _saveChanges;
     private readonly Func<string> _compatAvailabilityText;
@@ -38,13 +52,17 @@ internal sealed class RoosterSettingsEditorViewModel : INotifyPropertyChanged
         RebuildState();
     }
 
-    public string Title => "Settings";
+    public string Title => UiText("ui.label.settings", "Settings");
     public IReadOnlyList<string> UpdateRateOptions => Enum.GetNames(typeof(UpdateRateMode));
+    public Func<string, string> UpdateRateFormat => UiChoice;
     public IReadOnlyList<string> HarvestTypeOptions => Enum.GetNames(typeof(HarvestType));
+    public Func<string, string> HarvestTypeFormat => UiChoice;
     public IReadOnlyList<string> RequiredBuildingOptions => Enum.GetNames(typeof(RequiredBuilding));
+    public Func<string, string> RequiredBuildingFormat => UiChoice;
     public IReadOnlyList<string> RoosterTypeOptions => Enum.GetNames(typeof(RoosterType));
+    public Func<string, string> RoosterTypeFormat => UiChoice;
 
-    public string SummaryText => $"{SelectedRoosterName} rooster settings | Update: {SelectedUpdateRate} | Harvest: {SelectedHarvestType}";
+    public string SummaryText => UiText("ui.message.rooster-settings-update-harvest", "{{selectedRoosterName}} rooster settings | Update: {{selectedUpdateRate}} | Harvest: {{selectedHarvestType}}", ("selectedRoosterName", UiChoice(SelectedRoosterName)), ("selectedUpdateRate", UiChoice(SelectedUpdateRate)), ("selectedHarvestType", UiChoice(SelectedHarvestType)));
     public string CompatKeybindText => _draft.CompatKeybindText;
     public string ProduceKeybindText => _draft.ProduceKeybindText;
     public string CompatAvailabilityText => _compatAvailabilityText();
@@ -382,26 +400,26 @@ internal sealed class RoosterSettingsEditorViewModel : INotifyPropertyChanged
     {
         var issues = new List<string>();
         if (!TryParseInt(_draft.EggProbabilityText, 0, 100, out _))
-            issues.Add("Egg probability must be a whole number from 0 to 100.");
+            issues.Add(UiText("ui.label.egg-probability-must-be-a-whole-number-from-0-to-100", "Egg probability must be a whole number from 0 to 100."));
         if (!TryParseInt(_draft.LargeEggProbabilityText, 0, 100, out _))
-            issues.Add("Large egg probability must be a whole number from 0 to 100.");
+            issues.Add(UiText("ui.label.large-egg-probability-must-be-a-whole-number-from-0-to-100", "Large egg probability must be a whole number from 0 to 100."));
         if (!TryParseInt(_draft.FertilizedEggProbabilityText, 0, 100, out _))
-            issues.Add("Fertilized egg probability must be a whole number from 0 to 100.");
+            issues.Add(UiText("ui.label.fertilized-egg-probability-must-be-a-whole-number-from-0-to-100", "Fertilized egg probability must be a whole number from 0 to 100."));
         if (!TryParseInt(_draft.RoosterToChickenRatioText, 0, 100, out _))
-            issues.Add("Rooster to chicken ratio must be a whole number from 0 to 100.");
+            issues.Add(UiText("ui.label.rooster-to-chicken-ratio-must-be-a-whole-number-from-0-to-100", "Rooster to chicken ratio must be a whole number from 0 to 100."));
         if (!TryParseFloat(_draft.BoostByRoosterText, 0f, 10f, out _))
-            issues.Add("Boost by rooster must be a number from 0 to 10.");
+            issues.Add(UiText("ui.label.boost-by-rooster-must-be-a-number-from-0-to-10", "Boost by rooster must be a number from 0 to 10."));
         if (!TryParseInt(_draft.ChosenDailyLuckBonusText, 0, 100, out _))
-            issues.Add("Chosen daily luck bonus must be a whole number from 0 to 100.");
+            issues.Add(UiText("ui.label.chosen-daily-luck-bonus-must-be-a-whole-number-from-0-to-100", "Chosen daily luck bonus must be a whole number from 0 to 100."));
 
         foreach (var rooster in _draft.Roosters.Values)
         {
             if (!TryParseInt(rooster.PriceText, 0, 50000, out _))
-                issues.Add($"{rooster.Type} price must be a whole number from 0 to 50000.");
+                issues.Add(UiText("ui.message.price-must-be-a-whole-number-from-0-to-50000", "{{type}} price must be a whole number from 0 to 50000.", ("type", rooster.Type)));
             if (!TryParseInt(rooster.MatureDaysText, 0, 60, out _))
-                issues.Add($"{rooster.Type} mature days must be a whole number from 0 to 60.");
+                issues.Add(UiText("ui.message.mature-days-must-be-a-whole-number-from-0-to-60", "{{type}} mature days must be a whole number from 0 to 60.", ("type", rooster.Type)));
             if (!TryParseInt(rooster.ProduceDaysText, 1, 14, out _))
-                issues.Add($"{rooster.Type} produce days must be a whole number from 1 to 14.");
+                issues.Add(UiText("ui.message.produce-days-must-be-a-whole-number-from-1-to-14", "{{type}} produce days must be a whole number from 1 to 14.", ("type", rooster.Type)));
         }
 
         return string.Join("\n", issues.Distinct(StringComparer.Ordinal));
@@ -425,7 +443,7 @@ internal sealed class RoosterSettingsEditorViewModel : INotifyPropertyChanged
 
     private static bool TryParseFloat(string raw, float min, float max, out float value)
     {
-        if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+        if (!UiTryFloat(raw, out value))
             return false;
         return value >= min && value <= max;
     }
@@ -458,12 +476,12 @@ internal sealed class RoosterSettingsDraft
             HarvestType = config.General.HarvestType,
             EnableEggProbability = config.General.EnableEggProbability,
             EnableLargeEggProbability = config.General.EnableLargeEggProbability,
-            EggProbabilityText = config.General.EggProbability.ToString(CultureInfo.InvariantCulture),
-            LargeEggProbabilityText = config.General.LargeEggProbability.ToString(CultureInfo.InvariantCulture),
-            FertilizedEggProbabilityText = config.General.FertilizedEggProbability.ToString(CultureInfo.InvariantCulture),
-            RoosterToChickenRatioText = config.General.RoosterToChickenRatio.ToString(CultureInfo.InvariantCulture),
-            BoostByRoosterText = config.General.BoostByRooster.ToString(CultureInfo.InvariantCulture),
-            ChosenDailyLuckBonusText = config.General.ChosenPercentageDailyLuckBonus.ToString(CultureInfo.InvariantCulture),
+            EggProbabilityText = config.General.EggProbability.ToString(UiCulture),
+            LargeEggProbabilityText = config.General.LargeEggProbability.ToString(UiCulture),
+            FertilizedEggProbabilityText = config.General.FertilizedEggProbability.ToString(UiCulture),
+            RoosterToChickenRatioText = config.General.RoosterToChickenRatio.ToString(UiCulture),
+            BoostByRoosterText = config.General.BoostByRooster.ToString(UiCulture),
+            ChosenDailyLuckBonusText = config.General.ChosenPercentageDailyLuckBonus.ToString(UiCulture),
             CompatKeybindText = config.General.OpenCompatEditorKey.ToString(),
             ProduceKeybindText = config.General.OpenWhiteRoosterProduceEditorKey.ToString(),
         };
@@ -528,7 +546,7 @@ internal sealed class RoosterSettingsDraft
         config.General.LargeEggProbability = int.Parse(LargeEggProbabilityText, CultureInfo.InvariantCulture);
         config.General.FertilizedEggProbability = int.Parse(FertilizedEggProbabilityText, CultureInfo.InvariantCulture);
         config.General.RoosterToChickenRatio = int.Parse(RoosterToChickenRatioText, CultureInfo.InvariantCulture);
-        config.General.BoostByRooster = float.Parse(BoostByRoosterText, CultureInfo.InvariantCulture);
+        config.General.BoostByRooster = UiParseFloat(BoostByRoosterText);
         config.General.ChosenPercentageDailyLuckBonus = int.Parse(ChosenDailyLuckBonusText, CultureInfo.InvariantCulture);
 
         foreach (var (type, roosterDraft) in Roosters)
@@ -566,9 +584,9 @@ internal sealed class RoosterSettingsTypeDraft
             EnableRoosterHatching = rooster.EnableRoosterHatching,
             EditAllFemales = rooster.EditAllFemales,
             BypassBlueConditions = rooster.BypassBlueConditions,
-            PriceText = rooster.Price.ToString(CultureInfo.InvariantCulture),
-            MatureDaysText = rooster.MatureDays.ToString(CultureInfo.InvariantCulture),
-            ProduceDaysText = rooster.ProduceDays.ToString(CultureInfo.InvariantCulture),
+            PriceText = rooster.Price.ToString(UiCulture),
+            MatureDaysText = rooster.MatureDays.ToString(UiCulture),
+            ProduceDaysText = rooster.ProduceDays.ToString(UiCulture),
             BlueEggChoice = rooster.BlueEggChoice ?? string.Empty,
         };
 

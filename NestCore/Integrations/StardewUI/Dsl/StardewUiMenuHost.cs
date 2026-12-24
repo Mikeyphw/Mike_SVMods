@@ -1,135 +1,135 @@
-// FILE: NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHost.cs
-// Host for managing StardewUI menu controllers with lifecycle management.
-
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using StardewUI.Framework;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
 using StardewValley;
-using StardewValley.Menus;
 
 namespace Mikew.NestCore.Integrations.StardewUI.Dsl;
 
-/// <summary>
-/// Host for managing StardewUI menu controllers.
-/// </summary>
+/// <summary>Manages independently fenced menu slots for each local screen.</summary>
 public sealed class StardewUiMenuHost : IDisposable
 {
-    private readonly StardewUiHost _host;
-    private readonly Dictionary<string, StardewUiMenuHandle> _handles = new();
-    private bool _disposed;
-
-    /// <summary>
-    /// Creates a new menu host.
-    /// </summary>
-    /// <param name="host">Parent StardewUI host.</param>
-    /// <exception cref="ArgumentNullException">Thrown when host is null.</exception>
-    public StardewUiMenuHost(StardewUiHost host)
+    private sealed class Slot : IDisposable
     {
-        _host = host ?? throw new ArgumentNullException(nameof(host));
+        public readonly Dictionary<string, StardewUiMenuHandle> Handles = new(StringComparer.Ordinal);
+        public bool Opening, Clearing;
+        public long Generation;
+        public void Dispose()
+        {
+            if (Clearing) return;
+            Clearing = true;
+            Generation++;
+            var snapshot = Handles.Values.ToArray();
+            Handles.Clear();
+            try { foreach (var handle in snapshot) StardewUiCleanup.Run(handle.Dispose); }
+            finally { Clearing = false; }
+        }
+    }
+    private readonly StardewUiHost _host;
+    private readonly IGameLoopEvents _events;
+    private readonly ScreenUiSlots<Slot> _slots = new(() => new());
+    private bool _disposed, _clearing;
+
+    internal StardewUiMenuHost(StardewUiHost host, IGameLoopEvents events)
+    {
+        _host = host;
+        _events = events;
+        events.UpdateTicked += OnTick;
+        events.SaveLoaded += OnLoad;
+        events.ReturnedToTitle += OnTitle;
     }
 
-    /// <summary>
-    /// Opens a menu as the active menu.
-    /// </summary>
-    /// <param name="menuId">The menu ID (must be defined in the layout).</param>
-    /// <returns>The menu handle, or null if the menu ID is not found.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when menuId is null.</exception>
-    public StardewUiMenuHandle? OpenAsActiveMenu(string menuId)
+    public bool CanOpenAsActiveMenu(string menuId)
+        => !_disposed && !_clearing && !_slots.Current.Clearing && !_slots.Current.Opening &&
+            Admission(menuId) != StardewUiMenuAdmission.Refuse;
+
+    private StardewUiMenuAdmission Admission(string menuId)
+        => StardewUiMenuAdmissionPolicy.Decide(Context.IsWorldReady, Context.IsPlayerFree,
+            Game1.activeClickableMenu, Get(menuId)?.Menu);
+
+    public StardewUiMenuHandle? OpenAsActiveMenu(string menuId, object? request = null)
     {
         ArgumentNullException.ThrowIfNull(menuId);
+        if (_disposed) throw new ObjectDisposedException(nameof(StardewUiMenuHost));
+        var slot = _slots.Current;
+        if (_clearing || slot.Clearing || slot.Opening) return null;
+        var screen = Context.ScreenId;
+        var admission = Admission(menuId);
+        if (admission == StardewUiMenuAdmission.Reuse)
+            return Get(menuId);
+        if (admission != StardewUiMenuAdmission.OpenNew) return null;
 
-        if (_disposed)
-            throw new ObjectDisposedException(nameof(StardewUiMenuHost));
+        slot.Opening = true;
+        var generation = slot.Generation;
+        bool CanInstall() => !_disposed && !_clearing && !slot.Clearing &&
+            generation == slot.Generation && Context.ScreenId == screen &&
+            ReferenceEquals(_slots.Current, slot) && Admission(menuId) == StardewUiMenuAdmission.OpenNew;
+        try
+        {
+            if (slot.Handles.TryGetValue(menuId, out var existing)) existing.Dispose();
+            if (!CanInstall()) return null;
 
-        CloseActiveIfOwned();
+            var handle = _host.CreateManagedMenu(menuId, removed =>
+            {
+                if (slot.Handles.TryGetValue(menuId, out var current) && ReferenceEquals(current, removed))
+                    slot.Handles.Remove(menuId);
+            }, request);
+            if (handle is null) return null;
+            if (!CanInstall()) { handle.Dispose(); return null; }
 
-        if (_handles.TryGetValue(menuId, out var existing))
-            existing.Dispose();
-
-        // Create the controller from the host
-        var controller = _host.CreateMenuController(menuId);
-        if (controller is null)
-            return null;
-
-        var handle = new StardewUiMenuHandle(controller, disposedHandle => RemoveHandle(menuId, disposedHandle));
-        _handles[menuId] = handle;
-
-        // Set as active menu
-        Game1.activeClickableMenu = controller.Menu;
-
-        return handle;
+            slot.Handles.Add(menuId, handle);
+            try
+            {
+                Game1.activeClickableMenu = handle.Menu;
+                if (!handle.IsDisposed && ReferenceEquals(Game1.activeClickableMenu, handle.Menu)) return handle;
+                handle.Dispose();
+                return null;
+            }
+            catch { handle.Dispose(); throw; }
+        }
+        finally { slot.Opening = false; }
     }
 
-    /// <summary>
-    /// Closes the active menu if it was opened by this host.
-    /// </summary>
     public void CloseActiveIfOwned()
     {
-        if (_disposed)
-            return;
-
-        if (Game1.activeClickableMenu is null)
-            return;
-
-        // Check if the active menu is owned by any of our handles
-        foreach (var handle in _handles.Values)
-        {
-            if (handle.Menu == Game1.activeClickableMenu)
-            {
-                handle.Close();
-                Game1.activeClickableMenu = null;
-                handle.Dispose();
-                return;
-            }
-        }
+        if (_disposed || _clearing) return;
+        foreach (var handle in _slots.Current.Handles.Values.ToArray())
+            if (ReferenceEquals(handle.Menu, Game1.activeClickableMenu)) { handle.Close(); return; }
     }
 
-    /// <summary>
-    /// Gets a handle by ID, or null if not found.
-    /// </summary>
-    /// <param name="menuId">The menu ID.</param>
-    /// <returns>The handle, or null if not open.</returns>
     public StardewUiMenuHandle? Get(string menuId)
+        => !_disposed && !_clearing && _slots.Current.Handles.TryGetValue(menuId, out var handle) ? handle : null;
+    public bool IsOpen(string menuId) => Get(menuId) is not null;
+
+    public void DisposeCurrentScreen()
     {
-        _handles.TryGetValue(menuId, out var handle);
-        return handle;
+        if (!_disposed && !_clearing) _slots.Current.Dispose();
     }
 
-    /// <summary>
-    /// Checks if a menu is currently open.
-    /// </summary>
-    /// <param name="menuId">The menu ID.</param>
-    /// <returns>True if open.</returns>
-    public bool IsOpen(string menuId) => _handles.ContainsKey(menuId);
+    private void OnLoad(object? sender, SaveLoadedEventArgs e) => DisposeCurrentScreen();
+    private void OnTitle(object? sender, ReturnedToTitleEventArgs e) => DisposeCurrentScreen();
 
-    /// <summary>
-    /// Disposes all menu handles.
-    /// </summary>
+    private void OnTick(object? sender, UpdateTickedEventArgs e)
+    {
+        if (!_disposed && !_clearing) _slots.SweepInactive();
+    }
+
     public void DisposeAll()
     {
-        if (_disposed)
-            return;
-
-        foreach (var handle in _handles.Values.ToArray())
-        {
-            handle.Dispose();
-        }
+        if (_clearing) return;
+        _clearing = true;
+        try { _slots.ClearAll(); }
+        finally { _clearing = false; }
     }
 
-    private void RemoveHandle(string menuId, StardewUiMenuHandle handle)
-    {
-        if (_handles.TryGetValue(menuId, out var current) && ReferenceEquals(current, handle))
-            _handles.Remove(menuId);
-    }
-
-    /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed)
-            return;
-
+        if (_disposed) return;
         _disposed = true;
+        _events.SaveLoaded -= OnLoad;
+        _events.ReturnedToTitle -= OnTitle;
+        _events.UpdateTicked -= OnTick;
         DisposeAll();
     }
 }

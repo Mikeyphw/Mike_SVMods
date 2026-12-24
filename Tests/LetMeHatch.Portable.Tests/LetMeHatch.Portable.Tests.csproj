@@ -1,0 +1,106 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.10.0" />
+    <PackageReference Include="xunit" Version="2.8.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../NestCore/Helpers/UI/RelayCommand.cs" Link="NestCore/Helpers/UI/RelayCommand.cs" />
+    <Compile Include="../../NestCore/Helpers/UI/UiDispatchSession.cs" Link="NestCore/Helpers/UI/UiDispatchSession.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/ScreenUiSlots.cs" Link="NestCore/Integrations/StardewUI/Dsl/ScreenUiSlots.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/ScreenHudDrawable.cs" Link="NestCore/Integrations/StardewUI/Dsl/ScreenHudDrawable.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiLaunch.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiLaunch.cs" />
+    <Compile Include="../../NestCore/Helpers/Content/AssetPathPolicy.cs" Link="NestCore/Helpers/Content/AssetPathPolicy.cs" />
+    <Compile Include="../../NestCore/Helpers/Content/ModAssetRegistry.cs" Link="NestCore/Helpers/Content/ModAssetRegistry.cs" />
+    <Compile Include="../../NestCore/Helpers/Content/SpriteRegionPolicy.cs" Link="NestCore/Helpers/Content/SpriteRegionPolicy.cs" />
+    <Compile Include="../../tools/B32AssemblyAudit/AssemblyInventory.cs" Link="tools/B32AssemblyAudit/AssemblyInventory.cs" />
+    <Compile Include="AssemblyInventoryTests.cs" Link="Tests/LetMeHatch.Portable.Tests/AssemblyInventoryTests.cs" />
+    <Compile Include="AssetRegistryTests.cs" Link="Tests/LetMeHatch.Portable.Tests/AssetRegistryTests.cs" />
+    <Compile Include="../../LetMeHatch/Enums.cs" Link="LetMeHatch/Enums.cs" />
+    <Compile Include="../../LetMeHatch/Core/Breeding/BreedingPlan.cs" Link="LetMeHatch/Core/Breeding/BreedingPlan.cs" />
+    <Compile Include="../../LetMeHatch/Core/Breeding/BreedingPlanValidator.cs" Link="LetMeHatch/Core/Breeding/BreedingPlanValidator.cs" />
+    <Compile Include="../../LetMeHatch/Core/Breeding/CoopBreedingIndex.cs" Link="LetMeHatch/Core/Breeding/CoopBreedingIndex.cs" />
+    <Compile Include="../../LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpDtos.cs" Link="LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpDtos.cs" />
+    <Compile Include="../../LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpJson.cs" Link="LetMeHatch/Core/Breeding/Diagnostics/BreedingDumpJson.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/MaleCloneTexturePolicy.cs" Link="LetMeHatch/Core/Cloning/MaleCloneTexturePolicy.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/CloneTextureResolver.cs" Link="LetMeHatch/Core/Cloning/CloneTextureResolver.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/IntegrationPackMaterializer.cs" Link="LetMeHatch/Core/Cloning/IntegrationPackMaterializer.cs" />
+    <Compile Include="MaleCloneTexturePolicyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/MaleCloneTexturePolicyTests.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/CloneObjectTexturePolicy.cs" Link="LetMeHatch/Core/Cloning/CloneObjectTexturePolicy.cs" />
+    <Compile Include="../../NestCore/Helpers/Content/AssetNameIdentity.cs" Link="NestCore/Helpers/Content/AssetNameIdentity.cs" />
+    <Compile Include="AssetDependencyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/AssetDependencyTests.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/CloneTextureInvalidationTracker.cs" Link="LetMeHatch/Core/Cloning/CloneTextureInvalidationTracker.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/CloneObjectTexturePolicyTests.cs" Link="Tests/LetMeHatch.Tests/CloneObjectTexturePolicyTests.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/CloneIdParts.cs" Link="LetMeHatch/Core/Cloning/CloneIdParts.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/CloneIdService.cs" Link="LetMeHatch/Core/Cloning/CloneIdService.cs" />
+    <Compile Include="../../LetMeHatch/Application/UseCases/CloneIdUseCase.cs" Link="LetMeHatch/Application/UseCases/CloneIdUseCase.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/ClonePlan.cs" Link="LetMeHatch/Core/ClonePipeline/ClonePlan.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/ClonePlanBuildRequest.cs" Link="LetMeHatch/Core/ClonePipeline/ClonePlanBuildRequest.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/ClonePlanBuilder.cs" Link="LetMeHatch/Core/ClonePipeline/ClonePlanBuilder.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/CloneSpec.cs" Link="LetMeHatch/Core/ClonePipeline/CloneSpec.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/FarmAnimalProduceLists.cs" Link="LetMeHatch/Core/ClonePipeline/FarmAnimalProduceLists.cs" />
+    <Compile Include="../../LetMeHatch/Core/ClonePipeline/IClonePlanBuilder.cs" Link="LetMeHatch/Core/ClonePipeline/IClonePlanBuilder.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/BreedingPlanValidatorTests.cs" Link="Tests/LetMeHatch.Tests/BreedingPlanValidatorTests.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/CoopBreedingIndexTests.cs" Link="Tests/LetMeHatch.Tests/CoopBreedingIndexTests.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/BreedingDumpDtosTests.cs" Link="Tests/LetMeHatch.Tests/BreedingDumpDtosTests.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/CloneIdServiceTests.cs" Link="Tests/LetMeHatch.Tests/CloneIdServiceTests.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs" Link="Tests/LetMeHatch.Tests/CloneIdUseCaseTests.cs" />
+    <Compile Include="../../Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs" Link="Tests/LetMeHatch.Core.Tests/ClonePlanBuilderTests.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmFieldIds.cs" Link="NestCore/Integrations/Gmcm/GmcmFieldIds.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmDynamicIds.cs" Link="NestCore/Integrations/Gmcm/GmcmDynamicIds.cs" />
+    <Compile Include="../../NestCore/Helpers/Timing/NextTickQueue.cs" Link="NestCore/Helpers/Timing/NextTickQueue.cs" />
+    <Compile Include="../../Tests/NestCore.Tests/GmcmFieldIdsTests.cs" Link="Tests/NestCore.Tests/GmcmFieldIdsTests.cs" />
+    <Compile Include="../../Tests/NestCore.Tests/NextTickQueueTests.cs" Link="Tests/NestCore.Tests/NextTickQueueTests.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmActionGesture.cs" Link="NestCore/Integrations/Gmcm/GmcmActionGesture.cs" />
+    <Compile Include="../../Tests/NestCore.Tests/GmcmActionGestureTests.cs" Link="Tests/NestCore.Tests/GmcmActionGestureTests.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiHost.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiHost.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiHudHost.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiHudHost.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiHudHandle.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiHudHandle.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHost.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHost.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHandle.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHandle.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiMenuBuilder.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiMenuBuilder.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiHudBuilder.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiHudBuilder.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiLayout.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiLayout.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiCleanup.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiCleanup.cs" />
+    <Compile Include="StardewUiLifecycleDoubles.cs" Link="Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleDoubles.cs" />
+    <Compile Include="StardewUiLifecycleTests.cs" Link="Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleTests.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/TextureOwnership.cs" Link="LetMeHatch/Core/Cloning/TextureOwnership.cs" />
+    <Compile Include="TextureOwnershipTests.cs" Link="Tests/LetMeHatch.Portable.Tests/TextureOwnershipTests.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Dsl/StardewUiMenuAdmission.cs" Link="NestCore/Integrations/StardewUI/Dsl/StardewUiMenuAdmission.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmRegistration.cs" Link="NestCore/Integrations/Gmcm/GmcmRegistration.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/AssetRegistrationLedger.cs" Link="NestCore/Integrations/StardewUI/AssetRegistrationLedger.cs" />
+    <Compile Include="SafeRebuildTests.cs" Link="Tests/LetMeHatch.Portable.Tests/SafeRebuildTests.cs" />
+    <Compile Include="../../NestCore/Integrations/Compatibility/OptionalApiDiscovery.cs" Link="NestCore/Integrations/Compatibility/OptionalApiDiscovery.cs" />
+    <Compile Include="../../NestCore/Framework/GmcmCapabilities.cs" Link="NestCore/Framework/GmcmCapabilities.cs" />
+    <Compile Include="../../NestCore/Framework/GmcmApiBindings.cs" Link="NestCore/Framework/GmcmApiBindings.cs" />
+    <Compile Include="../../NestCore/Framework/GmcmOptionsCapabilities.cs" Link="NestCore/Framework/GmcmOptionsCapabilities.cs" />
+    <Compile Include="../../NestCore/Framework/GmcmOptionsBindings.cs" Link="NestCore/Framework/GmcmOptionsBindings.cs" />
+    <Compile Include="../../NestCore/Framework/IGenericModConfigMenuApi.cs" Link="NestCore/Framework/IGenericModConfigMenuApi.cs" />
+    <Compile Include="../../NestCore/Framework/IGmcmGamepadActionApi.cs" Link="NestCore/Framework/IGmcmGamepadActionApi.cs" />
+    <Compile Include="../../NestCore/Framework/IGMCMOptionsAPI.cs" Link="NestCore/Framework/IGMCMOptionsAPI.cs" />
+    <Compile Include="../../NestCore/Integrations/StardewUI/Framework/IViewEngine.cs" Link="NestCore/Integrations/StardewUI/Framework/IViewEngine.cs" />
+    <Compile Include="OptionalApiTests.cs" Link="Tests/LetMeHatch.Portable.Tests/OptionalApiTests.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/NativeGmcmFallback.cs" Link="NestCore/Integrations/Gmcm/NativeGmcmFallback.cs" />
+    <Compile Include="NativeGmcmFallbackTests.cs" Link="Tests/LetMeHatch.Portable.Tests/NativeGmcmFallbackTests.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmImageChoiceSession.cs" Link="NestCore/Integrations/Gmcm/GmcmImageChoiceSession.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmWidgetOptions.cs" Link="NestCore/Integrations/Gmcm/GmcmWidgetOptions.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmParagraphText.cs" Link="NestCore/Integrations/Gmcm/GmcmParagraphText.cs" />
+    <Compile Include="../../NestCore/Integrations/Gmcm/GmcmLiveParagraph.cs" Link="NestCore/Integrations/Gmcm/GmcmLiveParagraph.cs" />
+    <Compile Include="../../LetMeHatch/Core/Cloning/ClonePixelPolicy.cs" Link="LetMeHatch/Core/Cloning/ClonePixelPolicy.cs" />
+    <Compile Include="../../LetMeHatch/Infrastructure/Content/Loaders/CloneObjectSpriteSource.cs" Link="LetMeHatch/Infrastructure/Content/Loaders/CloneObjectSpriteSource.cs" />
+    <Compile Include="CloneSpriteParityTests.cs" Link="Tests/LetMeHatch.Portable.Tests/CloneSpriteParityTests.cs" />
+    <Compile Include="GmcmWidgetSafetyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/GmcmWidgetSafetyTests.cs" />
+    <Compile Include="../../NestCore/Helpers/I18TranslationHelper.cs" Link="NestCore/Helpers/I18TranslationHelper.cs" />
+    <Compile Include="../../NestCore/Helpers/Logging/ILog.cs" Link="NestCore/Helpers/Logging/ILog.cs" />
+    <Compile Include="../../NestCore/Helpers/Localization/EditorLocalization.cs" Link="NestCore/Helpers/Localization/EditorLocalization.cs" />
+    <Compile Include="../../NestCore/Helpers/Localization/DisplayTextPolicy.cs" Link="NestCore/Helpers/Localization/DisplayTextPolicy.cs" />
+    <Compile Include="GameplayTextPolicyTests.cs" Link="Tests/LetMeHatch.Portable.Tests/GameplayTextPolicyTests.cs" />
+    <Compile Include="TranslationServiceTests.cs" Link="Tests/LetMeHatch.Portable.Tests/TranslationServiceTests.cs" />
+  </ItemGroup>
+</Project>

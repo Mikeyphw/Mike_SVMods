@@ -1,11 +1,14 @@
+using Mikew.NestCore.Helpers.Localization;
 using System;
 using EggsInWild.Infrastructure.Config;
 using EggsInWild.Infrastructure.Integrations.StardewUi;
 using EggsInWild.Infrastructure.Integrations.StardewUi.WildAnimals;
 using Mikew.NestCore.Framework;
+using Mikew.NestCore.Integrations.Gmcm;
 using Mikew.NestCore.Integrations.StardewUI;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
 using StardewModdingAPI;
+using StardewValley;
 
 namespace EggsInWild;
 
@@ -16,9 +19,6 @@ public sealed partial class ModEntry
 
     private StardewUiHost? _wildAnimalsStardewUiHost;
     private StardewUiMenuHost? _wildAnimalsMenuHost;
-    private WildAnimalsEditorViewModel? _currentWildAnimalsEditorViewModel;
-    private EggsInWildEditorHubViewModel? _currentEditorsHubViewModel;
-    private string _pendingEditorsHubTab = WildAnimalsTabKey;
     private bool _wildAnimalsLayoutReady;
 
     private void InitializeWildAnimalsStardewUi()
@@ -45,28 +45,23 @@ public sealed partial class ModEntry
                     menu =>
                     {
                         menu.View("editorHub/editor");
-                        menu.Context(() =>
+                        menu.Context(_ =>
                         {
-                            _currentWildAnimalsEditorViewModel = new WildAnimalsEditorViewModel(
+                            var wildAnimals = new WildAnimalsEditorViewModel(
                                 new WildAnimalsEditorService(Helper, Monitor, () => _config.Get()),
                                 () => _config.Get(),
                                 SaveWildAnimalsDraft);
-                            _currentEditorsHubViewModel = new EggsInWildEditorHubViewModel(
-                                _currentWildAnimalsEditorViewModel,
-                                _pendingEditorsHubTab);
-                            return _currentEditorsHubViewModel;
+                            return new EggsInWildEditorHubViewModel(wildAnimals, WildAnimalsTabKey);
                         });
-                        menu.ConfigureController(controller =>
+                        menu.OwnResources((launch, context) => context is EggsInWildEditorHubViewModel hub
+                            ? new EditorLocaleWatch(Helper.Events.GameLoop, launch.Session, () => Helper.Translation.Locale, hub.RefreshEditorLocale) : null);
+                        menu.ConfigureController((controller, context) =>
                         {
                             controller.DimmingAmount = 0.45f;
                             controller.CloseOnOutsideClick = true;
                             controller.EnableCloseButton();
-                            controller.CanClose = () => _currentEditorsHubViewModel?.CanCloseMenu() ?? true;
-                        });
-                        menu.OnClosed(() =>
-                        {
-                            _currentEditorsHubViewModel = null;
-                            _currentWildAnimalsEditorViewModel = null;
+                            controller.SetGutters(8, 8);
+                            controller.CanClose = () => (context as EggsInWildEditorHubViewModel)?.CanCloseMenu() ?? true;
                         });
                     });
             },
@@ -79,17 +74,34 @@ public sealed partial class ModEntry
 
     private void OpenWildAnimalsEditor()
     {
+        if (!Context.IsWorldReady || _config is null)
+            return;
+
+        // Never initialize/reconfigure a view or change its requested tab while another menu owns input.
+        if (_wildAnimalsMenuHost?.Get(EditorsHubMenuId) is { } current && ReferenceEquals(current.Menu, Game1.activeClickableMenu))
+            return;
+        if (!GmcmEditorLaunchPolicy.CanLaunchStandalone())
+        {
+            Monitor.Log(GmcmEditorLaunchPolicy.Instruction, LogLevel.Warn);
+            return;
+        }
+
         if (_wildAnimalsStardewUiHost is null || !_wildAnimalsLayoutReady)
         {
             Monitor.Log("StardewUI isn't installed; WildAnimals editor unavailable.", LogLevel.Warn);
             return;
         }
 
-        _pendingEditorsHubTab = WildAnimalsTabKey;
         _wildAnimalsMenuHost ??= _wildAnimalsStardewUiHost.CreateMenuHost();
-        var handle = _wildAnimalsMenuHost.OpenAsActiveMenu(EditorsHubMenuId);
-        if (handle is null)
-            Monitor.Log("Failed to open the WildAnimals StardewUI editor.", LogLevel.Error);
+        try
+        {
+            if (_wildAnimalsMenuHost.OpenAsActiveMenu(EditorsHubMenuId) is null)
+                Monitor.Log("Failed to open the WildAnimals StardewUI editor.", LogLevel.Error);
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log($"Failed to open the WildAnimals StardewUI editor: {ex}", LogLevel.Error);
+        }
     }
 
     private void OpenAnimalProgressionEditor()
@@ -99,9 +111,7 @@ public sealed partial class ModEntry
 
     private void DisposeWildAnimalsEditor()
     {
-        _wildAnimalsMenuHost?.DisposeAll();
-        _wildAnimalsMenuHost?.Dispose();
-        _wildAnimalsMenuHost = null;
+        _wildAnimalsMenuHost?.DisposeCurrentScreen();
     }
 
     private void SaveWildAnimalsDraft(ModConfig cfg, WildAnimalDraft draft, WildAnimalProgressionOverride? progression)

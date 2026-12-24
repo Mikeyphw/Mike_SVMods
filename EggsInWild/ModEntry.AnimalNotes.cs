@@ -28,7 +28,7 @@ public sealed partial class ModEntry
 
         var saveData = new SmapiSaveDataStore(Helper, Monitor);
         var game = new GameStateReader();
-        var i18n = new I18TranslationHelper(Helper);
+        var i18n = new I18TranslationHelper(Helper, Monitor);
         var mail = new GameMailService();
         var quests = new GameQuestService();
         var placer = new GameObjectPlacer();

@@ -52,7 +52,7 @@ namespace Mikew.NestCore.Helpers.Content
             if (editor == null)
                 throw new ArgumentNullException(nameof(editor));
 
-            _invalidationTargets.Add(editor.AssetName);
+            _invalidationTargets.Add(AssetNameIdentity.Normalize(editor.AssetName));
             _coordinator.RegisterEditor(editor, order, shouldApply);
         }
 
@@ -69,7 +69,7 @@ namespace Mikew.NestCore.Helpers.Content
             if (string.IsNullOrWhiteSpace(assetName))
                 return;
 
-            _invalidationTargets.Add(assetName);
+            _invalidationTargets.Add(AssetNameIdentity.Normalize(assetName));
         }
 
         public void Attach()
@@ -91,6 +91,8 @@ namespace Mikew.NestCore.Helpers.Content
             foreach (var assetName in _invalidationTargets)
                 _invalidation.Request(assetName);
         }
+
+        public void ResetPendingInvalidations() => _invalidation.ResetPending();
 
         public void Dispose()
         {

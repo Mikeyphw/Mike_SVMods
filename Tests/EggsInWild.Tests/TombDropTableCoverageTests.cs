@@ -49,9 +49,9 @@ public sealed class TombDropTableCoverageTests
         for (var i = 0; i < 20 && current is not null; i++)
         {
             // If tests are run from repo root or a build output folder, handle both shapes:
-            // - <root>/EggsInWild/refactor/assets/...
+            // - <root>/EggsInWild/assets/...
             // - <root>/assets/... (if copied)
-            var candidateA = Path.Combine(current.FullName, "EggsInWild", "refactor", "assets", "DesertTomb", "MonsterDefinitions.json");
+            var candidateA = Path.Combine(current.FullName, "EggsInWild", "assets", "DesertTomb", "MonsterDefinitions.json");
             var candidateB = Path.Combine(current.FullName, "assets", "DesertTomb", "MonsterDefinitions.json");
 
             var defsPath = File.Exists(candidateA) ? candidateA : (File.Exists(candidateB) ? candidateB : null);
@@ -69,7 +69,7 @@ public sealed class TombDropTableCoverageTests
         }
 
         throw new DirectoryNotFoundException(
-            "Could not locate DesertTomb assets. Expected 'EggsInWild/refactor/assets/DesertTomb/MonsterDefinitions.json' somewhere above the test output directory."
+            "Could not locate DesertTomb assets. Expected 'EggsInWild/assets/DesertTomb/MonsterDefinitions.json' somewhere above the test output directory."
         );
     }
 

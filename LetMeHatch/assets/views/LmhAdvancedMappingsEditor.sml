@@ -34,7 +34,7 @@ Contract:
         <lane layout="stretch stretch">
             <scrollable layout="340px stretch" peeking="48">
                 <lane orientation="vertical">
-                    <label text="Mapping groups" />
+                    <label text={#ui.label.mapping-groups} />
                     <lane *repeat={:MappingGroups} orientation="vertical">
                         <button layout="stretch content"
                                 text={:ButtonText}
@@ -46,17 +46,17 @@ Contract:
 
             <scrollable layout="stretch stretch" peeking="48">
                 <lane orientation="vertical">
-                    <label text="Selected group" />
+                    <label text={#ui.label.selected-group} />
                     <label text={SelectedGroup} />
                     <lane *if={HasSelectedMapping} orientation="vertical">
-                        <label text="Selected mapping" />
+                        <label text={#ui.label.selected-mapping} />
                         <label text={SelectedMapping} />
                         <label text={ComparisonText} />
-                        <label text="Normal item id" />
+                        <label text={#ui.label.normal-item-id} />
                         <textinput layout="260px 54px" text={<>NormalItemText} />
-                        <label text="Large item id" />
+                        <label text={#ui.label.large-item-id} />
                         <textinput layout="260px 54px" text={<>LargeItemText} />
-                        <button text="Reset mapping" click=|ResetMapping()| />
+                        <button text={#ui.label.reset-mapping} click=|ResetMapping()| />
                     </lane>
                     <lane *repeat={:MappingGroups} orientation="vertical">
                         <button layout="stretch content"
@@ -69,9 +69,9 @@ Contract:
         </lane>
 
         <lane layout="stretch content">
-            <button text="Save" click=|Save()| />
-            <button text="Discard" click=|Discard()| />
-            <button text="Reload" click=|Reload()| />
+            <button text={#ui.label.save} click=|Save()| />
+            <button text={#ui.label.discard} click=|Discard()| />
+            <button text={#ui.label.reload} click=|Reload()| />
         </lane>
     </lane>
 </frame>

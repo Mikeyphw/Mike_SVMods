@@ -1,12 +1,18 @@
+using Mikew.NestCore.Helpers.Content;
+using static LetMeHatch.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using LetMeHatch.GameAssetManagement;
+using LetMeHatch.Core.Cloning;
 using LetMeHatch.Helpers;
+using LetMeHatch.Infrastructure.Content.Loaders;
+using static LetMeHatch.EnumsAndStrings.Enums;
 using LetMeHatch.Integrations.StardewUi;
 using LetMeHatch.Integrations.StardewUi.Advanced;
 using LetMeHatch.Integrations.StardewUi.Breeding;
 using LetMeHatch.Integrations.StardewUi.Colors;
 using LetMeHatch.Models;
+using Mikew.NestCore.Integrations.Gmcm;
 using Mikew.NestCore.Integrations.StardewUI;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
 using Microsoft.Xna.Framework;
@@ -24,9 +30,8 @@ public sealed partial class LmhCoordinator
     private const string EditorHubViewFile = "LmhEditorHub";
 
     private StardewUiHost? _stardewUiHost;
-    private StardewUI.Framework.IMenuController? _editorHubController;
+    private StardewUiMenuHost? _editorHubMenuHost;
     private bool _stardewUiLayoutReady;
-    private LmhEditorHubTab _requestedHubTab = LmhEditorHubTab.Breeding;
 
     public void OnButtonPressed(object? sender, ButtonPressedEventArgs e)
     {
@@ -73,16 +78,15 @@ public sealed partial class LmhCoordinator
                     menu =>
                     {
                         menu.View(EditorHubViewFile);
-                        menu.Context(CreateEditorHubViewModel);
-                        menu.ConfigureController(controller =>
+                        menu.Context(launch => CreateEditorHubViewModel(launch.Request is LmhEditorHubTab tab ? tab : LmhEditorHubTab.Breeding));
+                        menu.OwnResources((launch, context) => (context as LmhEditorHubViewModel)?.AttachPreviewRefresh(_core.Helper.Events.GameLoop, launch.Session, () => _textureRefresh.Revision, () => _core.Helper.Translation.Locale));
+                        menu.ConfigureController((controller, context) =>
                         {
                             controller.DimmingAmount = 0.45f;
                             controller.CloseOnOutsideClick = true;
                             controller.EnableCloseButton();
-                        });
-                        menu.OnClosed(() =>
-                        {
-                            _editorHubController = null;
+                            controller.SetGutters(8, 8);
+                            controller.CanClose = () => (context as LmhEditorHubViewModel)?.CanCloseMenu() ?? true;
                         });
                     });
             },
@@ -106,18 +110,18 @@ public sealed partial class LmhCoordinator
 
     public string GetBreedingEditorAvailabilityText()
         => HasStardewUiAvailable()
-            ? "StardewUI editor hub is available and can open the Breeding tab."
-            : "StardewUI editor hub requires StardewUI.";
+            ? UiText("ui.message.editor-available", "StardewUI editor hub is available and can open the {{tab}} tab.", ("tab", UiText("ui.label.breeding", "Breeding")))
+            : UiText("ui.label.editor-unavailable", "StardewUI editor hub requires StardewUI.");
 
     public string GetColorsEditorAvailabilityText()
         => HasStardewUiAvailable()
-            ? "StardewUI editor hub is available and can open the Colors tab."
-            : "StardewUI editor hub requires StardewUI.";
+            ? UiText("ui.message.editor-available", "StardewUI editor hub is available and can open the {{tab}} tab.", ("tab", UiText("ui.label.colors", "Colors")))
+            : UiText("ui.label.editor-unavailable", "StardewUI editor hub requires StardewUI.");
 
     public string GetAdvancedMappingsEditorAvailabilityText()
         => HasStardewUiAvailable()
-            ? "StardewUI editor hub is available and can open the Mappings tab."
-            : "StardewUI editor hub requires StardewUI.";
+            ? UiText("ui.message.editor-available", "StardewUI editor hub is available and can open the {{tab}} tab.", ("tab", UiText("ui.label.mappings", "Mappings")))
+            : UiText("ui.label.editor-unavailable", "StardewUI editor hub requires StardewUI.");
 
     public void OpenBreedingEditor()
         => OpenEditorHub(LmhEditorHubTab.Breeding);
@@ -130,8 +134,17 @@ public sealed partial class LmhCoordinator
 
     private void OpenEditorHub(LmhEditorHubTab tab)
     {
-        if (!Context.IsWorldReady)
+        if (!Context.IsWorldReady || ModEntry.CurrentAssetManager is null)
             return;
+
+        // Never initialize/reconfigure a view or change its requested tab while another menu owns input.
+        if (_editorHubMenuHost?.Get(EditorHubMenuId) is { } current && ReferenceEquals(current.Menu, Game1.activeClickableMenu))
+            return;
+        if (!GmcmEditorLaunchPolicy.CanLaunchStandalone())
+        {
+            _log.Log(GmcmEditorLaunchPolicy.Instruction, LogLevel.Warn);
+            return;
+        }
 
         _stardewUiHost ??= StardewUiHost.TryCreate(_core.Helper, _core.Manifest);
         if (_stardewUiHost is null)
@@ -143,22 +156,24 @@ public sealed partial class LmhCoordinator
         if (!_stardewUiLayoutReady)
             RebuildStardewUiLayout();
 
-        _requestedHubTab = tab;
-        if (_editorHubController is not null)
-            return;
-
-        var controller = _stardewUiHost.CreateMenuController(EditorHubMenuId);
-        if (controller is null)
+        _editorHubMenuHost ??= _stardewUiHost.CreateMenuHost();
+        try
         {
-            _log.Log("Failed to open LetMeHatch StardewUI editor hub.", LogLevel.Error);
-            return;
+            if (_editorHubMenuHost.OpenAsActiveMenu(EditorHubMenuId, tab) is null)
+                _log.Log("Failed to open LetMeHatch StardewUI editor hub.", LogLevel.Error);
         }
-
-        _editorHubController = controller;
-        Game1.activeClickableMenu = controller.Menu;
+        catch (Exception ex)
+        {
+            _log.Log($"Failed to open LetMeHatch StardewUI editor hub: {ex}", LogLevel.Error);
+        }
     }
 
-    private LmhEditorHubViewModel CreateEditorHubViewModel()
+    internal void DisposeStardewUiEditor()
+    {
+        _editorHubMenuHost?.DisposeCurrentScreen();
+    }
+
+    private LmhEditorHubViewModel CreateEditorHubViewModel(LmhEditorHubTab tab)
         => new(
             new LmhBreedingEditorViewModel(
                 new LmhBreedingEditorService(),
@@ -170,8 +185,9 @@ public sealed partial class LmhCoordinator
                 new LmhColorsEditorService(),
                 LoadColorsCatalog,
                 SaveColorsDraft,
-                TryLoadEggPreviewSprite,
-                TryLoadEggTilePreviewSprite),
+                TryLoadBorrowedEggPreviewSprite,
+                TryLoadBorrowedEggPreviewSprite,
+                TryLoadDraftClonePreviewSprite),
             new LmhItemMappingsEditorViewModel(
                 new LmhItemMappingsEditorService(),
                 LoadItemMappingsCatalog,
@@ -188,7 +204,7 @@ public sealed partial class LmhCoordinator
             new LmhDebugEditorViewModel(
                 _config.Get,
                 SaveDebugDraft),
-            _requestedHubTab);
+            tab);
 
     private IReadOnlyList<LmhBreedingPackRecord> LoadBreedingPacksSnapshot()
     {
@@ -240,37 +256,79 @@ public sealed partial class LmhCoordinator
 
     private void SaveColorsDraft(LmhColorsEditorDraft draft)
     {
+        // Absent/default-all palettes are semantically equivalent. Only changed disabled
+        // groups require rebuilding object/animal metadata; RGB overrides use the targeted queue.
+        static HashSet<string> Disabled(IEnumerable<KeyValuePair<string, Dictionary<string, bool>>> map)
+            => new(map.SelectMany(entry => entry.Value.Where(group => !group.Value)
+                .Select(group => entry.Key + "\0" + group.Key)), StringComparer.OrdinalIgnoreCase);
+        var changedPalette = !Disabled(_config.Get().EggColors).SetEquals(Disabled(draft.PaletteSelections));
         _config.Update(cfg => new LmhColorsEditorService().ApplyDraft(cfg, draft), save: true);
-        InvalidateAllContent();
-        InvalidateGameContentCache();
+        if (changedPalette)
+        {
+            InvalidateAllContent();
+            InvalidateGameContentCache();
+        }
     }
 
-    private Tuple<Texture2D, Rectangle>? TryLoadEggPreviewSprite(string eggId, Color color)
+    private readonly BorrowedPreviewPolicy.DiagnosticThrottle _missingEggPreview = new(TimeSpan.FromSeconds(30));
+    private readonly BorrowedPreviewPolicy.DiagnosticThrottle _invalidEggPreview = new(TimeSpan.FromSeconds(30));
+    private readonly BorrowedPreviewPolicy.DiagnosticThrottle _failedEggPreview = new(TimeSpan.FromSeconds(30));
+
+    // Browsing uses borrowed committed object data; detail clones render the original with draft inputs.
+    private Tuple<Texture2D, Rectangle>? TryLoadBorrowedEggPreviewSprite(string eggId)
     {
         try
         {
-            var objects = _core.Helper.GameContent.Load<Dictionary<string, ObjectData>>(Mikew.NestCore.EnumsAndStrings.Strings.AssetNames.Objects);
-            if (!objects.TryGetValue(eggId, out var data))
+            if (Game1.objectData is null || !Game1.objectData.TryGetValue(eggId, out var data) || data is null)
+            {
+                if (_missingEggPreview.ShouldReport(DateTimeOffset.UtcNow))
+                    _log.Log($"Egg preview unavailable: '{eggId}' has no object data.", LogLevel.Trace);
                 return null;
-
-            var textureName = string.IsNullOrWhiteSpace(data.Texture) ? Mikew.NestCore.EnumsAndStrings.Strings.AssetNames.SpringObjects : data.Texture;
-            var texture = Game1.content.Load<Texture2D>(textureName);
-            var crop = new ItemTextureInfo(eggId, data.SpriteIndex, EnumsAndStrings.Enums.CloneItemType.Egg, textureName).GetCropRectangle(texture.Width);
-            var cropped = Colors.CropTexture(texture, crop);
-            var preview = color == Color.Transparent
-                ? Colors.CloneTexture(cropped)
-                : Colors.ColorImage(cropped, LmhColorsEditorService.FormatColor(color));
-            return Tuple.Create(preview, new Rectangle(0, 0, preview.Width, preview.Height));
+            }
+            _textureRefresh.TrackPreviewSources(CloneObjectTexturePolicy.TextureCandidates(data.Texture));
+            var source = CloneObjectSpriteSource.Resolve(data, clamp: false, message =>
+            {
+                if (_invalidEggPreview.ShouldReport(DateTimeOffset.UtcNow)) _log.Log(message, LogLevel.Trace);
+            });
+            return source is null ? null : Tuple.Create(source.Texture, source.Region);
         }
-        catch
+        catch (Exception ex)
         {
+            if (_failedEggPreview.ShouldReport(DateTimeOffset.UtcNow))
+                _log.Log($"Egg preview load failed for '{eggId}': {ex.Message}", LogLevel.Warn);
             return null;
         }
     }
 
-    private Tuple<Texture2D, Rectangle>? TryLoadEggTilePreviewSprite(string eggId)
-        => TryLoadEggPreviewSprite(eggId, Color.Transparent);
+    // The single reusable buffer belongs exclusively to the editor VM. Never update a borrowed atlas.
+    private (Tuple<Texture2D, Rectangle>? Sprite, Texture2D? Buffer, string Status) TryLoadDraftClonePreviewSprite(
+        string cloneId, Color draftOverride, Texture2D? buffer)
+    {
+        try
+        {
+            var dependencies = new HashSet<string>();
+            var inputs = DynamicCloneObjectTextureLoader.ResolveRenderInputs(cloneId, draftOverride, dependencies);
+            _textureRefresh.TrackPreviewSources(dependencies);
+            if (inputs is null) return (null, buffer, UiText("ui.label.clone-source-unavailable", "Clone source unavailable (transparent in game)."));
+            if (inputs.Mode == DynamicCloneTintMode.None)
+                return (Tuple.Create(inputs.Source.Texture, inputs.Source.Region), buffer, UiText("ui.label.clone-tint-disabled", "Clone preview: tint disabled"));
+            var pixels = inputs.Pixels();
+            if (buffer is { IsDisposed: false })
+                buffer.SetData(pixels);
+            else
+                buffer = CloneObjectSpriteSource.Upload(pixels);
+            return (Tuple.Create(buffer, new Rectangle(0, 0, 16, 16)), buffer,
+                UiText("ui.message.clone-preview", "Clone preview: {{mode}} — {{color}}", ("mode", UiChoice(inputs.Mode.ToString())), ("color", $"#{inputs.Tint.R:X2}{inputs.Tint.G:X2}{inputs.Tint.B:X2}")));
+        }
+        catch (Exception ex)
+        {
+            if (_failedEggPreview.ShouldReport(DateTimeOffset.UtcNow))
+                _log.Log($"Draft clone preview failed for '{cloneId}': {ex.Message}", LogLevel.Warn);
+            return (null, buffer, UiText("ui.label.clone-preview-unavailable", "Clone preview unavailable."));
+        }
+    }
 
+    // Borrowed game-content and ItemRegistry textures: callers must never dispose them.
     private Tuple<Texture2D, Rectangle>? TryLoadFarmAnimalPreviewSprite(string animalKey)
     {
         try
@@ -278,12 +336,15 @@ public sealed partial class LmhCoordinator
             if (!Game1.farmAnimalData.TryGetValue(animalKey, out var data))
                 return null;
 
-            if (string.IsNullOrWhiteSpace(data.Texture) || data.SpriteWidth <= 0 || data.SpriteHeight <= 0)
+            if (data.SpriteWidth <= 0 || data.SpriteHeight <= 0)
                 return null;
 
-            var texture = Game1.content.Load<Texture2D>(data.Texture);
+            var name = (string.IsNullOrWhiteSpace(data.Texture) ? $"Animals/{animalKey}" : data.Texture).Replace('\\', '/');
+            if (!CloneObjectTexturePolicy.IsValidTextureName(name)) return null;
+            _textureRefresh.TrackPreviewSources(new[] { name });
+            var texture = Game1.content.Load<Texture2D>(name);
             var rect = new Rectangle(0, 0, data.SpriteWidth, data.SpriteHeight);
-            return Tuple.Create(texture, rect);
+            return BorrowedSpritePreview.Create(texture, rect);
         }
         catch
         {
@@ -295,8 +356,13 @@ public sealed partial class LmhCoordinator
     {
         try
         {
-            var itemData = ItemRegistry.GetDataOrErrorItem(itemId);
-            return Tuple.Create(itemData.GetTexture(), itemData.GetSourceRect());
+            if (Game1.objectData is not null && Game1.objectData.TryGetValue(itemId.StartsWith("(O)", StringComparison.Ordinal) ? itemId[3..] : itemId, out var obj) && obj is not null)
+                _textureRefresh.TrackPreviewSources(CloneObjectTexturePolicy.TextureCandidates(obj.Texture));
+            var itemData = ItemRegistry.GetData(itemId);
+            if (itemData is null) return null;
+            var texture = itemData.GetTexture();
+            var rect = itemData.GetSourceRect();
+            return BorrowedSpritePreview.Create(texture, rect);
         }
         catch
         {

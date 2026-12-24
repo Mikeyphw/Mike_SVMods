@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Mikew.NestCore.Helpers.Localization;
 using System.Linq;
 using StardewValley;
 using StardewValley.GameData.FarmAnimals;
@@ -68,17 +69,14 @@ public sealed class ObjectsEditor : AssetEditorBase<ContentContext>
         var displayName = T(
             context,
             "object.wildEgg.displayName",
-            "{0} {1}{2}{3}",
-            region,
-            largePrefix,
-            magicPrefix,
-            baseName).Trim();
+            "{{region}} {{largePrefix}}{{magicPrefix}}{{baseName}}",
+            new { region, largePrefix, magicPrefix, baseName }).Trim();
 
         var description = T(
             context,
             "object.wildEgg.description",
-            "A mysterious wild egg found in the {0}.",
-            region);
+            "A mysterious wild egg found in the {{region}}.",
+            new { region });
 
         var eggTypeName = EggTypeNameForContextTag(def.Kind);
         var colorTag = def.Kind.IsMagic() ? "color_purple" : "color_white";
@@ -167,9 +165,8 @@ public sealed class ObjectsEditor : AssetEditorBase<ContentContext>
             DisplayName = T(
                 context,
                 "object.JunimoNote.displayName",
-                "{0}: {1}",
-                T(context, "object.JunimoNote.name", "Leafwhisper Note"),
-                ResolveFarmAnimalDisplayName(animalKey)),
+                "{{note}}: {{animal}}",
+                new { note = T(context, "object.JunimoNote.name", "Leafwhisper Note"), animal = context.AnimalDisplayName(animalKey) }),
             Description = T(context, "object.JunimoNote.description", "A worn parchment, penned by the Junimos."),
             Type = "Basic",
             Category = 0,
@@ -236,7 +233,10 @@ public sealed class ObjectsEditor : AssetEditorBase<ContentContext>
     {
         var normalized = string.IsNullOrWhiteSpace(token) ? "Unknown" : token.Trim();
         var key = $"region.{normalized}.name";
-        return T(context, key, HumanizeCamelCase(normalized));
+        var fallback = normalized.All(c => char.IsLetter(c) || c == ' ')
+            ? HumanizeCamelCase(normalized)
+            : T(context, "region.Unknown.name", "Unknown");
+        return GameDisplayNames.Text(T(context, key, fallback), T(context, "region.Unknown.name", "Unknown"));
     }
 
     private static string HumanizeCamelCase(string token)
@@ -266,42 +266,9 @@ public sealed class ObjectsEditor : AssetEditorBase<ContentContext>
             .ToList();
     }
 
-    private static string ResolveFarmAnimalDisplayName(string animalId)
-    {
-        if (Game1.farmAnimalData is not null && Game1.farmAnimalData.TryGetValue(animalId, out var data))
-        {
-            if (!string.IsNullOrWhiteSpace(data.DisplayName))
-                return data.DisplayName;
 
-            if (!string.IsNullOrWhiteSpace(data.ShopDisplayName))
-                return data.ShopDisplayName;
-        }
-
-        try
-        {
-            var dict = Game1.content.Load<Dictionary<string, FarmAnimalData>>(Strings.AssetNames.FarmAnimals);
-            if (dict.TryGetValue(animalId, out var d) && !string.IsNullOrWhiteSpace(d.DisplayName))
-                return d.DisplayName;
-        }
-        catch
-        {
-            // Best-effort.
-        }
-
-        return animalId;
-    }
-
-    private static string T(ContentContext context, string key, string fallback, params object[] tokens)
-    {
-        var translated = tokens.Length == 0
-            ? context.I18n.GetString(key)
-            : context.I18n.GetString(key, tokens);
-
-        if (!string.IsNullOrWhiteSpace(translated) && !string.Equals(translated, key, StringComparison.OrdinalIgnoreCase))
-            return translated;
-
-        return tokens.Length == 0 ? fallback : string.Format(fallback, tokens);
-    }
+    private static string T(ContentContext context, string key, string fallback, object? tokens = null)
+        => context.I18n.GetPlayerText(key, fallback, tokens);
 
     private static IReadOnlyList<EggDefinition> GetEggDefinitions(ContentContext context)
     {

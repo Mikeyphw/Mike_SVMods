@@ -77,20 +77,20 @@ public sealed class EiwGmcmMenu
             root.Action(
                 optionId: "animalProgression.openEditor",
                 onAction: () => _ctx.OpenAnimalProgressionEditor?.Invoke(),
-                tooltip: true);
+                tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && _ctx.IsAnimalProgressionEditorAvailable);
             root.ParagraphDynamic(
                 () => _ctx.IsAnimalProgressionEditorAvailable
-                    ? ModEntry.Translate(i18n, "config.paragraph.animalProgression.stardewUiStatus.enabled.text", "StardewUI editor available.")
+                    ? GmcmEditorLaunchPolicy.Instruction
                     : ModEntry.Translate(i18n, "config.paragraph.animalProgression.stardewUiStatus.disabled.text", "StardewUI not installed. Animal Progression editor launcher disabled."),
                 id: "animalProgression_stardewUi_status");
             root.KeybindList(cfg => cfg.WildAnimalsEditorKeybind, optionId: "wildAnimals.openEditorKeybind", tooltip: true);
             root.Action(
                 optionId: "wildAnimals.openEditor",
                 onAction: () => _ctx.OpenWildAnimalsEditor?.Invoke(),
-                tooltip: true);
+                tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && _ctx.IsWildAnimalsEditorAvailable);
             root.ParagraphDynamic(
                 () => _ctx.IsWildAnimalsEditorAvailable
-                    ? ModEntry.Translate(i18n, "config.paragraph.wildAnimals.stardewUiStatus.enabled.text", "StardewUI editor available.")
+                    ? GmcmEditorLaunchPolicy.Instruction
                     : ModEntry.Translate(i18n, "config.paragraph.wildAnimals.stardewUiStatus.disabled.text", "StardewUI not installed. WildAnimals editor launcher disabled."),
                 id: "wildAnimals_stardewUi_status");
 #if WEGG_DEV
@@ -165,10 +165,10 @@ public sealed class EiwGmcmMenu
             page.Action(
                 optionId: "animalProgression.openEditor",
                 onAction: () => _ctx.OpenAnimalProgressionEditor?.Invoke(),
-                tooltip: true);
+                tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && _ctx.IsAnimalProgressionEditorAvailable);
             page.ParagraphDynamic(
                 () => _ctx.IsAnimalProgressionEditorAvailable
-                    ? ModEntry.Translate(i18n, "config.paragraph.animalProgression.stardewUiStatus.enabled.text", "StardewUI editor available.")
+                    ? GmcmEditorLaunchPolicy.Instruction
                     : ModEntry.Translate(i18n, "config.paragraph.animalProgression.stardewUiStatus.disabled.text", "StardewUI not installed. Animal Progression editor launcher disabled."),
                 id: "animalProgression_stardewUi_status_page");
             BuildAnimalProgressionPage(page, i18n);
@@ -238,9 +238,8 @@ public sealed class EiwGmcmMenu
         return ModEntry.Translate(
             i18n,
             "config.animalProgression.entry.tooltip",
-            $"Gate this animal behind Animal Notes progression. Default: {defaultState}. Key: {animalId}.",
-            defaultState,
-            animalId);
+            "Gate this animal behind Animal Notes progression. Default: {{defaultState}}. Key: {{animalId}}.",
+            new { defaultState, animalId });
     }
 
 #if WEGG_DEV

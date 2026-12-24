@@ -1,142 +1,138 @@
-// FILE: NestCore/Integrations/StardewUI/Dsl/StardewUiHudHost.cs
-// Host for managing StardewUI HUD drawables with event wiring.
-
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
-using StardewUI.Framework;
+using StardewValley;
 
 namespace Mikew.NestCore.Integrations.StardewUI.Dsl;
 
-/// <summary>
-/// Host for managing StardewUI HUD drawables.
-/// </summary>
+/// <summary>Owns one drawable per logical ID, screen and save session.</summary>
 public sealed class StardewUiHudHost : IDisposable
 {
+    private sealed class Slot : IDisposable
+    {
+        public readonly Dictionary<string, StardewUiHudHandle> Handles = new(StringComparer.Ordinal);
+        public readonly HashSet<string> Creating = new(StringComparer.Ordinal);
+        public long Generation;
+        public bool Clearing;
+        public void Dispose()
+        {
+            if (Clearing) return;
+            Clearing = true;
+            Generation++;
+            var snapshot = Handles.Values.ToArray();
+            Handles.Clear();
+            try { foreach (var handle in snapshot) StardewUiCleanup.Run(handle.Dispose); }
+            finally { Clearing = false; }
+        }
+    }
     private readonly IModHelper _helper;
     private readonly StardewUiHost _host;
-    private readonly Dictionary<string, StardewUiHudHandle> _handles = new();
-    private bool _disposed;
+    private readonly ScreenUiSlots<Slot> _slots = new(() => new());
+    private bool _disposed, _clearing;
 
-    /// <summary>
-    /// Creates a new HUD host.
-    /// </summary>
-    /// <param name="helper">SMAPI helper.</param>
-    /// <param name="host">Parent StardewUI host.</param>
-    /// <exception cref="ArgumentNullException">Thrown when helper or host is null.</exception>
     public StardewUiHudHost(IModHelper helper, StardewUiHost host)
     {
-        _helper = helper ?? throw new ArgumentNullException(nameof(helper));
-        _host = host ?? throw new ArgumentNullException(nameof(host));
-
-        // Wire to RenderedHud event
-        _helper.Events.Display.RenderedHud += OnRenderedHud;
+        _helper = helper;
+        _host = host;
+        helper.Events.Display.RenderedHud += OnRenderedHud;
+        helper.Events.GameLoop.ReturnedToTitle += OnReturnedToTitle;
+        helper.Events.GameLoop.SaveLoaded += OnSaveLoaded;
+        helper.Events.GameLoop.UpdateTicked += OnTick;
     }
 
-    /// <summary>
-    /// Shows a HUD by ID.
-    /// </summary>
-    /// <param name="hudId">The HUD ID (must be defined in the layout).</param>
-    /// <param name="getPosition">Function to get the draw position.</param>
-    /// <returns>The HUD handle, or null if the HUD ID is not found.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when hudId or getPosition is null.</exception>
-    public StardewUiHudHandle? Show(string hudId, Func<Vector2> getPosition)
+    public StardewUiHudHandle? Show(string hudId, Func<Vector2> getPosition, object? request = null)
+    {
+        ArgumentNullException.ThrowIfNull(getPosition);
+        return ShowCore(hudId, _ => getPosition(), request);
+    }
+
+    public StardewUiHudHandle? ShowAnchored(string hudId, Vector2 anchor, Vector2 offset, object? request = null)
+        => ShowCore(hudId, handle =>
+        {
+            var size = handle.Drawable.ActualSize;
+            var viewport = Game1.uiViewport;
+            return new Vector2((viewport.Width - size.X) * anchor.X,
+                (viewport.Height - size.Y) * anchor.Y) + offset;
+        }, request);
+
+    private StardewUiHudHandle? ShowCore(string hudId, Func<StardewUiHudHandle, Vector2> position, object? request)
     {
         ArgumentNullException.ThrowIfNull(hudId);
-        ArgumentNullException.ThrowIfNull(getPosition);
-
-        if (_disposed)
-            throw new ObjectDisposedException(nameof(StardewUiHudHost));
-
-        // Check if already shown
-        if (_handles.TryGetValue(hudId, out var existing))
+        if (_disposed) throw new ObjectDisposedException(nameof(StardewUiHudHost));
+        if (_clearing || !Context.IsWorldReady) return null;
+        var slot = _slots.Current;
+        if (slot.Clearing) return null;
+        if (slot.Handles.TryGetValue(hudId, out var existing))
+        {
+            existing.SetPosition(() => position(existing));
             return existing;
-
-        // Create the drawable from the host
-        var drawable = _host.CreateHud(hudId);
-        if (drawable is null)
+        }
+        if (!slot.Creating.Add(hudId)) return null;
+        var generation = slot.Generation;
+        var screen = Context.ScreenId;
+        global::StardewUI.Framework.IViewDrawable? drawable;
+        try { drawable = _host.CreateHud(hudId, request); }
+        finally { slot.Creating.Remove(hudId); }
+        if (drawable is null) return null;
+        if (_disposed || _clearing || slot.Clearing || generation != slot.Generation ||
+            Context.ScreenId != screen || !Context.IsWorldReady || !ReferenceEquals(_slots.Current, slot) ||
+            slot.Handles.ContainsKey(hudId))
+        {
+            drawable.Dispose();
             return null;
-
-        var handle = new StardewUiHudHandle(drawable, getPosition);
-        _handles[hudId] = handle;
+        }
+        StardewUiHudHandle? handle = null;
+        handle = new StardewUiHudHandle(drawable, () => position(handle!), removed =>
+        {
+            if (slot.Handles.TryGetValue(hudId, out var current) && ReferenceEquals(current, removed))
+                slot.Handles.Remove(hudId);
+        });
+        slot.Handles.Add(hudId, handle);
         return handle;
     }
 
-    /// <summary>
-    /// Hides a HUD by ID.
-    /// </summary>
-    /// <param name="hudId">The HUD ID.</param>
-    public void Hide(string hudId)
-    {
-        if (_disposed)
-            return;
+    public StardewUiHudHandle? Get(string hudId)
+        => !_disposed && !_clearing && _slots.Current.Handles.TryGetValue(hudId, out var handle) ? handle : null;
+    public bool IsShown(string hudId) => Get(hudId) is not null;
+    public void Hide(string hudId) => Get(hudId)?.Dispose();
 
-        if (_handles.TryGetValue(hudId, out var handle))
-        {
-            handle.Dispose();
-            _handles.Remove(hudId);
-        }
+    public void HideCurrentScreen()
+    {
+        if (!_disposed && !_clearing) _slots.Current.Dispose();
     }
 
-    /// <summary>
-    /// Hides all HUDs.
-    /// </summary>
     public void HideAll()
     {
-        if (_disposed)
-            return;
-
-        foreach (var handle in _handles.Values)
-        {
-            handle.Dispose();
-        }
-        _handles.Clear();
+        if (_clearing) return;
+        _clearing = true;
+        try { _slots.ClearAll(); }
+        finally { _clearing = false; }
     }
 
-    /// <summary>
-    /// Gets a handle by ID, or null if not found.
-    /// </summary>
-    /// <param name="hudId">The HUD ID.</param>
-    /// <returns>The handle, or null if not shown.</returns>
-    public StardewUiHudHandle? Get(string hudId)
+    private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e) => HideCurrentScreen();
+    private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e) => HideCurrentScreen();
+    private void OnTick(object? sender, UpdateTickedEventArgs e)
     {
-        _handles.TryGetValue(hudId, out var handle);
-        return handle;
+        if (!_disposed && !_clearing) _slots.SweepInactive();
     }
-
-    /// <summary>
-    /// Checks if a HUD is currently shown.
-    /// </summary>
-    /// <param name="hudId">The HUD ID.</param>
-    /// <returns>True if shown.</returns>
-    public bool IsShown(string hudId) => _handles.ContainsKey(hudId);
-
     private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
     {
-        if (_disposed)
-            return;
-
-        foreach (var handle in _handles.Values)
-        {
-            handle.Draw(e.SpriteBatch);
-        }
+        if (_disposed || _clearing || !Context.IsWorldReady) return;
+        foreach (var handle in _slots.Current.Handles.Values.ToArray())
+            StardewUiCleanup.Run(() => handle.Draw(e.SpriteBatch));
     }
 
-    /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed)
-            return;
-
+        if (_disposed) return;
         _disposed = true;
-
-        // Unsubscribe from events
         _helper.Events.Display.RenderedHud -= OnRenderedHud;
-
-        // Dispose all handles
+        _helper.Events.GameLoop.ReturnedToTitle -= OnReturnedToTitle;
+        _helper.Events.GameLoop.SaveLoaded -= OnSaveLoaded;
+        _helper.Events.GameLoop.UpdateTicked -= OnTick;
         HideAll();
     }
 }
-

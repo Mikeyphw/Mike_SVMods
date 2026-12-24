@@ -1,15 +1,24 @@
+using static LetMeHatch.Integrations.StardewUi.EditorStrings;
 using System;
+using Mikew.NestCore.Helpers.UI;
 using System.ComponentModel;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
 using LetMeHatch.Integrations.StardewUi.Advanced;
 using LetMeHatch.Integrations.StardewUi.Breeding;
 using LetMeHatch.Integrations.StardewUi.Colors;
 
 namespace LetMeHatch.Integrations.StardewUi;
 
-public sealed class LmhEditorHubViewModel : INotifyPropertyChanged
+public sealed class LmhEditorHubViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly LmhEditorHubTab _initialTab;
     private LmhEditorHubTab _selectedTab;
+    private bool _disposed;
+    private IGameLoopEvents? _previewEvents;
+    private UiDispatchSession? _previewSession;
+    private Func<long>? _previewRevision;
+    private long _observedRevision;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -35,7 +44,7 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged
         Debug.PropertyChanged += OnChildPropertyChanged;
     }
 
-    public string Title => "LetMeHatch Editor";
+    public string Title => UiText("ui.label.letmehatch-editor", "LetMeHatch Editor");
 
     public LmhBreedingEditorViewModel Breeding { get; }
 
@@ -57,15 +66,15 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged
 
     public bool IsDebugTab => _selectedTab == LmhEditorHubTab.Debug;
 
-    public string BreedingTabText => FormatTabText("Breeding", IsBreedingTab, Breeding.CanSave);
+    public string BreedingTabText => FormatTabText(UiText("ui.label.breeding", "Breeding"), IsBreedingTab, Breeding.CanDiscard);
 
-    public string ColorsTabText => FormatTabText("Colors", IsColorsTab, Colors.CanSave);
+    public string ColorsTabText => FormatTabText(UiText("ui.label.colors", "Colors"), IsColorsTab, Colors.CanDiscard);
 
-    public string MappingsTabText => FormatTabText("Mappings", IsMappingsTab, Mappings.CanSave);
+    public string MappingsTabText => FormatTabText(UiText("ui.label.mappings", "Mappings"), IsMappingsTab, Mappings.CanDiscard);
 
-    public string SettingsTabText => FormatTabText("Settings", IsSettingsTab, Settings.CanSave);
+    public string SettingsTabText => FormatTabText(UiText("ui.label.settings", "Settings"), IsSettingsTab, Settings.CanDiscard);
 
-    public string DebugTabText => FormatTabText("Debug", IsDebugTab, Debug.CanSave);
+    public string DebugTabText => FormatTabText(UiText("ui.label.debug", "Debug"), IsDebugTab, Debug.CanDiscard);
 
     public void ShowBreedingTab() => SetTab(LmhEditorHubTab.Breeding);
 
@@ -77,12 +86,80 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged
 
     public void ShowDebugTab() => SetTab(LmhEditorHubTab.Debug);
 
-    public bool CanCloseMenu()
-        => !Breeding.CanSave
-            && !Colors.CanSave
-            && !Mappings.CanSave
-            && !Settings.CanSave
-            && !Debug.CanSave;
+    public bool HasPendingChanges => Breeding.CanDiscard || Colors.CanDiscard || Mappings.CanDiscard || Settings.CanDiscard || Debug.CanDiscard;
+
+    public bool CanCloseMenu() => !HasPendingChanges;
+
+    internal LmhEditorHubViewModel AttachPreviewRefresh(IGameLoopEvents events, UiDispatchSession session, Func<long>? revision = null, Func<string>? locale = null)
+    {
+        if (_disposed)
+            throw new ObjectDisposedException(nameof(LmhEditorHubViewModel));
+        if (_previewEvents is not null)
+            return this;
+        _previewSession = session;
+        _previewEvents = events;
+        _previewRevision = revision;
+        _observedRevision = revision?.Invoke() ?? 0;
+        _locale = locale;
+        _observedLocale = locale?.Invoke();
+        try { events.UpdateTicking += OnPreviewTick; }
+        catch { Dispose(); throw; }
+        return this;
+    }
+
+    private Func<string>? _locale;
+    private string? _observedLocale;
+
+    private void OnPreviewTick(object? sender, UpdateTickingEventArgs e)
+    {
+        if (_disposed || _previewSession?.IsOwner != true) return;
+        var locale = _locale?.Invoke();
+        if (!string.Equals(locale, _observedLocale, StringComparison.OrdinalIgnoreCase))
+        {
+            _observedLocale = locale;
+            Colors.RefreshLocaleLabels();
+            Mappings.RefreshLocaleLabels();
+            Breeding.RefreshEditorLocale();
+            Colors.RefreshEditorLocale();
+            Mappings.RefreshEditorLocale();
+            Settings.RefreshEditorLocale();
+            OnPropertyChanged(nameof(Title));
+            OnPropertyChanged(nameof(BreedingTabText));
+            OnPropertyChanged(nameof(ColorsTabText));
+            OnPropertyChanged(nameof(MappingsTabText));
+            OnPropertyChanged(nameof(SettingsTabText));
+            OnPropertyChanged(nameof(DebugTabText));
+        }
+        var current = _previewRevision?.Invoke() ?? 0;
+        if (current != _observedRevision)
+        {
+            _observedRevision = current;
+            Colors.RefreshStalePreviews();
+            Breeding.RefreshStalePreviews();
+            Mappings.RefreshStalePreviews();
+        }
+        if (IsColorsTab) Colors.RefreshInvalidBorrowedSprites();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+        if (_previewEvents is { } events)
+        {
+            _previewEvents = null;
+            events.UpdateTicking -= OnPreviewTick;
+        }
+        _previewSession = null;
+        Breeding.PropertyChanged -= OnChildPropertyChanged;
+        Colors.PropertyChanged -= OnChildPropertyChanged;
+        Mappings.PropertyChanged -= OnChildPropertyChanged;
+        Settings.PropertyChanged -= OnChildPropertyChanged;
+        Debug.PropertyChanged -= OnChildPropertyChanged;
+        Colors.Dispose();
+        PropertyChanged = null;
+    }
 
     private void SetTab(LmhEditorHubTab tab)
     {
@@ -104,13 +181,10 @@ public sealed class LmhEditorHubViewModel : INotifyPropertyChanged
 
     private void OnChildPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!string.Equals(e.PropertyName, nameof(LmhBreedingEditorViewModel.CanSave), StringComparison.Ordinal)
-            && !string.Equals(e.PropertyName, nameof(LmhColorsEditorViewModel.CanSave), StringComparison.Ordinal)
-            && !string.Equals(e.PropertyName, nameof(LmhItemMappingsEditorViewModel.CanSave), StringComparison.Ordinal)
-            && !string.Equals(e.PropertyName, nameof(LmhSettingsEditorViewModel.CanSave), StringComparison.Ordinal)
-            && !string.Equals(e.PropertyName, nameof(LmhDebugEditorViewModel.CanSave), StringComparison.Ordinal))
+        if (e.PropertyName != "CanDiscard" && e.PropertyName != "CanSave")
             return;
 
+        OnPropertyChanged(nameof(HasPendingChanges));
         OnPropertyChanged(nameof(BreedingTabText));
         OnPropertyChanged(nameof(ColorsTabText));
         OnPropertyChanged(nameof(MappingsTabText));

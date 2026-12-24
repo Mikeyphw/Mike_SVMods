@@ -1,3 +1,4 @@
+using static LetMeHatch.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -9,6 +10,17 @@ namespace LetMeHatch.Integrations.StardewUi.Advanced;
 
 public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(BaseNormalItemText));
+        OnPropertyChanged(nameof(BaseLargeItemText));
+        OnPropertyChanged(nameof(EffectiveNormalItemText));
+        OnPropertyChanged(nameof(EffectiveLargeItemText));
+        OnPropertyChanged(nameof(SelectionHelpText));
+    }
+
     private readonly LmhItemMappingsEditorService _service;
     private readonly Func<LmhItemMappingsEditorCatalog> _loadCatalog;
     private readonly Action<LmhItemMappingsEditorDraft> _saveDraft;
@@ -40,7 +52,7 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
         Reload();
     }
 
-    public string Title => "Item Mappings Editor";
+    public string Title => UiText("ui.label.item-mappings-editor", "Item Mappings Editor");
     public string SelectedGroup => SelectedGroupRecord?.DisplayName ?? string.Empty;
     public string SelectedMapping => SelectedMappingRecord?.DisplayName ?? string.Empty;
     public bool HasSelectedMapping => SelectedMappingRecord is not null;
@@ -51,20 +63,20 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
         get
         {
             if (SelectedMappingRecord is null)
-                return $"Groups: {MappingGroups.Count} | Selected group: {SelectedGroup}";
+                return UiText("ui.message.groups-selected-group", "Groups: {{mappingGroupsCount}} | Selected group: {{selectedGroup}}", ("mappingGroupsCount", MappingGroups.Count), ("selectedGroup", SelectedGroup));
 
-            return $"{SelectedMappingRecord.DisplayName} | Effective normal: {EffectiveNormalItemText} | Effective large: {EffectiveLargeItemText}";
+            return UiText("ui.message.effective-normal-effective-large", "{{displayName}} | Effective normal: {{effectiveNormalItemText}} | Effective large: {{effectiveLargeItemText}}", ("displayName", SelectedMappingRecord.DisplayName), ("effectiveNormalItemText", EffectiveNormalItemText), ("effectiveLargeItemText", EffectiveLargeItemText));
         }
     }
 
     public IReadOnlyList<LmhItemMappingsGroupItemViewModel> MappingGroups { get; private set; } = Array.Empty<LmhItemMappingsGroupItemViewModel>();
     public IReadOnlyList<LmhItemMappingItemViewModel> CurrentMappings { get; private set; } = Array.Empty<LmhItemMappingItemViewModel>();
-    public bool CanSave => HasSelectedMapping && HasChanges;
-    public bool CanDiscard => HasSelectedMapping && HasChanges;
+    public bool CanSave => HasChanges;
+    public bool CanDiscard => HasChanges;
     public bool CanOpenPreviousMapping => GetSelectedMappingIndex() > 0;
     public bool CanOpenNextMapping => GetSelectedMappingIndex() >= 0 && GetSelectedMappingIndex() < CurrentMappings.Count - 1;
-    public string BaseNormalItemText => string.IsNullOrWhiteSpace(SelectedMappingRecord?.BaseNormalItemId) ? "(none)" : SelectedMappingRecord.BaseNormalItemId;
-    public string BaseLargeItemText => string.IsNullOrWhiteSpace(SelectedMappingRecord?.BaseLargeItemId) ? "(none)" : SelectedMappingRecord.BaseLargeItemId;
+    public string BaseNormalItemText => string.IsNullOrWhiteSpace(SelectedMappingRecord?.BaseNormalItemId) ? UiText("ui.label.none.552e4230", "(none)") : SelectedMappingRecord.BaseNormalItemId;
+    public string BaseLargeItemText => string.IsNullOrWhiteSpace(SelectedMappingRecord?.BaseLargeItemId) ? UiText("ui.label.none.552e4230", "(none)") : SelectedMappingRecord.BaseLargeItemId;
     public string EffectiveNormalItemText
     {
         get
@@ -84,8 +96,8 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
         }
     }
     public string SelectionHelpText => HasSelectedMapping
-        ? "Leave an override blank to fall back to the base saved mapping."
-        : "Select a mapping to edit overrides.";
+        ? UiText("ui.label.leave-an-override-blank-to-fall-back-to-the-base-saved-mapping", "Leave an override blank to fall back to the base saved mapping.")
+        : UiText("ui.label.select-a-mapping-to-edit-overrides", "Select a mapping to edit overrides.");
     public string NormalOverrideText
     {
         get => _normalOverrideText;
@@ -94,6 +106,7 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
             if (_normalOverrideText == value)
                 return;
             _normalOverrideText = value;
+            UpdateSelectedDraftRow();
             NotifySelectionDetails();
         }
     }
@@ -106,6 +119,7 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
             if (_largeOverrideText == value)
                 return;
             _largeOverrideText = value;
+            UpdateSelectedDraftRow();
             NotifySelectionDetails();
         }
     }
@@ -139,10 +153,9 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
 
     public void Save()
     {
-        if (!HasSelectedMapping || SelectedGroupRecord is null || SelectedMappingRecord is null)
+        if (!CanSave)
             return;
 
-        UpdateSelectedDraftRow();
         _saveDraft(_draft);
         Reload();
     }
@@ -229,7 +242,7 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
             .Select(group => new LmhItemMappingsGroupItemViewModel(
                 group.CloneType,
                 group.DisplayName,
-                $"{group.Mappings.Count} mappings",
+                UiText("ui.message.mappings", "{{mappingsCount}} mappings", ("mappingsCount", group.Mappings.Count)),
                 () =>
                 {
                     _selectedGroup = group.CloneType;
@@ -244,6 +257,34 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
         RebuildCurrentMappings();
     }
 
+    internal void RefreshLocaleLabels()
+    {
+        var latest = _loadCatalog();
+        _catalog = _catalog with
+        {
+            Groups = _catalog.Groups.Select(group =>
+            {
+                var fresh = latest.Groups.FirstOrDefault(candidate => candidate.CloneType == group.CloneType);
+                if (fresh is null) return group;
+                var labels = fresh.Mappings.ToDictionary(row => row.AnimalKey, row => row.DisplayName, StringComparer.OrdinalIgnoreCase);
+                return group with
+                {
+                    DisplayName = fresh.DisplayName,
+                    Mappings = group.Mappings.Select(row => labels.TryGetValue(row.AnimalKey, out var label)
+                        ? row with { DisplayName = label } : row).ToList()
+                };
+            }).ToList()
+        };
+        RebuildCurrentMappings();
+        OnPropertyChanged(nameof(CurrentMappings));
+    }
+
+    internal void RefreshStalePreviews()
+    {
+        RebuildCurrentMappings();
+        OnPropertyChanged(nameof(CurrentMappings));
+    }
+
     private void RebuildCurrentMappings()
     {
         if (SelectedGroupRecord is null)
@@ -256,7 +297,7 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
             .Select(row => new LmhItemMappingItemViewModel(
                 row.AnimalKey,
                 row.DisplayName,
-                $"Effective normal: {FormatValue(row.EffectiveNormalItemId)} | Effective large: {FormatValue(row.EffectiveLargeItemId)}",
+                UiText("ui.message.effective-normal-effective-large.422d4ddc", "Effective normal: {{value}} | Effective large: {{value2}}", ("value", FormatValue(row.EffectiveNormalItemId)), ("value2", FormatValue(row.EffectiveLargeItemId))),
                 _loadAnimalPreviewSprite?.Invoke(row.AnimalKey),
                 _loadItemPreviewSprite?.Invoke(ChoosePreviewItemId(row) ?? string.Empty),
                 _loadItemPreviewSprite?.Invoke(row.EffectiveNormalItemId ?? string.Empty),
@@ -306,7 +347,7 @@ public sealed class LmhItemMappingsEditorViewModel : INotifyPropertyChanged
     }
 
     private static string FormatValue(string value)
-        => string.IsNullOrWhiteSpace(value) ? "(none)" : value;
+        => string.IsNullOrWhiteSpace(value) ? UiText("ui.label.none.552e4230", "(none)") : value;
 
     private static string? ChoosePreviewItemId(LmhItemMappingRecord row)
         => FirstNonBlank(row.EffectiveNormalItemId, row.BaseNormalItemId, row.EffectiveLargeItemId, row.BaseLargeItemId);

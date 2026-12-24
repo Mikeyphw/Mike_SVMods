@@ -27,11 +27,11 @@ Contract:
        border-thickness="36, 36, 40, 36">
     <lane layout="stretch stretch" orientation="vertical" padding="24">
         <lane layout="stretch content" orientation="vertical">
+            <label *if={IsReadOnly} text={ReadOnlyReason} />
             <banner text={Title} />
             <label text={:SummaryText} />
-            <label text="Save readiness is supplied by CanSave and CanDiscard in the future backing viewmodel." />
             <lane *if={HasValidation} orientation="vertical">
-                <label text="Validation" />
+                <label text={#ui.label.validation} />
                 <label text={:ValidationText} />
             </lane>
         </lane>
@@ -39,7 +39,7 @@ Contract:
         <lane layout="stretch stretch">
             <scrollable layout="360px stretch" peeking="48">
                 <lane orientation="vertical">
-                    <label text="Egg groups" />
+                    <label text={#ui.label.egg-groups} />
                     <lane *repeat={:EggGroups} orientation="vertical">
                         <button layout="stretch content"
                                 text={:ButtonText}
@@ -51,7 +51,7 @@ Contract:
 
             <scrollable layout="stretch stretch" peeking="48">
                 <lane orientation="vertical">
-                    <label text="Current group" />
+                    <label text={#ui.label.current-group} />
                     <label text={SelectedEggGroupName} />
                     <lane *if={HasSelectedEggGroup} *context={:SelectedEggGroup} orientation="vertical">
                         <lane *repeat={:Kinds} orientation="vertical">
@@ -62,25 +62,26 @@ Contract:
                             <label text={:ValidationNote} />
                         </lane>
                     </lane>
-                    <label text="Provider options" />
-                    <button text="Use all providers" click=|UseAllProviders()| />
+                    <label text={#ui.label.provider-options} />
+                    <button text={#ui.label.use-all-providers} click=|UseAllProviders()| />
                     <lane *repeat={:ProviderOptions} orientation="vertical">
+                        <image *if={:HasPreviewSprite} layout="64px 64px" sprite={:PreviewSprite} />
                         <button layout="stretch content"
                                 text={:ButtonText}
                                 click=|SelectProvider()| />
                         <label text={:DescriptionText} />
                     </lane>
-                    <label text="Selected provider" />
+                    <label text={#ui.label.selected-provider} />
                     <label text={SelectedProviderName} />
                 </lane>
             </scrollable>
         </lane>
 
         <lane layout="stretch content">
-            <button text="Save" click=|Save()| />
-            <button text="Discard" click=|Discard()| />
-            <button text="Reload" click=|Reload()| />
-            <button text="Reset" click=|ResetSelection()| />
+            <button *if={CanSave} text={#ui.label.save} click=|Save()| />
+            <button text={#ui.label.discard} click=|Discard()| />
+            <button text={#ui.label.reload} click=|Reload()| />
+            <button text={#ui.label.reset} click=|ResetSelection()| />
         </lane>
     </lane>
 </frame>

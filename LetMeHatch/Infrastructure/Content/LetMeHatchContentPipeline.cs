@@ -62,6 +62,7 @@ public static class LetMeHatchContentPipeline
 
     private static IEnumerable<IAssetRequestHandler<ContentContext>> CreateLoaders(ModAssetHandler assetHandler, LmhApplicationServices app)
     {
+        yield return new MaleCloneTextureLoader();
         yield return new DynamicCloneObjectTextureLoader(ModEntry.ModManifestInstance.UniqueID);
     }
 

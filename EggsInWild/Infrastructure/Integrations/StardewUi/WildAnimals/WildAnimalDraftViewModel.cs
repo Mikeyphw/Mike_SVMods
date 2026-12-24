@@ -1,3 +1,4 @@
+using static EggsInWild.Infrastructure.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,6 +10,30 @@ namespace EggsInWild.Infrastructure.Integrations.StardewUi.WildAnimals;
 
 public sealed class WildAnimalDraftViewModel : ObservableObject
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(ProgressionDefaultText));
+        OnPropertyChanged(nameof(ProgressionCurrentText));
+        OnPropertyChanged(nameof(ProgressionEffectiveText));
+        OnPropertyChanged(nameof(ProgressionSectionLabel));
+        OnPropertyChanged(nameof(ProgressionSummaryText));
+        OnPropertyChanged(nameof(WarningSummary));
+        OnPropertyChanged(nameof(ScalarSummary));
+        OnPropertyChanged(nameof(EnabledText));
+        OnPropertyChanged(nameof(LargeEggText));
+        OnPropertyChanged(nameof(MagicText));
+        OnPropertyChanged(nameof(EnabledComparison));
+        OnPropertyChanged(nameof(LargeEggComparison));
+        OnPropertyChanged(nameof(MagicComparison));
+        OnPropertyChanged(nameof(PriceComparison));
+        OnPropertyChanged(nameof(ScalarSectionLabel));
+        OnPropertyChanged(nameof(LocationTypesSectionLabel));
+        OnPropertyChanged(nameof(ModGroupsSectionLabel));
+        OnPropertyChanged(nameof(DirtySummary));
+        foreach (var location in LocationTypes) location.RefreshEditorLocale();
+        foreach (var group in ModGroups) group.RefreshEditorLocale();
+    }
+
     private readonly WildAnimalsEditorService _service;
     private readonly string? _progressionAnimalKey;
     private readonly bool _progressionDefaultEnabled;
@@ -21,7 +46,7 @@ public sealed class WildAnimalDraftViewModel : ObservableObject
     private string _priceText;
     private string _newModGroupId = "";
     private string _priceError = "";
-    private string _headerStatus = "Ready";
+    private string _headerStatus = UiText("ui.label.ready", "Ready");
     private Tuple<Texture2D, Rectangle>? _previewSprite;
     private string _previewStatus = "";
     private string _warningSummary = "";
@@ -196,16 +221,16 @@ public sealed class WildAnimalDraftViewModel : ObservableObject
     public string ProgressionAnimalKey => _progressionAnimalKey ?? "";
     public bool? ProgressionConfiguredEnabled => _progressionConfiguredEnabled;
     public bool ProgressionEffectiveEnabled => _progressionConfiguredEnabled ?? _progressionDefaultEnabled;
-    public string ProgressionDefaultText => _progressionDefaultEnabled ? "Enabled" : "Disabled";
+    public string ProgressionDefaultText => _progressionDefaultEnabled ? UiText("ui.label.enabled", "Enabled") : UiText("ui.label.disabled", "Disabled");
     public string ProgressionCurrentText => _progressionConfiguredEnabled is null
-        ? $"Default ({ProgressionDefaultText})"
-        : (_progressionConfiguredEnabled.Value ? "Force enabled" : "Force disabled");
-    public string ProgressionEffectiveText => ProgressionEffectiveEnabled ? "Enabled" : "Disabled";
+        ? UiText("ui.message.default", "Default ({{progressionDefaultText}})", ("progressionDefaultText", ProgressionDefaultText))
+        : (_progressionConfiguredEnabled.Value ? UiText("ui.label.force-enabled", "Force enabled") : UiText("ui.label.force-disabled", "Force disabled"));
+    public string ProgressionEffectiveText => ProgressionEffectiveEnabled ? UiText("ui.label.enabled", "Enabled") : UiText("ui.label.disabled", "Disabled");
     public bool ProgressionDirty => _progressionConfiguredEnabled != _baseProgressionConfigured;
-    public string ProgressionSectionLabel => ProgressionDirty ? "Progression *" : "Progression";
+    public string ProgressionSectionLabel => ProgressionDirty ? UiText("ui.label.progression", "Progression *") : UiText("ui.label.progression.f193d07c", "Progression");
     public string ProgressionSummaryText => !HasProgressionSettings
-        ? "No linked farm-animal progression target was resolved for this wild animal."
-        : $"Farm animal: {ProgressionAnimalKey} | Current: {ProgressionCurrentText} | Effective: {ProgressionEffectiveText}";
+        ? UiText("ui.label.no-linked-farm-animal-progression-target-was-resolved-for-this-wild-animal", "No linked farm-animal progression target was resolved for this wild animal.")
+        : UiText("ui.message.farm-animal-current-effective", "Farm animal: {{progressionAnimalKey}} | Current: {{progressionCurrentText}} | Effective: {{progressionEffectiveText}}", ("progressionAnimalKey", ProgressionAnimalKey), ("progressionCurrentText", ProgressionCurrentText), ("progressionEffectiveText", ProgressionEffectiveText));
 
     public string WarningSummary
     {
@@ -213,14 +238,14 @@ public sealed class WildAnimalDraftViewModel : ObservableObject
         private set => SetProperty(ref _warningSummary, value);
     }
 
-    public string ScalarSummary => $"Enabled {EnabledText} | Large Egg {LargeEggText} | Magic {MagicText} | Price {PriceText}";
-    public string EnabledText => Enabled ? "On" : "Off";
-    public string LargeEggText => LargeEgg ? "On" : "Off";
-    public string MagicText => IsMagic ? "On" : "Off";
-    public string EnabledComparison => $"Base {(Draft.BaseEnabled ? "On" : "Off")} | Current {EnabledText}";
-    public string LargeEggComparison => $"Base {(Draft.BaseLargeEgg ? "On" : "Off")} | Current {LargeEggText}";
-    public string MagicComparison => $"Base {(Draft.BaseIsMagic ? "On" : "Off")} | Current {MagicText}";
-    public string PriceComparison => $"Base {Draft.BasePrice} | Current {PriceText}";
+    public string ScalarSummary => UiText("ui.message.enabled-large-egg-magic-price", "Enabled {{enabledText}} | Large Egg {{largeEggText}} | Magic {{magicText}} | Price {{priceText}}", ("enabledText", EnabledText), ("largeEggText", LargeEggText), ("magicText", MagicText), ("priceText", PriceText));
+    public string EnabledText => Enabled ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off");
+    public string LargeEggText => LargeEgg ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off");
+    public string MagicText => IsMagic ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off");
+    public string EnabledComparison => UiText("ui.message.base-current", "Base {{state}} | Current {{enabledText}}", ("state", (Draft.BaseEnabled ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off"))), ("enabledText", EnabledText));
+    public string LargeEggComparison => UiText("ui.message.base-current.36084354", "Base {{state}} | Current {{largeEggText}}", ("state", (Draft.BaseLargeEgg ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off"))), ("largeEggText", LargeEggText));
+    public string MagicComparison => UiText("ui.message.base-current.d085a09c", "Base {{state}} | Current {{magicText}}", ("state", (Draft.BaseIsMagic ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off"))), ("magicText", MagicText));
+    public string PriceComparison => UiText("ui.message.base-current.fba5a0a6", "Base {{basePrice}} | Current {{priceText}}", ("basePrice", Draft.BasePrice), ("priceText", PriceText));
 
     public bool IsDirty => Enabled != Draft.Enabled
         || LargeEgg != Draft.LargeEgg
@@ -235,17 +260,17 @@ public sealed class WildAnimalDraftViewModel : ObservableObject
     public bool ScalarsDirty => Enabled != Draft.Enabled || LargeEgg != Draft.LargeEgg || IsMagic != Draft.IsMagic || PriceText != Draft.Price.ToString();
     public bool LocationTypesDirty => LocationTypes.Any(location => location.IsDirty);
     public bool ModGroupsDirty => ModGroups.Any(group => group.IsDirty) || HasNewCustomGroupText;
-    public string ScalarSectionLabel => ScalarsDirty ? "Scalars *" : "Scalars";
-    public string LocationTypesSectionLabel => LocationTypesDirty ? "Location Types *" : "Location Types";
-    public string ModGroupsSectionLabel => ModGroupsDirty ? "Extra Mod Animal Keys *" : "Extra Mod Animal Keys";
-    public string DirtySummary => IsDirty ? "Unsaved changes" : "Matches saved state";
+    public string ScalarSectionLabel => ScalarsDirty ? UiText("ui.label.scalars", "Scalars *") : UiText("ui.label.scalars.3a9fc84e", "Scalars");
+    public string LocationTypesSectionLabel => LocationTypesDirty ? UiText("ui.label.location-types", "Location Types *") : UiText("ui.label.location-types.f9077a4c", "Location Types");
+    public string ModGroupsSectionLabel => ModGroupsDirty ? UiText("ui.label.extra-mod-animal-keys", "Extra Mod Animal Keys *") : UiText("ui.label.extra-mod-animal-keys.88b740b2", "Extra Mod Animal Keys");
+    public string DirtySummary => IsDirty ? UiText("ui.label.unsaved-changes", "Unsaved changes") : UiText("ui.label.matches-saved-state", "Matches saved state");
 
     public bool TryBuildDraft(out WildAnimalDraft draft, out string error)
     {
         if (!int.TryParse(PriceText, out var parsedPrice))
         {
             draft = Draft;
-            error = $"Price for {Key} must be a whole number.";
+            error = UiText("ui.message.price-for-must-be-a-whole-number", "Price for {{key}} must be a whole number.", ("key", Key));
             return false;
         }
 
@@ -292,18 +317,18 @@ public sealed class WildAnimalDraftViewModel : ObservableObject
 
     private void RefreshState()
     {
-        PriceError = int.TryParse(PriceText, out var parsedPrice) ? "" : $"Price for {Key} must be a whole number.";
+        PriceError = int.TryParse(PriceText, out var parsedPrice) ? "" : UiText("ui.message.price-for-must-be-a-whole-number", "Price for {{key}} must be a whole number.", ("key", Key));
         var draft = BuildDraft(int.TryParse(PriceText, out var validPrice) ? validPrice : Draft.Price);
         var visual = _service.DescribeDraft(draft);
         PreviewStatus = visual.Preview.StatusText;
         PreviewSprite = _service.TryLoadPreviewSprite(visual.Preview);
-        WarningSummary = visual.WarningMessages.Count == 0 ? "No warnings." : string.Join(Environment.NewLine, visual.WarningMessages);
+        WarningSummary = visual.WarningMessages.Count == 0 ? UiText("ui.label.no-warnings", "No warnings.") : string.Join(Environment.NewLine, visual.WarningMessages);
         HasWarnings = visual.HasWarnings || HasValidationErrors;
         HeaderStatus = HasValidationErrors
             ? PriceError
             : IsDirty
-                ? "Unsaved changes"
-                : "All changes saved";
+                ? UiText("ui.label.unsaved-changes", "Unsaved changes")
+                : UiText("ui.label.all-changes-saved", "All changes saved");
 
         foreach (var group in ModGroups)
             group.RefreshVisualState(visual.ModGroups.FirstOrDefault(item => string.Equals(item.ModId, group.ModId, StringComparison.OrdinalIgnoreCase)));
@@ -405,6 +430,12 @@ public sealed record WildAnimalProgressionOverride(
 
 public sealed class WildAnimalLocationTypeEditorViewModel : ObservableObject
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(ComparisonText));
+    }
+
     private readonly Action _notifyChanged;
     private bool _allowed;
 
@@ -418,8 +449,8 @@ public sealed class WildAnimalLocationTypeEditorViewModel : ObservableObject
 
     public string Key { get; }
     public bool BaseAllowed { get; }
-    public string Label => $"{Key} | Base {(BaseAllowed ? "On" : "Off")} | Effective {(Allowed ? "On" : "Off")}";
-    public string ComparisonText => $"Base: {(BaseAllowed ? "On" : "Off")}\nCurrent: {(Allowed ? "On" : "Off")}";
+    public string Label => UiText("ui.message.base-effective", "{{key}} | Base {{state}} | Effective {{state2}}", ("key", Key), ("state", (BaseAllowed ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off"))), ("state2", (Allowed ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off"))));
+    public string ComparisonText => UiText("ui.message.base-current.a5da34e8", "Base: {{state}}\nCurrent: {{state2}}", ("state", (BaseAllowed ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off"))), ("state2", (Allowed ? UiText("ui.label.on", "On") : UiText("ui.label.off", "Off"))));
     public bool IsDirty => Allowed != BaseAllowed;
 
     public bool Allowed
@@ -445,10 +476,19 @@ public sealed class WildAnimalLocationTypeEditorViewModel : ObservableObject
 
 public sealed class WildAnimalModGroupEditorViewModel : ObservableObject
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(BaseKeysText));
+        OnPropertyChanged(nameof(BaseSummary));
+        OnPropertyChanged(nameof(EffectiveSummary));
+        OnPropertyChanged(nameof(EffectiveLabel));
+        OnPropertyChanged(nameof(WarningText));
+    }
+
     private readonly Action _notifyChanged;
     private readonly Action<WildAnimalModGroupEditorViewModel> _removeGroup;
     private string _keysText;
-    private string _warningText = "No warnings.";
+    private string _warningText = UiText("ui.label.no-warnings", "No warnings.");
 
     public WildAnimalModGroupEditorViewModel(
         string modId,
@@ -469,11 +509,11 @@ public sealed class WildAnimalModGroupEditorViewModel : ObservableObject
 
     public string ModId { get; }
     public IReadOnlyList<string> BaseKeys { get; }
-    public string BaseKeysText => BaseKeys.Count == 0 ? "(none)" : string.Join(", ", BaseKeys);
-    public string BaseSummary => $"Base: {BaseKeysText}";
+    public string BaseKeysText => BaseKeys.Count == 0 ? UiText("ui.label.none", "(none)") : string.Join(", ", BaseKeys);
+    public string BaseSummary => UiText("ui.message.base", "Base: {{baseKeysText}}", ("baseKeysText", BaseKeysText));
     public bool IsDirty => !WildAnimalsEditorHelpers.SequenceEqualIgnoreCase(BaseKeys, WildAnimalsEditorHelpers.ParseCsvKeyList(KeysText));
-    public string EffectiveSummary => string.IsNullOrWhiteSpace(KeysText) ? "(none)" : string.Join(", ", WildAnimalsEditorHelpers.ParseCsvKeyList(KeysText));
-    public string EffectiveLabel => $"Effective: {EffectiveSummary}";
+    public string EffectiveSummary => string.IsNullOrWhiteSpace(KeysText) ? UiText("ui.label.none", "(none)") : string.Join(", ", WildAnimalsEditorHelpers.ParseCsvKeyList(KeysText));
+    public string EffectiveLabel => UiText("ui.message.effective", "Effective: {{effectiveSummary}}", ("effectiveSummary", EffectiveSummary));
     public string WarningText
     {
         get => _warningText;
@@ -504,8 +544,8 @@ public sealed class WildAnimalModGroupEditorViewModel : ObservableObject
     public void RefreshVisualState(WildAnimalDraftModGroupVisualState? state)
     {
         WarningText = state is null || state.UnknownKeys.Count == 0
-            ? "No warnings."
-            : $"Unknown farm animal keys: {string.Join(", ", state.UnknownKeys)}";
+            ? UiText("ui.label.no-warnings", "No warnings.")
+            : UiText("ui.message.unknown-farm-animal-keys.db6720f6", "Unknown farm animal keys: {{value}}", ("value", string.Join(", ", state.UnknownKeys)));
     }
 
     private void Reset()

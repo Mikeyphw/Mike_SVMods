@@ -1,3 +1,4 @@
+using static EggsInWild.Infrastructure.Integrations.StardewUi.EditorStrings;
 using System;
 using System.ComponentModel;
 using EggsInWild.Infrastructure.Integrations.StardewUi.WildAnimals;
@@ -7,6 +8,13 @@ namespace EggsInWild.Infrastructure.Integrations.StardewUi;
 
 public sealed class EggsInWildEditorHubViewModel : ObservableObject
 {
+    internal void RefreshEditorLocale()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(WildAnimalsTabText));
+        WildAnimals.RefreshEditorLocale();
+    }
+
     private const string WildAnimalsTabKey = "wildAnimals";
 
     private string _selectedTab;
@@ -26,7 +34,7 @@ public sealed class EggsInWildEditorHubViewModel : ObservableObject
 
     public bool IsWildAnimalsTab => string.Equals(_selectedTab, WildAnimalsTabKey, StringComparison.Ordinal);
 
-    public string WildAnimalsTabText => FormatTabText("Wild Animals", IsWildAnimalsTab, WildAnimals.HasPendingChanges);
+    public string WildAnimalsTabText => FormatTabText(UiText("ui.label.wild-animals", "Wild Animals"), IsWildAnimalsTab, WildAnimals.HasPendingChanges);
 
     public void ShowWildAnimalsTab() => SetTab(WildAnimalsTabKey);
 

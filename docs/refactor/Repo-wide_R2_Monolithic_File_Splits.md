@@ -6,10 +6,29 @@ This document defines the R2 refactoring effort to split monolithic files across
 
 ## Verification Script
 
-Use `scripts/verify_r2.sh` to verify phase completions:
+Use `scripts/verify_r2.sh` (Python 3 standard library; the shell entry point is
+unchanged) to verify phase completions. B02 replaces the old aggregate grep
+counts and region-marker checks with the authoritative source-placement
+contract in `scripts/verify_r2.py`.
+
+- Each extracted type must occur in its exact destination file and namespace.
+- Each planned method must have exactly one concrete declaration in its intended
+  partial class/file, not merely anywhere in the original or another partial.
+- Empty region/partial shells, comments, string text, local functions, calls,
+  duplicate definitions and literal-dead branches do not satisfy the contract.
+- Symbol-dependent Dev branches are inspected structurally. This is a bounded
+  lexical check for the existing C# declarations, not a full C# parser or
+  configuration evaluator. The existing `--build` gate remains necessary.
+- All selected phases are reported; any failed source check exits nonzero and
+  prevents the build gate. Current B05 baseline: all eight source-placement checks pass
+  (EIW-R2-1/2/3/4, LMH-R2-1/2 and RC-R2-1/2). The full game-dependent
+  build gate remains pending. Do not treat source placement as build qualification.
+- CI exercises the verifier's positive/negative fixtures plus the completed
+  phase checks via existing Python unittest discovery; all eight phases are
+  now required to pass.
 
 ```bash
-# All phases, grep-gates only
+# All phases, source-placement checks only
 bash scripts/verify_r2.sh /path/to/Mike_SVMods
 
 # Only EIW-R2-1
@@ -18,7 +37,7 @@ bash scripts/verify_r2.sh /path/to/Mike_SVMods --phase EIW-R2-1
 # Multiple phases
 bash scripts/verify_r2.sh /path/to/Mike_SVMods --phase EIW-R2-1 --phase LMH-R2-2
 
-# Grep-gates + build
+# Source placement + build
 bash scripts/verify_r2.sh /path/to/Mike_SVMods --build
 
 # Selected phases + build
@@ -161,14 +180,10 @@ Run Global Build gate.
 
 `r2-eiw-01: split DebugKnobs config types into files`
 
-### Strict Grep Gates
+### Source-placement gate
 
 ```bash
-# must be 0:
-rg -n 'class (DebugKnobsConfig|DesertTombKnobs|DesertTombGenerationKnobs|DesertTombSpawningKnobs|DesertTombPopulationKnobs|DesertTombLootLuckKnobs|DesertTombBreakablesKnobs|SpawningChanceModifiersKnobs|WeightingKnobs|MonstersKnobs|PharaohKnobs|SandiKnobs|CrawlerKnobs|HurricaneKnobs|MatangoKnobs)\b' EggsInWild/Infrastructure/Config/DebugKnobs.cs
-
-# must be 15:
-rg -n '^\s*(internal|public)?\s*class (DebugKnobsConfig|DesertTombKnobs|DesertTombGenerationKnobs|DesertTombSpawningKnobs|DesertTombPopulationKnobs|DesertTombLootLuckKnobs|DesertTombBreakablesKnobs|SpawningChanceModifiersKnobs|WeightingKnobs|MonstersKnobs|PharaohKnobs|SandiKnobs|CrawlerKnobs|HurricaneKnobs|MatangoKnobs)\b' EggsInWild/Infrastructure/Config/DebugKnobs -g'*.cs' | wc -l
+bash scripts/verify_r2.sh . --phase EIW-R2-1
 ```
 
 ---
@@ -224,14 +239,10 @@ Run Global Build gate.
 
 `r2-eiw-02: split WeggVerifier helper types into files`
 
-### Strict Grep Gates
+### Source-placement gate
 
 ```bash
-# must be 0:
-rg -n '^(public|internal)?\s*(record|class|enum|interface)\s+(WeggVerifyOptions|WeggVerifyResult|WeggVerifyStatus|WeggVerifyCheck|WeggVerifyReport|IContentPatcherApiProbe|WeightRow|WeightRowSet)\b' EggsInWild/Infrastructure/Diagnostics/WeggVerifier.cs
-
-# must be 8:
-rg -n '^(public|internal)?\s*(record|class|enum|interface)\s+(WeggVerifyOptions|WeggVerifyResult|WeggVerifyStatus|WeggVerifyCheck|WeggVerifyReport|IContentPatcherApiProbe|WeightRow|WeightRowSet)\b' EggsInWild/Infrastructure/Diagnostics/WeggVerify -g'*.cs' | wc -l
+bash scripts/verify_r2.sh . --phase EIW-R2-2
 ```
 
 ---
@@ -284,14 +295,10 @@ Run Global Build gate.
 
 `r2-eiw-03: extract AnimalNotes dump models into file`
 
-### Strict Grep Gates
+### Source-placement gate
 
 ```bash
-# must be 0:
-rg -n 'class (DumpModel|DumpConfigModel|DumpFarmerModel|DumpRecordModel|DumpRecordFarmerModel)\b' EggsInWild/Application/AnimalNotes/AnimalNotesOrchestrator.cs
-
-# must be 5:
-rg -n 'class (DumpModel|DumpConfigModel|DumpFarmerModel|DumpRecordModel|DumpRecordFarmerModel)\b' EggsInWild/Application/AnimalNotes/DumpModels.cs | wc -l
+bash scripts/verify_r2.sh . --phase EIW-R2-3
 ```
 
 ---
@@ -341,6 +348,7 @@ Convert `AnimalNotesOrchestrator` into a `partial` class and move methods into d
 - `ForceRecomputeStates`
 
 **ClientEvents.cs**
+- `GetPeerSyncPayload` (added after the original plan; belongs with client synchronization)
 - `TryHandleClientNoteFound`
 - `TryHandleClientQuestCompleted`
 
@@ -419,22 +427,11 @@ Run Global Build gate.
 
 `r2-eiw-04: split AnimalNotesOrchestrator into partial files`
 
-### Strict Grep Gates
+### Source-placement gate
 
 ```bash
-# must be 1 each (method definition presence):
-for m in DumpState Repair ForceRecomputeStates TryHandleClientNoteFound TryHandleClientQuestCompleted \
-         OnSaveLoaded OnSaving OnDayStarted OnDayEnding OnWarped HandleLocation \
-         ShouldRun EnsureInitialized ValidateSaveData Save GetEligibleAnimalTypes RefreshAnimalsOnFarm GetAnimalsOnFarm IsCoopOrBarn FindNewHatchedAnimals \
-         ToHashSetDict ReconcileState CreateUniqueToken EnsureUniqueTokens UpdateHomeReferencesFromCurrentAnimals ReconcileExistingNotesInAnimalHouses TryFindAnimalIdInHouse IsJunimoNoteId ExtractAnimalTokenFromNoteId NormalizeFlagsFromWorldState DeduplicatePending \
-         TranslateOrFallback ProcessPending TrySpawnNotes ResolveAnimalHome GetNoteBlockedReason GetQuestBlockedReason GetMailBlockedReason BuildCleanupBlockers ResetPlacementFailures RecordPlacementFailure TryFindPlacementTile \
-         TryIssueUnlockMailForAllFarmers TrackQuestCompletionsForAllFarmers SafeGetAllFarmers GetOrCreateFarmerState TryAddQuestToFarmer HasCompletedQuest HasReceivedMail HasMailForTomorrow AddMailForTomorrow TryGetDaysToMature CleanupCompleted
-do
-  rg -n "^[[:space:]]*(public|internal|private|protected).*[[:space:]]${m}[[:space:]]*\\(" EggsInWild/Application/AnimalNotes -g'AnimalNotesOrchestrator*.cs' | wc -l
-done
+bash scripts/verify_r2.sh . --phase EIW-R2-4
 ```
-
-Stop if any count is not `1`.
 
 ---
 
@@ -442,7 +439,8 @@ Stop if any count is not `1`.
 
 ## Target Files
 
-- `LetMeHatch/Cloning/ItemManager.cs` (1362 LOC) with explicit regions `#region Items` and `#region Eggs`
+- `LetMeHatch/Cloning/ItemManager.cs`: original Items and Eggs method groups.
+- B04: all 44 methods moved unchanged into the intended partial files in one commit; both source-placement gates pass. Full game-dependent build qualification is pending.
 
 ---
 
@@ -473,8 +471,8 @@ Convert `ItemManager` to partial and move the entire `#region Eggs` block into i
    - same namespace as `ItemManager.cs`
    - `partial class ItemManager` with same modifiers
 
-3. Cut/paste the entire `#region Eggs` … `#endregion` block into `ItemManager.Eggs.cs`.
-4. Remove that block from `ItemManager.cs`.
+3. Move the 17 methods in the original Eggs region (the markers no longer exist in the base file). See `EGGS` in `scripts/verify_r2.py`; membership recovered from revision `f8c2269`.
+4. Remove those method declarations from `ItemManager.cs`.
 5. Update LetMeHatch docs and mark LMH-R2-1 complete.
 
 ### Build Gate
@@ -483,21 +481,17 @@ Run Global Build gate.
 
 ### Acceptance Criteria
 
-- `#region Eggs` appears only in `ItemManager.Eggs.cs`
+- Every original Eggs method has exactly one implementation in `ItemManager.Eggs.cs` (region markers optional)
 - build passes
 
 ### Commit Message
 
 `r2-lmh-01: split ItemManager eggs region into partial file`
 
-### Strict Grep Gates
+### Source-placement gate
 
 ```bash
-# ItemManager.cs must not contain Eggs region:
-rg -n '#region Eggs' LetMeHatch/Cloning/ItemManager.cs && exit 1 || true
-
-# New file must contain it:
-rg -n '#region Eggs' LetMeHatch/Cloning/ItemManager.Eggs.cs
+bash scripts/verify_r2.sh . --phase LMH-R2-1
 ```
 
 ---
@@ -523,8 +517,8 @@ Same as LMH-R2-1.
 ### Steps
 
 1. Create `ItemManager.Items.cs` (same namespace, same `partial class ItemManager` modifiers).
-2. Cut/paste entire `#region Items` … `#endregion` block into `ItemManager.Items.cs`.
-3. Remove that block from `ItemManager.cs`.
+2. Move the 27 methods in the original Items region, as enumerated by `ITEMS` in `scripts/verify_r2.py` (revision `f8c2269`).
+3. Remove those method declarations from `ItemManager.cs`.
 4. Update LetMeHatch docs and mark LMH-R2-2 complete.
 
 ### Build Gate
@@ -533,19 +527,17 @@ Run Global Build gate.
 
 ### Acceptance Criteria
 
-- `ItemManager.cs` contains no `#region Items` or `#region Eggs`
+- Both original method groups have exactly one implementation per method in their assigned partial files (region markers optional)
 - build passes
 
 ### Commit Message
 
 `r2-lmh-02: split ItemManager items region into partial file`
 
-### Strict Grep Gates
+### Source-placement gate
 
 ```bash
-rg -n '#region (Items|Eggs)' LetMeHatch/Cloning/ItemManager.cs && exit 1 || true
-rg -n '#region Items' LetMeHatch/Cloning/ItemManager.Items.cs
-rg -n '#region Eggs' LetMeHatch/Cloning/ItemManager.Eggs.cs
+bash scripts/verify_r2.sh . --phase LMH-R2-2
 ```
 
 ---
@@ -554,7 +546,8 @@ rg -n '#region Eggs' LetMeHatch/Cloning/ItemManager.Eggs.cs
 
 ## Target Files
 
-- `RoosterControl/Helpers/RoosterControl.cs` (1026 LOC, `RoosterHelper` + debug records)
+- `RoosterControl/Helpers/RoosterControl.cs`: original helper and debug records.
+- B05: all four planned debug methods moved unchanged into `RoosterHelper.Debug.cs`, preserving Dev-only guards. Both RoosterControl source-placement gates pass; full build qualification remains pending.
 
 ---
 
@@ -605,14 +598,10 @@ Run Global Build gate.
 
 `r2-rc-01: extract RoosterHelper debug record models into file`
 
-### Strict Grep Gates
+### Source-placement gate
 
 ```bash
-# must be 0:
-rg -n 'record (DebugProduceDump|DebugProduceCacheStats|DebugWeightAnomaly|DebugProduceSlotDump|DebugResolutionStep)\b' RoosterControl/Helpers/RoosterControl.cs
-
-# must be 5:
-rg -n 'record (DebugProduceDump|DebugProduceCacheStats|DebugWeightAnomaly|DebugProduceSlotDump|DebugResolutionStep)\b' RoosterControl/Helpers/RoosterDebugModels.cs | wc -l
+bash scripts/verify_r2.sh . --phase RC-R2-1
 ```
 
 ---
@@ -663,30 +652,21 @@ Run Global Build gate.
 
 `r2-rc-02: split RoosterHelper debug methods into partial file`
 
-### Strict Grep Gates
+### Source-placement gate
 
 ```bash
-for m in LogOncePerDay MaybeLogDailyProduceSummary DebugDumpChosenProduce BuildSlotDump
-do
-  rg -n "^[[:space:]]*(public|internal|private|protected).*[[:space:]]${m}[[:space:]]*\\(" RoosterControl/Helpers -g'*.cs' | wc -l
-done
+bash scripts/verify_r2.sh . --phase RC-R2-2
 ```
-
-Stop if any count is not `1`.
 
 ---
 
-# Strict "Monolithic Completion" Verification (Repo-wide)
+# Monolithic Completion Verification (Repo-wide)
 
 Run after all phases:
 
 ```bash
-rg -n 'class DebugKnobsConfig\b' EggsInWild/Infrastructure/Config/DebugKnobs.cs && exit 1 || true
-rg -n 'record WeggVerifyOptions\b' EggsInWild/Infrastructure/Diagnostics/WeggVerifier.cs && exit 1 || true
-rg -n 'class DumpModel\b' EggsInWild/Application/AnimalNotes/AnimalNotesOrchestrator.cs && exit 1 || true
-rg -n 'record DebugProduceDump\b' RoosterControl/Helpers/RoosterControl.cs && exit 1 || true
-rg -n '#region (Items|Eggs)' LetMeHatch/Cloning/ItemManager.cs && exit 1 || true
+bash scripts/verify_r2.sh . --phase ALL --build
 ```
 
-All commands should exit with code 1 (meaning the pattern was NOT found), indicating successful completion.
-
+Completion requires all eight source-placement checks and the complete build
+gate to pass. Do not infer completion from a green portable CI run alone.

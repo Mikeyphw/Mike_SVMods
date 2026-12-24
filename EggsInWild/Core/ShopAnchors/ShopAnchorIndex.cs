@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
+using EggsInWild.Core.ShopProgression;
 using StardewValley.GameData.FarmAnimals;
 
 namespace EggsInWild.Core.ShopAnchors;
@@ -97,29 +97,5 @@ public sealed class ShopAnchorIndex
     }
 
     private static IEnumerable<string> EnumerateAlternateAnimalIds(FarmAnimalData parent)
-    {
-        var prop = parent.GetType().GetProperty("AlternatePurchaseTypes", BindingFlags.Instance | BindingFlags.Public);
-        if (prop?.GetValue(parent) is not System.Collections.IEnumerable alternates)
-            yield break;
-
-        foreach (var alt in alternates)
-        {
-            if (alt is null)
-                continue;
-
-            var idsProp =
-                alt.GetType().GetProperty("AnimalIds", BindingFlags.Instance | BindingFlags.Public)
-                ?? alt.GetType().GetProperty("AnimalIDs", BindingFlags.Instance | BindingFlags.Public)
-                ?? alt.GetType().GetProperty("AnimalIds", BindingFlags.Instance | BindingFlags.Public);
-
-            if (idsProp?.GetValue(alt) is not System.Collections.IEnumerable ids)
-                continue;
-
-            foreach (var raw in ids)
-            {
-                if (raw is string s)
-                    yield return s;
-            }
-        }
-    }
+        => AlternatePurchaseTypesAccessor.Read(parent).SelectMany(entry => entry.AnimalIds);
 }

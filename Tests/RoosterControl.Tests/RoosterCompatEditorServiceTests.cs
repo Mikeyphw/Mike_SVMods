@@ -26,8 +26,11 @@ public sealed class RoosterCompatEditorServiceTests
 
         var snapshot = service.LoadSnapshot(state, CreateAnimalData());
 
-        Assert.Equal(4, snapshot.EggGroups.Count);
-        Assert.Equal("Standard Eggs", snapshot.EggGroups[0].Category);
+        Assert.Equal(new[] { "Standard Eggs", "Large Eggs", "Special Eggs" },
+            snapshot.EggGroups.Select(group => group.Category).ToArray());
+        var displayedKinds = snapshot.EggGroups.SelectMany(group => group.Kinds).Select(kind => kind.Kind).ToArray();
+        Assert.Equal(CompatSelectionService.ManagedEggKinds.Count, displayedKinds.Length);
+        Assert.True(CompatSelectionService.ManagedEggKinds.ToHashSet().SetEquals(displayedKinds));
         Assert.Contains(snapshot.EggGroups[0].Kinds, k => k.Kind == EggKind.BrownEgg && k.SelectedSourceId == "b");
         Assert.Equal(new[] { "alpha", "beta" }, snapshot.ProviderRecords.Select(p => p.ProviderId).ToArray());
     }
@@ -65,11 +68,12 @@ public sealed class RoosterCompatEditorServiceTests
             {
                 [EggKind.BrownEgg] = "a",
             },
-            UseAllProviders = false,
-            SelectedProviderId = "alpha",
+            ProviderChoice = ProviderSelectionPolicy.Single("alpha"),
+            OfferedProviderIds = selectionService.RoosterCatalog.Sources.Select(s => s.SourceId).ToArray(),
         };
 
-        service.ApplyDraft(state, draft);
+        Assert.True(service.TryPrepareDraft(state, draft, out var candidate, out _));
+        ProviderSelectionPolicy.Commit(state, candidate, _ => { });
 
         Assert.Equal("a", state.SelectedEggSources[EggKind.BrownEgg]);
         Assert.Equal(new[] { "alpha" }, state.EnabledRoosterSources);
@@ -89,10 +93,12 @@ public sealed class RoosterCompatEditorServiceTests
 
         var service = new RoosterCompatEditorService(selectionService);
 
-        service.ApplyDraft(state, new RoosterCompatEditorDraft
+        Assert.True(service.TryPrepareDraft(state, new RoosterCompatEditorDraft
         {
-            UseAllProviders = true,
-        });
+            ProviderChoice = ProviderSelectionPolicy.All,
+            OfferedProviderIds = selectionService.RoosterCatalog.Sources.Select(s => s.SourceId).ToArray(),
+        }, out var candidate, out _));
+        ProviderSelectionPolicy.Commit(state, candidate, _ => { });
 
         Assert.Equal(new[] { "alpha", "beta" }, state.EnabledRoosterSources.OrderBy(x => x).ToArray());
     }

@@ -50,6 +50,25 @@ public sealed class LmhColorsEditorViewModelTests
         Assert.Equal(new Color(0xAA, 0xBB, 0xCC), saved!.OverrideColors["egg.void"]);
     }
 
+    [Fact]
+    public void ClonedColorDraft_SurvivesModeChange()
+    {
+        LmhColorsEditorDraft? saved = null;
+        var vm = CreateViewModel(draft => saved = draft);
+        vm.ShowClonedEggs();
+        vm.OverrideRows[0].SelectOverrideRow();
+        vm.SelectedOverrideColorText = "invalid";
+        Assert.True(vm.CanDiscard);
+        Assert.False(vm.CanSave);
+        vm.ShowSourceEggs();
+        Assert.True(vm.IsClonedEggMode);
+        vm.SelectedOverrideColorText = "#AABBCC";
+        vm.ShowSourceEggs();
+        Assert.True(vm.CanSave);
+        vm.Save();
+        Assert.Equal(new Color(0xAA, 0xBB, 0xCC), saved!.OverrideColors["egg.void"]);
+    }
+
     private static LmhColorsEditorViewModel CreateViewModel(Action<LmhColorsEditorDraft>? onSave = null)
         => new(
             new LmhColorsEditorService(),

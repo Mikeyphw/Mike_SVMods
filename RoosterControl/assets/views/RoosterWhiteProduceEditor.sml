@@ -20,6 +20,7 @@
                             <dropdown layout="stretch content"
                                       option-min-width="300"
                                       options={^Choices}
+                                      option-format={^ChoiceFormat}
                                       selected-option={<>Choice} />
                         </lane>
 

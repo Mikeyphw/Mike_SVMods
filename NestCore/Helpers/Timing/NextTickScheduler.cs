@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Mikew.NestCore.Helpers.Logging;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
@@ -16,7 +15,7 @@ namespace Mikew.NestCore.Helpers.Timing
     {
         private readonly IModHelper _helper;
         private readonly ILog _log;
-        private readonly Queue<Action> _queue = new();
+        private readonly NextTickQueue _queue = new();
         private bool _subscribed;
 
         public NextTickScheduler(IModHelper helper, ILog log)
@@ -31,18 +30,21 @@ namespace Mikew.NestCore.Helpers.Timing
         {
         }
 
+        /// <summary>Posts work from any thread. Throws if this scheduler was disposed.</summary>
         public void Enqueue(Action action)
         {
-            if (action == null)
-                throw new ArgumentNullException(nameof(action));
-
-            _queue.Enqueue(action);
+            if (!TryEnqueue(action))
+                throw new ObjectDisposedException(nameof(NextTickScheduler));
         }
 
+        /// <summary>Posts work from any thread; returns false after disposal.</summary>
+        public bool TryEnqueue(Action action) => _queue.TryEnqueue(action);
+
+        /// <summary>Dispose on the game thread, dropping pending work.</summary>
         public void Dispose()
         {
+            _queue.Dispose();
             Unsubscribe();
-            _queue.Clear();
         }
 
         private void Subscribe()
@@ -65,22 +67,8 @@ namespace Mikew.NestCore.Helpers.Timing
 
         private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
         {
-            if (_queue.Count == 0)
-                return;
-
-            while (_queue.Count > 0)
-            {
-                var action = _queue.Dequeue();
-                try
-                {
-                    action();
-                }
-                catch (Exception ex)
-                {
-                    LogScopedHelper.Log(_log, ScopedLogCatalog.ModNestCoreCategory.Runtime, $"NextTick action failed.\n{ex}", LogLevel.Error);
-                }
-            }
+            _queue.Drain(ex =>
+                LogScopedHelper.Log(_log, ScopedLogCatalog.ModNestCoreCategory.Runtime, $"NextTick action failed.\n{ex}", LogLevel.Error));
         }
     }
 }
-

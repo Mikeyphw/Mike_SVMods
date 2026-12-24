@@ -2,12 +2,10 @@ using System;
 using Microsoft.Xna.Framework.Graphics;
 using Mikew.NestCore.Models;
 using Mikew.NestCore.Helpers.Logging;
+using Mikew.NestCore.Helpers.Content;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using xTile;
-
-using LogScopedHelper = Mikew.NestCore.Helpers.Logging.LogScopedHelper;
-using ScopedLogCatalog = Mikew.NestCore.Helpers.Logging.ScopedLogCatalog;
 
 namespace Mikew.NestCore.Helpers
 {
@@ -15,159 +13,80 @@ namespace Mikew.NestCore.Helpers
     {
         private readonly ILog _log;
         private readonly string _modID;
+        private readonly string _root;
+        private readonly List<AssetData> _definitions = new();
+        private ModAssetRegistry _registry;
 
-        private Dictionary<
-            string,
-            Dictionary<AssetPathType, string>
-        > ModAssets { get; set; } = new Dictionary<string, Dictionary<AssetPathType, string>>();
-        
-        internal readonly List<AssetData> AssetsData = new();
-        public List<string> GamePaths { get; private set; } = new();
-
-        private readonly HashSet<string> _gamePathSet = new(StringComparer.OrdinalIgnoreCase);
-
-        public IReadOnlySet<string> GamePathSet => _gamePathSet;
-
-        public bool HasGamePath(string assetBaseName) => _gamePathSet.Contains(assetBaseName);
-
-        public ModAssetHandler(string modID, ILog log)
+        public ModAssetHandler(string modID, string modDirectory, ILog log)
         {
             _modID = modID;
+            _root = Path.GetFullPath(modDirectory);
             _log = log ?? throw new ArgumentNullException(nameof(log));
+            _registry = new(_root, Array.Empty<ModAssetSpec>());
         }
 
-        public ModAssetHandler(string modID, IMonitor monitor)
-            : this(modID, new SmapiLog(monitor))
-        {
-        }
+        public ModAssetHandler(string modID, string modDirectory, IMonitor monitor)
+            : this(modID, modDirectory, new SmapiLog(monitor)) {}
 
-        public enum AssetPathType
-        {
-            GamePath,
-            ModFolderPath
-        }
+        public enum AssetPathType { GamePath, ModFolderPath }
+        public enum FileExtension { Png, Tmx }
 
-        public enum FileExtension
-        {
-            Png,
-            Tmx
-        }
+        public IReadOnlyList<string> GamePaths => _registry.GamePaths;
+        public bool HasGamePath(string fullName) => _registry.TryGet(fullName, out _);
 
-        public string GetAssetPath<TEnum>(TEnum asset, AssetPathType assetDetail)
-            where TEnum : Enum
+        public string GetAssetPath(string fullName, AssetPathType pathType)
         {
-            string assetName = asset.ToString();
-            return GetPath(assetName, assetDetail);
-        }
-
-        public string GetAssetPath(string asset, AssetPathType assetDetail)
-        {
-            return GetPath(asset, assetDetail);
-        }
-
-        private string GetPath(string assetName, AssetPathType pathType)
-        {
-            if (
-                ModAssets.TryGetValue(assetName.ToLower(), out var innerDictionary)
-                && innerDictionary.TryGetValue(pathType, out var value)
-            )
-            {
-                return value;
-            }
-            else
-            {
-                // Log a message indicating why the path was not found
-                LogScopedHelper.Log(_log, ScopedLogCatalog.ModNestCoreCategory.Content, $"Path not found for asset '{assetName}' with path type '{pathType}'.", LogLevel.Warn);
-            }
-
+            if (!_registry.TryGetAvailable(fullName, out var asset) || asset is null)
+                throw new FileNotFoundException($"Unregistered or unavailable mod asset: {fullName}");
             return pathType switch
             {
-                AssetPathType.GamePath => $"Mods/{_modID}/erroritem",
-                AssetPathType.ModFolderPath => $"assets/objects/erroritem",
-                _ => string.Empty,
+                AssetPathType.GamePath => asset.GamePath,
+                AssetPathType.ModFolderPath => asset.RelativePath,
+                _ => throw new ArgumentOutOfRangeException(nameof(pathType))
             };
         }
 
-        public void AddAssets(List<AssetData> assetsToAdd)
-        {
-            AssetsData.AddRange(assetsToAdd);
-        }
+        public void AddAssets(List<AssetData> assetsToAdd) => _definitions.AddRange(assetsToAdd);
 
         public void SetUpAssets()
         {
-            foreach (var data in AssetsData)
+            var specs = new List<ModAssetSpec>();
+            foreach (var data in _definitions)
             {
-                var enumType = data.EnumAssetType;
-                var folder = data.EnumAssetFolder;
-                var fileExtension = data.FileExt;
-                string gamePath;
-
-                if (data.GamePath != null)
+                var prefix = data.GamePath ?? $"Mods/{_modID}";
+                var extension = data.FileExt switch
                 {
-                    gamePath = data.GamePath;
-                }
-                else
+                    FileExtension.Png => "png",
+                    FileExtension.Tmx => "tmx",
+                    _ => throw new NotSupportedException($"Unsupported asset type: {data.FileExt}")
+                };
+                foreach (var asset in Enum.GetNames(data.EnumAssetType))
                 {
-                    gamePath = $"Mods/{_modID}";
+                    // Preserve existing virtual spellings; the disk resolver retains actual casing.
+                    specs.Add(new($"{prefix}/{asset}".ToLowerInvariant(),
+                        $"assets/{data.EnumAssetFolder}/{asset}.{extension}"));
                 }
-
-                var assets = Enum.GetValues(enumType)
-                    .Cast<Enum>()
-                    .Select(enumValue => Enum.GetName(enumType, enumValue))
-                    .ToList();
-                var nonNullAssets = new List<string>(assets.Where(asset => asset != null)!);
-                AddModAssets(folder, nonNullAssets, fileExtension, gamePath);
             }
+            // Build/validate the whole batch, then replace the previous registry atomically.
+            _registry = new ModAssetRegistry(_root, specs);
         }
 
-        private void AddModAssets(
-            Enum folderType,
-            List<string> assetsList,
-            FileExtension fileExtension,
-            string? gamePath = null
-        )
+        public bool LoadModAssets(AssetRequestedEventArgs e)
         {
-            gamePath ??= $"Mods/{_modID}";
-            var folderName = folderType.ToString();
-            foreach (var asset in assetsList)
+            var name = e.NameWithoutLocale.BaseName;
+            if (!_registry.TryGetAvailable(name, out var asset) || asset is null)
             {
-                var gamePathString = $"{gamePath}/{asset}";
-                var modFolderPathString =
-                    $"assets/{folderName}/{asset}.{Enum.GetName(typeof(FileExtension), fileExtension)}";
-                ModAssets.Add(
-                    asset.ToLower(),
-                    new Dictionary<AssetPathType, string>
-                    {
-                        { AssetPathType.GamePath, gamePathString.ToLower() },
-                        { AssetPathType.ModFolderPath, modFolderPathString.ToLower() }
-                    }
-                );
-                var gp = ModAssets[asset.ToLower()][AssetPathType.GamePath];
-                GamePaths.Add(gp);
-                _gamePathSet.Add(gp);
+                if (HasGamePath(name))
+                    LogScopedHelper.Log(_log, ScopedLogCatalog.ModNestCoreCategory.Content,
+                        $"Registered asset is unavailable: '{name}'.", LogLevel.Warn);
+                return false;
             }
-        }
-
-        public void LoadModAssets(AssetRequestedEventArgs e)
-        {
-            var assetPath = GetAssetPath(
-                Path.GetFileName(e.NameWithoutLocale.BaseName),
-                AssetPathType.ModFolderPath
-            );
-            string assetExtension = Path.GetExtension(assetPath).Substring(1);
-
-            switch (assetExtension.ToLower())
+            switch (asset.Extension)
             {
-                case "png":
-                    e.LoadFromModFile<Texture2D>(assetPath, AssetLoadPriority.Medium);
-                    break;
-                case "tmx":
-                    e.LoadFromModFile<Map>(assetPath, AssetLoadPriority.Medium);
-                    break;
-                default:
- break;
+                case ".png": e.LoadFromModFile<Texture2D>(asset.RelativePath, AssetLoadPriority.Medium); return true;
+                case ".tmx": e.LoadFromModFile<Map>(asset.RelativePath, AssetLoadPriority.Medium); return true;
+                default: return false;
             }
         }
     }
 }
-

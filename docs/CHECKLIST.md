@@ -1,40 +1,48 @@
-# CHECKLIST — LetMeHatch
+# CHECKLIST — Repository
+
+**Current status (B12):** [ordered roadmap](ROADMAP.md) · [detailed implementation plan](IMPLEMENTATION_PLAN.md) · [qualification ledger](ci/B12_BASELINE.md) · [build and runtime QA](BUILD_AND_QA.md). B01–B11 and Dev debug recovery exist in PR #9; B13 action control source implemented; B21 is next after portable qualification. The original LMH-specific phases below are historical. R1 normalization source changes exist, but the legacy R1 verifier was reconciled in B13 and passes; full game builds remain pending.
 
 ## Repo Phase R1 — GMCM id/i18n Normalization
 
-See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1D.md) for full checklist.
+See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1E.md) for full checklist.
 
 ## Repo Phase R2 — Monolithic File Splits
 
 ### EggsInWild
 
+All four source-placement checks pass (B03). Fresh full build qualification remains pending.
+
 | Phase | Status |
 |-------|--------|
-| EIW-R2-1: Split DebugKnobs config types | [ ] |
-| EIW-R2-2: Split WeggVerifier helper types | [ ] |
-| EIW-R2-3: Extract Dump* models | [ ] |
-| EIW-R2-4: Split AnimalNotesOrchestrator | [ ] |
+| EIW-R2-1: Split DebugKnobs config types | Source placement passed |
+| EIW-R2-2: Split WeggVerifier helper types | Source placement passed |
+| EIW-R2-3: Extract Dump* models | Source placement passed |
+| EIW-R2-4: Split AnimalNotesOrchestrator | Source placement passed |
 
 ### LetMeHatch
 
+Both source-placement checks pass (B04). Fresh full build qualification remains pending.
+
 | Phase | Status |
 |-------|--------|
-| LMH-R2-1: Move #region Eggs | [ ] |
-| LMH-R2-2: Move #region Items | [ ] |
+| LMH-R2-1: Move #region Eggs | Source placement passed |
+| LMH-R2-2: Move #region Items | Source placement passed |
 
 ### RoosterControl
 
+Both source-placement checks pass (B05). Fresh full build qualification remains pending.
+
 | Phase | Status |
 |-------|--------|
-| RC-R2-1: Extract debug record models | [ ] |
-| RC-R2-2: Split debug methods | [ ] |
+| RC-R2-1: Extract debug record models | Source placement passed |
+| RC-R2-2: Split debug methods | Source placement passed |
 
 **Reference**: [Repo-wide R2 Documentation](refactor/Repo-wide_R2_Monolithic_File_Splits.md)
 
 ## Scope
 ## Phase 0 — Keep docs in sync
 - [ ] Update `docs/PLAN.md`, `docs/CHECKLIST.md`, `docs/TODO.md` as phases/steps complete.
-- [ ] Keep all debug/diagnostics options on GMCM page id `debug` only.
+- [x] Group debug controls under the debug hub (including Dev-only child pages); live validation pending.
 - [x] Keep option IDs stable forever (translation keys and field IDs depend on this).
 ## Phase 3 — Baseline GMCM menu via NestCore host + DSL
 - [x] Remove/retire legacy GMCM UI plumbing in favor of NestCore host + DSL.
@@ -64,6 +72,6 @@ See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1
 - [x] Keep config clean: remove overrides when equal to computed defaults.
 
 ### Phase 6 — Dynamic per-clone texture loader (flagged)
-- [ ] Add `DynamicCloneObjectTextureLoader`.
-- [ ] Register loader in content pipeline.
-- [ ] `dotnet build` remains green.
+- [x] Add `DynamicCloneObjectTextureLoader` (B09 object-texture source).
+- [x] Register loader in content pipeline (B09).
+- [ ] Qualify full game-dependent builds; male pack texture routing remains B23.

@@ -49,6 +49,33 @@ public sealed class LmhBreedingEditorViewModelTests
         Assert.Equal(0.77f, savedDraft.MaleChance["BlueChicken"]);
     }
 
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("1e99")]
+    [InlineData("invalid")]
+    public void InvalidNumericInput_IsDirtyButCannotSave(string value)
+    {
+        var vm = CreateViewModel();
+        Assert.False(vm.CanDiscard);
+        vm.NormalEggChanceText = value;
+        Assert.True(vm.CanDiscard);
+        Assert.False(vm.CanSave);
+        vm.OpenPack(vm.Packs[1]);
+        Assert.Equal("WhiteChicken", vm.SelectedFemale);
+        vm.Discard();
+        Assert.False(vm.CanDiscard);
+    }
+
+    [Fact]
+    public void NumericOnlyEdit_IsDirtyAndSaveable()
+    {
+        var vm = CreateViewModel();
+        vm.NormalEggChanceText = "0.12345";
+        Assert.True(vm.CanSave);
+        Assert.True(vm.CanDiscard);
+    }
+
     private static LmhBreedingEditorViewModel CreateViewModel(Action<string, string, LmhBreedingDraft>? onSave = null)
         => new(
             new LmhBreedingEditorService(),

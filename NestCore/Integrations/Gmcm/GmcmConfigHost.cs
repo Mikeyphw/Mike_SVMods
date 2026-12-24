@@ -10,7 +10,7 @@ namespace Mikew.NestCore.Integrations.Gmcm;
 /// Thin wrapper that binds a config source to the NestCore GMCM layout DSL.
 /// Use from <c>GameLaunched</c>; if GMCM isn't installed, <see cref="TryCreate"/> returns null.
 /// </summary>
-public sealed class GmcmConfigHost<TConfig>
+public sealed class GmcmConfigHost<TConfig> : IDisposable
     where TConfig : class, new()
 {
     private readonly IModHelper _helper;
@@ -22,7 +22,7 @@ public sealed class GmcmConfigHost<TConfig>
 
     private LayoutSpec? _lastLayout;
     private bool _autoRebuildSubscribed;
-    private bool _rebuildScheduled;
+    private bool _disposed;
 
     private bool _rebuildOnSaveLoaded = true;
     private bool _rebuildOnReturnedToTitle = true;
@@ -59,7 +59,7 @@ public sealed class GmcmConfigHost<TConfig>
         IModHelper helper,
         IManifest manifest,
         SmapiConfigProvider<TConfig> configProvider,
-        I18TranslationHelper? translation = null,
+        I18TranslationHelper translation,
         Action? onSaved = null,
         string gmcmModId = "spacechase0.GenericModConfigMenu",
         string gmcmOptionsModId = "jltaylor-us.GMCMOptions")
@@ -90,7 +90,7 @@ public sealed class GmcmConfigHost<TConfig>
         Func<TConfig> getConfig,
         Action reset,
         Action save,
-        I18TranslationHelper? translation = null,
+        I18TranslationHelper translation,
         Action? onSaved = null,
         string gmcmModId = "spacechase0.GenericModConfigMenu",
         string gmcmOptionsModId = "jltaylor-us.GMCMOptions")
@@ -118,6 +118,7 @@ public sealed class GmcmConfigHost<TConfig>
         bool force = true,
         bool attachLocaleHandler = true)
     {
+        if (_disposed) return;
         _gmcm.RebuildLayout(
             getConfig: _getConfig,
             reset: _reset,
@@ -147,6 +148,7 @@ public sealed class GmcmConfigHost<TConfig>
         Func<bool>? saveLoadedReady = null,
         int saveLoadedMaxTicks = 1)
     {
+        if (_disposed) return;
         _rebuildOnSaveLoaded = rebuildOnSaveLoaded;
         _rebuildOnReturnedToTitle = rebuildOnReturnedToTitle;
         _saveLoadedReady = saveLoadedReady;
@@ -203,7 +205,7 @@ public sealed class GmcmConfigHost<TConfig>
 
     private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
-        if (!_rebuildOnSaveLoaded)
+        if (Context.ScreenId != 0 || !_rebuildOnSaveLoaded)
             return;
 
         ScheduleRebuild(ready: _saveLoadedReady, maxTicks: _saveLoadedMaxTicks);
@@ -211,7 +213,7 @@ public sealed class GmcmConfigHost<TConfig>
 
     private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
     {
-        if (!_rebuildOnReturnedToTitle)
+        if (Context.ScreenId != 0 || !_rebuildOnReturnedToTitle)
             return;
 
         ScheduleRebuild(ready: null, maxTicks: 1);
@@ -219,38 +221,24 @@ public sealed class GmcmConfigHost<TConfig>
 
     private void ScheduleRebuild(Func<bool>? ready, int maxTicks)
     {
-        if (_rebuildScheduled)
-            return;
+        var spec = _lastLayout;
+        if (_disposed || spec is null) return;
+        if (_gmcm.ScheduleLastGood(ready, maxTicks)) return;
+        _gmcm.RebuildLayout(_getConfig, _reset, () => { _save(); _onSaved?.Invoke(); },
+            spec.Define, spec.FieldIdPrefix, spec.TitleScreenOnly, force: true,
+            attachLocaleHandler: spec.AttachLocaleHandler, ready: ready, readyTicks: maxTicks, nextTick: true);
+    }
 
-        if (_lastLayout is null)
-            return;
-
-        _rebuildScheduled = true;
-
-        var tries = 0;
-        EventHandler<UpdateTickedEventArgs>? onTick = null;
-        onTick = (_, __) =>
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (_autoRebuildSubscribed)
         {
-            tries++;
-            if (ready is not null && !ready() && tries < maxTicks)
-                return;
-
-            _helper.Events.GameLoop.UpdateTicked -= onTick;
-            _rebuildScheduled = false;
-
-            var spec = _lastLayout;
-            if (spec is null)
-                return;
-
-            RebuildLayout(
-                define: spec.Define,
-                fieldIdPrefix: spec.FieldIdPrefix,
-                titleScreenOnly: spec.TitleScreenOnly,
-                force: true,
-                attachLocaleHandler: spec.AttachLocaleHandler
-            );
-        };
-
-        _helper.Events.GameLoop.UpdateTicked += onTick;
+            _helper.Events.GameLoop.SaveLoaded -= OnSaveLoaded;
+            _helper.Events.GameLoop.ReturnedToTitle -= OnReturnedToTitle;
+        }
+        _lastLayout = null;
+        _gmcm.Dispose();
     }
 }

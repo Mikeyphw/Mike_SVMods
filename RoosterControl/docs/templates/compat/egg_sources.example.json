@@ -1,5 +1,5 @@
 {
-  "SchemaVersion": 1,
+  "SchemaVersion": 2,
   "Sources": [
     {
       "SourceId": "farmanimal:brown-chicken:egg0",
@@ -13,9 +13,10 @@
     },
     {
       "SourceId": "itemid:custom-blue-egg",
+      "ModId": "MyAuthor.MyMod",
       "DisplayName": "My Custom Blue Egg",
       "EggKind": "BlueEgg",
-      "ItemId": "MyAuthor.MyMod/CustomBlueEgg"
+      "ItemId": "MyAuthor.MyMod_CustomBlueEgg"
     }
   ]
 }

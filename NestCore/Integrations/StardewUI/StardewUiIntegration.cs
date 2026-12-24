@@ -1,8 +1,10 @@
 // FILE: NestCore/Integrations/StardewUI/StardewUiIntegration.cs
+using Mikew.NestCore.Helpers.Content;
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
+using Mikew.NestCore.Integrations.Compatibility;
 using StardewModdingAPI;
 using StardewUI.Framework;
 using StardewValley.Menus;
@@ -20,20 +22,53 @@ public sealed class StardewUiIntegration
     public const string DefaultStardewUiModId = "focustense.StardewUI";
 
     private readonly IManifest _manifest;
-    private bool _assetsPreloaded;
+    private readonly IStardewUiCoreApi _core;
+    private readonly IStardewUiMarkupApi? _markup;
+    private readonly IStardewUiCustomDataApi? _customData;
+    private readonly IStardewUiAssetPreloadApi? _assetPreload;
+    private readonly IStardewUiModelPreloadApi? _modelPreload;
+#if NEST_DEV
+    private readonly IStardewUiHotReloadApi? _hotReload;
+#endif
+    private readonly string _modDirectory;
+    private readonly AssetRegistrationLedger _ledger;
+    private static readonly Dictionary<(string Mod, string Directory, string Provider), AssetRegistrationLedger> Ledgers = new();
 
-    private StardewUiIntegration(IManifest manifest, IViewEngine engine)
+    private StardewUiIntegration(IManifest manifest, IStardewUiCoreApi core, IModRegistry registry,
+        OptionalApiDiscovery discovery, string directory, string provider)
     {
         _manifest = manifest;
-        Engine = engine;
+        _core = core;
+        Engine = discovery.Get(() => registry.GetApi<IViewEngine>(provider));
+        _markup = discovery.Get(() => registry.GetApi<IStardewUiMarkupApi>(provider));
+        _customData = discovery.Get(() => registry.GetApi<IStardewUiCustomDataApi>(provider));
+        _assetPreload = discovery.Get(() => registry.GetApi<IStardewUiAssetPreloadApi>(provider));
+        _modelPreload = discovery.Get(() => registry.GetApi<IStardewUiModelPreloadApi>(provider));
+#if NEST_DEV
+        _hotReload = discovery.Get(() => registry.GetApi<IStardewUiHotReloadApi>(provider));
+#endif
+        _modDirectory = CanonicalDirectory(directory);
+        var key = (manifest.UniqueID.ToUpperInvariant(),
+            OperatingSystem.IsWindows() ? _modDirectory.ToUpperInvariant() : _modDirectory,
+            provider.ToUpperInvariant());
+        if (!Ledgers.TryGetValue(key, out var ledger))
+            Ledgers.Add(key, ledger = new AssetRegistrationLedger());
+        _ledger = ledger;
 
         ViewsPrefix = $"Mods/{manifest.UniqueID}/Views";
         SpritesPrefix = $"Mods/{manifest.UniqueID}/Sprites";
         CustomDataPrefix = $"Mods/{manifest.UniqueID}";
     }
 
-    /// <summary>Underlying StardewUI engine API.</summary>
-    public IViewEngine Engine { get; }
+    /// <summary>Full compatibility API, when all of its methods are available.</summary>
+    public IViewEngine? Engine { get; }
+    public bool SupportsMarkup => _markup is not null;
+    public bool SupportsCustomData => _customData is not null;
+    public bool SupportsAssetPreload => _assetPreload is not null;
+    public bool SupportsModelPreload => _modelPreload is not null;
+#if NEST_DEV
+    public bool SupportsHotReload => _hotReload is not null;
+#endif
 
     /// <summary>Resolved view asset-name prefix, e.g. Mods/MyMod/Views.</summary>
     public string ViewsPrefix { get; private set; }
@@ -52,27 +87,90 @@ public sealed class StardewUiIntegration
         IManifest manifest,
         string stardewUiModId = DefaultStardewUiModId)
     {
-        var engine = helper.ModRegistry.GetApi<IViewEngine>(stardewUiModId);
-        return engine is null ? null : new StardewUiIntegration(manifest, engine);
+        var discovery = new OptionalApiDiscovery($"{manifest.UniqueID}/{stardewUiModId}",
+            message => ModEntry.MonitorInstance?.Log(message, LogLevel.Debug));
+        var core = discovery.Get(() => helper.ModRegistry.GetApi<IStardewUiCoreApi>(stardewUiModId));
+        return core is null ? null : new StardewUiIntegration(manifest, core, helper.ModRegistry,
+            discovery, helper.DirectoryPath, stardewUiModId);
     }
 
     /// <summary>
     /// Registers view/sprite/custom-data directories using conventions.
-    /// Safe to call multiple times; last call wins.
+    /// Repeated identical mappings are no-ops; conflicting mappings require restart.
     /// </summary>
     public void RegisterAssets(StardewUiAssetsOptions? options = null)
     {
         options ??= new StardewUiAssetsOptions();
 
-        ViewsPrefix = options.ViewsPrefix ?? $"Mods/{_manifest.UniqueID}/Views";
-        SpritesPrefix = options.SpritesPrefix ?? $"Mods/{_manifest.UniqueID}/Sprites";
-        CustomDataPrefix = options.CustomDataPrefix ?? $"Mods/{_manifest.UniqueID}";
+        string views = Prefix(options.ViewsPrefix ?? $"Mods/{_manifest.UniqueID}/Views");
+        string sprites = Prefix(options.SpritesPrefix ?? $"Mods/{_manifest.UniqueID}/Sprites");
+        string custom = Prefix(options.CustomDataPrefix ?? $"Mods/{_manifest.UniqueID}");
+        var mappings = new List<AssetRegistrationLedger.Mapping>();
+        Add("views", views, options.ViewsDir, required: true);
+        Add("sprites", sprites, options.SpritesDir, required: false);
+        Add("data", custom, options.CustomDataDir, required: false);
+        if (_customData is null && mappings.Any(mapping => mapping.Kind == "data"))
+            throw new NotSupportedException("This StardewUI version does not support custom data registration.");
+        try
+        {
+            _ledger.Register(mappings, mapping =>
+            {
+                var relative = Path.GetRelativePath(_modDirectory, mapping.Directory);
+                switch (mapping.Kind)
+                {
+                    case "views": _core.RegisterViews(mapping.Prefix, relative); break;
+                    case "sprites": _core.RegisterSprites(mapping.Prefix, relative); break;
+                    case "data": _customData!.RegisterCustomData(mapping.Prefix, relative); break;
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            ModEntry.MonitorInstance?.Log($"StardewUI asset registration refused: {ex.Message}", LogLevel.Warn);
+            throw;
+        }
+        ViewsPrefix = _ledger.RegisteredPrefix("views", views);
+        SpritesPrefix = _ledger.RegisteredPrefix("sprites", sprites);
+        CustomDataPrefix = _ledger.RegisteredPrefix("data", custom);
 
-        Engine.RegisterViews(ViewsPrefix, options.ViewsDir);
-        Engine.RegisterSprites(SpritesPrefix, options.SpritesDir);
+        void Add(string kind, string prefix, string? directory, bool required)
+        {
+            if (string.IsNullOrWhiteSpace(directory) && !required) return;
+            if (!AssetPathPolicy.TryNormalize(directory, out var relative))
+                throw new ArgumentException($"Invalid mod-relative StardewUI {kind} directory.");
+            var resolved = AssetPathPolicy.ResolveExisting(_modDirectory, relative, directory: true);
+            if (resolved is null)
+            {
+                // An explicit existing but unsafe/ambiguous directory must not be silently accepted.
+                if (required || Directory.Exists(Path.Combine(_modDirectory, relative)) ||
+                    File.Exists(Path.Combine(_modDirectory, relative)))
+                    throw new DirectoryNotFoundException($"Missing, unsafe or ambiguous StardewUI {kind} directory: {directory}");
+                return;
+            }
+            var path = Path.GetFullPath(Path.Combine(_modDirectory, resolved));
+            mappings.Add(new(kind, prefix, path));
+        }
+    }
 
-        if (!string.IsNullOrWhiteSpace(options.CustomDataDir))
-            Engine.RegisterCustomData(CustomDataPrefix, options.CustomDataDir!);
+    private static string Prefix(string prefix)
+    {
+        if (!AssetPathPolicy.TryNormalize(prefix, out var value))
+            throw new ArgumentException("Invalid StardewUI asset prefix.");
+        return value;
+    }
+
+    private static string CanonicalDirectory(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(full)!;
+        var current = root;
+        foreach (var part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var next = new DirectoryInfo(Path.Combine(current, part));
+            current = next.Exists && next.LinkTarget is not null
+                ? next.ResolveLinkTarget(true)!.FullName : next.FullName;
+        }
+        return Path.TrimEndingDirectorySeparator(current);
     }
 
 #if NEST_DEV
@@ -80,13 +178,13 @@ public sealed class StardewUiIntegration
     /// Enables StardewUI hot reloading. Dev-only: do not ship in Release builds.
     /// </summary>
     public void EnableHotReloading(string? sourceDirectory = null)
-        => Engine.EnableHotReloading(sourceDirectory);
+        => _hotReload?.EnableHotReloading(sourceDirectory);
 
     /// <summary>
     /// Dev-only convenience wrapper that attempts to auto-detect a project directory for source-sync hot reload.
     /// </summary>
     public void EnableHotReloadingWithSourceSync([CallerFilePath] string? callerFilePath = null)
-        => Engine.EnableHotReloading(FindProjectDirectory(callerFilePath));
+        => _hotReload?.EnableHotReloading(FindProjectDirectory(callerFilePath));
 
     private static string? FindProjectDirectory(string? sourceFilePath)
     {
@@ -109,16 +207,14 @@ public sealed class StardewUiIntegration
     /// </summary>
     public void PreloadAssetsOnce()
     {
-        if (_assetsPreloaded)
-            return;
-
-        Engine.PreloadAssets();
-        _assetsPreloaded = true;
+        if (_assetPreload is not null) _ledger.PreloadAssets(_assetPreload.PreloadAssets);
     }
 
-    /// <summary>Preloads reflection metadata for model types used as binding contexts.</summary>
+    /// <summary>Preloads only new reflection model types.</summary>
     public void PreloadModels(params Type[] types)
-        => Engine.PreloadModels(types);
+        {
+        if (_modelPreload is not null) _ledger.PreloadModels(types, _modelPreload.PreloadModels);
+    }
 
     /// <summary>Builds a fully-qualified view asset name from a short view name.</summary>
     public string GetViewAssetName(string viewName)
@@ -126,11 +222,11 @@ public sealed class StardewUiIntegration
 
     /// <summary>Creates a Stardew menu from a registered view asset (short view name).</summary>
     public IClickableMenu CreateMenu(string viewName, object? context = null)
-        => Engine.CreateMenuFromAsset(GetViewAssetName(viewName), context);
+        => _core.CreateMenuFromAsset(GetViewAssetName(viewName), context);
 
     /// <summary>Creates a menu controller from a registered view asset (short view name).</summary>
     public IMenuController CreateMenuController(string viewName, object? context = null)
-        => Engine.CreateMenuControllerFromAsset(GetViewAssetName(viewName), context);
+        => _core.CreateMenuControllerFromAsset(GetViewAssetName(viewName), context);
 
     /// <summary>
     /// Creates a HUD drawable from a registered view asset (short view name).
@@ -138,10 +234,18 @@ public sealed class StardewUiIntegration
     /// </summary>
     public IViewDrawable CreateHudDrawable(string viewName, object? context = null, Vector2? maxSize = null)
     {
-        var drawable = Engine.CreateDrawableFromAsset(GetViewAssetName(viewName));
-        drawable.Context = context;
-        drawable.MaxSize = maxSize;
-        return drawable;
+        var drawable = _core.CreateDrawableFromAsset(GetViewAssetName(viewName));
+        try
+        {
+            drawable.Context = context;
+            drawable.MaxSize = maxSize;
+            return drawable;
+        }
+        catch
+        {
+            Dsl.StardewUiCleanup.Run(drawable.Dispose);
+            throw;
+        }
     }
 
     /// <summary>
@@ -151,7 +255,7 @@ public sealed class StardewUiIntegration
     /// <param name="context">Optional binding context.</param>
     /// <returns>The created menu.</returns>
     public IClickableMenu CreateMenuFromMarkup(string markup, object? context = null)
-        => Engine.CreateMenuFromMarkup(markup, context);
+        => (_markup ?? throw new NotSupportedException("StardewUI markup API unavailable.")).CreateMenuFromMarkup(markup, context);
 
     /// <summary>
     /// Creates a menu controller from inline StarML markup.
@@ -160,7 +264,7 @@ public sealed class StardewUiIntegration
     /// <param name="context">Optional binding context.</param>
     /// <returns>The created controller.</returns>
     public IMenuController CreateMenuControllerFromMarkup(string markup, object? context = null)
-        => Engine.CreateMenuControllerFromMarkup(markup, context);
+        => (_markup ?? throw new NotSupportedException("StardewUI markup API unavailable.")).CreateMenuControllerFromMarkup(markup, context);
 
     /// <summary>
     /// Creates a HUD drawable from inline StarML markup.
@@ -171,18 +275,30 @@ public sealed class StardewUiIntegration
     /// <returns>The created drawable.</returns>
     public IViewDrawable CreateHudDrawableFromMarkup(string markup, object? context = null, Vector2? maxSize = null)
     {
-        var drawable = Engine.CreateDrawableFromMarkup(markup);
-        drawable.Context = context;
-        drawable.MaxSize = maxSize;
-        return drawable;
+        var drawable = (_markup ?? throw new NotSupportedException("StardewUI markup API unavailable.")).CreateDrawableFromMarkup(markup);
+        try
+        {
+            drawable.Context = context;
+            drawable.MaxSize = maxSize;
+            return drawable;
+        }
+        catch
+        {
+            Dsl.StardewUiCleanup.Run(drawable.Dispose);
+            throw;
+        }
     }
 
     private static string QualifyAsset(string prefix, string name, string stripExtension)
     {
-        var normalized = (name ?? string.Empty).Replace('\\', '/').TrimStart('/');
+        if (!AssetPathPolicy.TryNormalize(name, out var normalized))
+            throw new ArgumentException("Invalid StardewUI view asset name.", nameof(name));
         if (normalized.EndsWith(stripExtension, StringComparison.OrdinalIgnoreCase))
             normalized = normalized[..^stripExtension.Length];
 
+        if (!AssetPathPolicy.TryNormalize(normalized, out var stripped))
+            throw new ArgumentException("Invalid StardewUI view asset name.", nameof(name));
+        normalized = stripped;
         return normalized.StartsWith("Mods/", StringComparison.OrdinalIgnoreCase)
             ? normalized
             : $"{prefix}/{normalized}";

@@ -1,0 +1,201 @@
+[
+  {
+    "batch": "B13",
+    "project": "LetMeHatch.Portable.Tests",
+    "test_file": "Tests/NestCore.Tests/GmcmActionGestureTests.cs",
+    "class_name": "NestCore.Tests.GmcmActionGestureTests",
+    "production": [
+      "NestCore/Integrations/Gmcm/GmcmActionGesture.cs"
+    ],
+    "facts": [
+      "ValidPressReleaseDispatchesExactlyOnce",
+      "HeldAndRepeatedPressDoNotActivate",
+      "DisabledPressCannotBeActivatedByLaterRelease",
+      "ReleaseOutsideOrDisabledCancels",
+      "DifferentButtonCannotCompleteGesture",
+      "CloseFocusLossOrScrollCancelsPress",
+      "CloseOrResetBeforeDispatchCancelsPending",
+      "DispatchRevalidatesEligibilityAndDoesNotRetry"
+    ]
+  },
+  {
+    "batch": "B14/B15/B18",
+    "project": "LetMeHatch.Portable.Tests",
+    "test_file": "Tests/LetMeHatch.Portable.Tests/StardewUiLifecycleTests.cs",
+    "class_name": "StardewUiLifecycleTests",
+    "production": [
+      "NestCore/Integrations/StardewUI/Dsl/StardewUiMenuHost.cs",
+      "NestCore/Integrations/StardewUI/Dsl/StardewUiHudHost.cs",
+      "NestCore/Helpers/UI/UiDispatchSession.cs"
+    ],
+    "facts": [
+      "HudReuseRepositionAndDirectDisposal",
+      "HudScreenAnchorsAndThrowingTeardown",
+      "PlainMenuUsesConfigAndGuardOnceAndReleasesAfterView",
+      "ConfigurationFailureDisposesControllerAndOwner",
+      "ManagedDeclinedAndCustomCloseDoNotReplaceActive",
+      "UnrelatedActiveMenuIsNotReplacedOrConfigured",
+      "TitleAndBlockedPlayerCannotOpenStandalone",
+      "ReentrantConfigurationCannotOverwriteNewActiveMenu",
+      "ReentrantHostResetCancelsInstallation",
+      "ClosingOwnedRootWithUnrelatedChildIsRefused",
+      "OtherScreenCannotReuseOrCloseOriginal",
+      "ForcedSessionCleanupSuppressesReopenAndPreservesUnrelatedMenu",
+      "HudSessionTeardownAllowsFreshShow",
+      "LayoutRejectsMissingViewAndDuplicateCrossKindId",
+      "LayoutRegistrationFailureRetainsLiveHandleAndOldDefinitions",
+      "IndependentScreensKeepRequestsAndCloseOnlyOwnMenu",
+      "HudSessionEventsAndInactiveScreenSweepAreIndependent",
+      "SessionChangedDuringContextConstructionRefusesInstall",
+      "CommandNotificationsAndApplyRunOnlyOnOwnerTick",
+      "AsyncFailureIsReportedAndBusyClearedOnlyOnOwner",
+      "ClosingMenuCancelsWorkAndLateCompletionCannotReachReopen",
+      "CancelledWorkClearsBusyAndExposesCancellation",
+      "LauncherRefusesForeignParentThenProtectsDraftOnReopen"
+    ]
+  },
+  {
+    "batch": "B16",
+    "project": "LetMeHatch.Portable.Tests",
+    "test_file": "Tests/LetMeHatch.Portable.Tests/SafeRebuildTests.cs",
+    "class_name": "SafeRebuildTests",
+    "production": [
+      "NestCore/Integrations/Gmcm/GmcmRegistration.cs",
+      "NestCore/Integrations/StardewUI/AssetRegistrationLedger.cs"
+    ],
+    "facts": [
+      "GmcmBuildFailureRestoresConfirmedPreviousDefinition",
+      "GmcmUnknownRegisterFailureNeverUnregistersUnconfirmedOwner",
+      "GmcmRemovalFailureFencesSubsequentRegistration",
+      "MappingDedupAndConflictPreflight",
+      "MappingFailureFencesRetry",
+      "PreloadOnceAndIncrementalModelTypes"
+    ]
+  },
+  {
+    "batch": "B17",
+    "project": "LetMeHatch.Portable.Tests",
+    "test_file": "Tests/LetMeHatch.Portable.Tests/OptionalApiTests.cs",
+    "class_name": "OptionalApiTests",
+    "production": [
+      "NestCore/Framework/GmcmApiBindings.cs",
+      "NestCore/Framework/GmcmOptionsBindings.cs"
+    ],
+    "facts": [
+      "MissingCoreDoesNotProbeOptionalGmcm",
+      "GmcmCoreSurvivesFullMirrorAndOptionalFailures",
+      "ModernComplexPreferredAndFailureDoesNotAppendFallback",
+      "ReleasedComplexPreservesCallbacksAndFieldIdentity",
+      "ReadFailureFencesCapabilityAndChildNeverSubstitutesTopLevel",
+      "OlderOptionsColorStillWorksWithIndependentImageApi",
+      "ModernOptionsColorReceivesSwatchAndNeverBindsLegacyColor",
+      "DiscoveryLogsOnceAndStardewCoreDoesNotRequirePreload",
+      "SwatchFactoryBindsIndependentlyAndReceivesCustomDelegates"
+    ]
+  },
+  {
+    "batch": "B19/B20",
+    "project": "LetMeHatch.Portable.Tests",
+    "test_file": "Tests/LetMeHatch.Portable.Tests/NativeGmcmFallbackTests.cs",
+    "class_name": "NativeGmcmFallbackTests",
+    "production": [
+      "NestCore/Integrations/Gmcm/NativeGmcmFallback.cs",
+      "NestCore/Integrations/Gmcm/GmcmImageChoiceSession.cs"
+    ],
+    "facts": [
+      "ColorRgbValidAndHiddenAlphaPreserved",
+      "ColorRgbaValidAndExplicitAlpha",
+      "UnchangedColorCannotUndoEarlierCheckbox",
+      "NativeStableChoicePreservesUnknownAndUsesSemanticIds",
+      "NativeChoiceEmptyCatalogRegistersOnlyParagraph",
+      "NativeImageChoiceRetainsUnknownIndexAndRejectsChangedCatalog",
+      "NativeUnsignedIndexValidatesCurrentBoundsWithoutClamping",
+      "ArbitraryEmptyIndexHasNoSetterAndZeroMaximumIsOneChoice",
+      "VisualAutoClampAndUnchangedSaveDoNotWrite",
+      "VisualAndNativeChoicesAgreeAcrossCatalogReorderAndRemoval",
+      "NativeFallbackCannotOverwriteAnExternallyChangedDraft"
+    ]
+  },
+  {
+    "batch": "B20",
+    "project": "LetMeHatch.Portable.Tests",
+    "test_file": "Tests/LetMeHatch.Portable.Tests/GmcmWidgetSafetyTests.cs",
+    "class_name": "GmcmWidgetSafetyTests",
+    "production": [
+      "NestCore/Integrations/Gmcm/GmcmWidgetOptions.cs",
+      "NestCore/Integrations/Gmcm/GmcmImageChoiceSession.cs",
+      "NestCore/Integrations/Gmcm/GmcmParagraphText.cs"
+    ],
+    "facts": [
+      "EmptyCatalogIsNonemptySafeKeepLane",
+      "SnapshotCachesDimensionsAndDrawNeverReenumerates",
+      "SemanticReorderPersistsSelectedIdNotPosition",
+      "RemovedOriginalShowsKeepAndRemovedTargetNeverWrites",
+      "DuplicateCatalogAndSupplierFailureFailClosed",
+      "PositionalReorderWithDifferentTexturesRefusesWrite",
+      "DisposalAfterSnapshotDoesNotDrawOrDisposeBorrowedTexture",
+      "TypedWidgetOptionsClampInvalidRawArguments",
+      "LocalSwatchPremultipliesAlphaWithoutChangingOpacity",
+      "StyledFragmentsKeepOnlyAllowedTagsAndDecodePlainEntities",
+      "MalformedStyledTextRemainsLiteralAndXmlSafe",
+      "WrapRespondsToWidthAndLongWordsAndExplicitNewlines"
+    ]
+  },
+  {
+    "batch": "B29",
+    "project": "LetMeHatch.Portable.Tests",
+    "test_file": "Tests/LetMeHatch.Portable.Tests/TranslationServiceTests.cs",
+    "class_name": "TranslationServiceTests",
+    "production": [
+      "NestCore/Helpers/Localization/EditorLocalization.cs"
+    ],
+    "facts": [
+      "EditorLocalizerReevaluatesLocaleAndFormatsNumericTokens",
+      "EditorNumericDraftsAcceptBothDecimalMarksButRejectGroupingAndNonFiniteValues",
+      "ActiveLocaleIsLiveAcrossInstancesAndFallbackChain",
+      "KeyEqualValueIsNotMissingAndEmptyHasSafeFallback",
+      "NestedScopeSharesCaseInsensitiveObservations",
+      "NamedTokensAreSinglePassAndDiagnosticsAreShared",
+      "LegacyFormattingIsExplicitAndRejectsBrokenOrNamedFormats",
+      "PlayerTextRefusesMalformedLocalizedTemplateOrOmittedRequiredName",
+      "PlayerTextUsesCurrentLocaleAndPreservesNamedValueOrdering",
+      "AuditIsReadOnlyAndDetectsCaseInsensitiveDuplicateNonStrings"
+    ]
+  },
+  {
+    "batch": "B21",
+    "project": "RoosterControl.Compat.Portable.Tests",
+    "test_file": "Tests/RoosterControl.Compat.Portable.Tests/ProviderSelectionPolicyTests.cs",
+    "class_name": "RoosterControl.Compat.Portable.Tests.ProviderSelectionPolicyTests",
+    "production": [
+      "RoosterControl/Application/Compat/ProviderSelectionPolicy.cs"
+    ],
+    "facts": [
+      "AllUnchangedDoesNotPersist",
+      "AllToSingleThenAllWritesExactlyOncePerChange",
+      "ExistingSubsetAndUnknownRemainKeep",
+      "CatalogReorderDoesNotChangeChoice",
+      "RemovedProviderAndChangedAllCatalogAreRejected",
+      "EmptyCatalogAndBadTokenDoNotOverwriteState",
+      "ReservedTokenLikeProviderIdsCannotCollide",
+      "WriteFailureLeavesLiveStateUntouched",
+      "DiscardedDraftAndUnrelatedEggEditPreserveSubset",
+      "EquivalentSingleAndCaseInsensitiveSetDoNotPersist",
+      "ReopenedDraftUsesLiveProviderCatalogAndPreservesEggChoice"
+    ]
+  },
+  {
+    "batch": "B31",
+    "project": "RoosterControl.Compat.Portable.Tests",
+    "test_file": "Tests/RoosterControl.Compat.Portable.Tests/ProviderPreviewTests.cs",
+    "class_name": "RoosterControl.Compat.Portable.Tests.ProviderPreviewTests",
+    "production": [
+      "RoosterControl/Application/Compat/ProviderPreviewPolicy.cs"
+    ],
+    "facts": [
+      "RealMaleWinsOverBothAndFemale",
+      "MissingCandidatesFallThroughOnlyWithinProvider",
+      "MissingOrAmbiguousProviderHasNoPreview"
+    ]
+  }
+]

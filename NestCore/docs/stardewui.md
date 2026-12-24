@@ -26,7 +26,7 @@ private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
     {
         layout.Menu("config", menu => menu
             .View("config")
-            .Context(() => new ConfigViewModel()));
+            .Context(launch => new ConfigViewModel(launch.Session)));
     });
 }
 
@@ -97,15 +97,15 @@ internal sealed class ConfigViewModel : ObservableObject
         set => SetProperty(ref _message, value);
     }
 
-    public AsyncRelayCommand Refresh { get; }
+    public AsyncRelayCommand<object?, string> Refresh { get; }
 
-    public ConfigViewModel()
+    public ConfigViewModel(UiDispatchSession session)
     {
-        Refresh = new AsyncRelayCommand(async () =>
+        Refresh = new(session, async (_, token) =>
         {
-            await Task.Delay(250);
-            Message = $"Updated at {DateTime.Now:T}";
-        });
+            await Task.Delay(250, token);
+            return $"Updated at {DateTime.Now:T}";
+        }, result => Message = result, onError: ex => Message = ex.Message);
     }
 }
 ```
@@ -124,35 +124,15 @@ internal sealed class ConfigViewModel : ObservableObject
 ## HUD overlay example (create/draw/dispose)
 
 ```csharp
-private IViewDrawable? _hud;
-private HudOverlayViewModel? _hudVm;
+// Declare this in the host's layout:
+layout.Hud("status", hud => hud.View("hud_overlay")
+    .Context(launch => new HudOverlayViewModel(launch.Session)));
 
-private void EnableHud()
-{
-    if (_ui is null || _hud is not null)
-        return;
-
-    _hudVm = new HudOverlayViewModel();
-    _hud = _ui.CreateHudDrawable("hud_overlay", _hudVm);
-    Helper.Events.Display.RenderedHud += OnRenderedHud;
-    Helper.Events.GameLoop.ReturnedToTitle += OnReturnedToTitle;
-}
-
-private void DisableHud()
-{
-    Helper.Events.Display.RenderedHud -= OnRenderedHud;
-    Helper.Events.GameLoop.ReturnedToTitle -= OnReturnedToTitle;
-
-    _hud?.Dispose();
-    _hud = null;
-    _hudVm = null;
-}
-
-private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
-    => _hud?.Draw(e.SpriteBatch, new Vector2(16, 16));
-
-private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
-    => DisableHud();
+// Keep one host for all local screens. Calls affect only the current screen.
+_hudHost = _uiHost.CreateHudHost();
+_hudHost.Show("status", () => new Vector2(16, 16));
+_hudHost.Hide("status"); // explicit per-screen hide
+// Dispose the host only when shutting down the integration.
 ```
 
 ## Dev-only: hot reload gating (WEGG_DEV)
@@ -164,3 +144,16 @@ NestCore gates hot reload helpers behind `WEGG_DEV`, matching the pattern in Egg
   - `StardewUiIntegration.EnableHotReloadingWithSourceSync(...)`
 
 In Release builds those methods are not available.
+
+## Updating bound properties after background work
+
+Use the view's `StardewUiLaunch.Session` for UI work. The session drains
+the shared next-tick queue primitive only on the owning screen and game
+thread, cancels when closed or when the save changes, and drops stale posts.
+`AsyncRelayCommand<TParameter, TResult>` executes pure background work,
+then applies returned data and reports errors on that session's game tick.
+Never access game objects or mutate bound properties from the worker.
+`NextTickScheduler` remains available for non-UI shared runtime jobs.
+
+See the opt-in [consumer mod example](../../examples/StardewUiConsumer/README.md)
+with a real StarML asset, managed menu, and return-to-title cleanup.

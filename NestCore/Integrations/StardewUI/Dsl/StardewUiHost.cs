@@ -3,9 +3,11 @@
 
 using System;
 using System.IO;
+using Mikew.NestCore.Helpers.UI;
 using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI;
+using StardewModdingAPI.Events;
 using StardewUI.Framework;
 using StardewValley.Menus;
 
@@ -18,8 +20,10 @@ public sealed class StardewUiHost
 {
     private readonly IModHelper _helper;
     private readonly StardewUiIntegration _integration;
-    private readonly StardewUiLayout _layout = new();
-    private bool _assetsPreloaded;
+    private StardewUiLayout _layout = new();
+    private bool _rebuilding;
+    /// <summary>Increments only after a complete layout is published. Existing handles retain their original generation.</summary>
+    public long LayoutGeneration { get; private set; }
 
     private StardewUiHost(IModHelper helper, StardewUiIntegration integration)
     {
@@ -55,10 +59,9 @@ public sealed class StardewUiHost
     {
         _integration.RegisterAssets(options);
 
-        if (preloadAssetsOnce && !_assetsPreloaded)
+        if (preloadAssetsOnce)
         {
             _integration.PreloadAssetsOnce();
-            _assetsPreloaded = true;
         }
 
         if (preloadModels.Length > 0)
@@ -80,12 +83,18 @@ public sealed class StardewUiHost
         bool preloadAssetsOnce = false,
         params Type[] preloadModels)
     {
-        // Register assets first
-        RegisterAssets(assets, preloadAssetsOnce, preloadModels);
-
-        // Replace the full layout on each rebuild so stale definitions cannot leak forward.
-        _layout.Clear();
-        define(_layout);
+        if (_rebuilding) throw new InvalidOperationException("StardewUI layout rebuild is already in progress.");
+        _rebuilding = true;
+        try
+        {
+            var candidate = new StardewUiLayout();
+            define(candidate);
+            candidate.ValidateAndFreeze();
+            RegisterAssets(assets, preloadAssetsOnce, preloadModels);
+            _layout = candidate;
+            LayoutGeneration++;
+        }
+        finally { _rebuilding = false; }
     }
 
     /// <summary>
@@ -94,64 +103,72 @@ public sealed class StardewUiHost
     /// <param name="menuId">The menu ID as defined in the layout.</param>
     /// <returns>The created menu, or null if not found.</returns>
     public IClickableMenu? CreateMenu(string menuId)
+        => CreateMenuController(menuId)?.Menu;
+
+    /// <summary>Creates the same configured controller used by managed and plain menus.</summary>
+    public IMenuController? CreateMenuController(string menuId)
+        => CreateManagedMenu(menuId)?.Controller;
+
+    internal StardewUiMenuHandle? CreateManagedMenu(string menuId,
+        Action<StardewUiMenuHandle>? onDisposed = null, object? request = null)
     {
-        if (!_layout.TryGetMenu(menuId, out var builderAction))
-            return null;
-        if (builderAction is null)
+        if (!_layout.TryGetMenu(menuId, out var builderAction) || builderAction is null)
             return null;
 
         var builder = new StardewUiMenuBuilder();
         builderAction(builder);
-
         if (builder.ViewName is null)
             throw new InvalidOperationException($"Menu '{menuId}' must have a view specified.");
 
-        var menu = _integration.CreateMenu(builder.ViewName, builder.ContextProvider?.Invoke());
-
-        // Apply controller configuration if needed
-        // Note: CreateMenu returns IClickableMenu, but we could use CreateMenuController for more control
-
-        return menu;
+        IDisposable? owner = null;
+        IMenuController? controller = null;
+        StardewUiMenuHandle? handle = null;
+        var session = new UiDispatchSession(_helper.Events.GameLoop);
+        try
+        {
+            var launch = new StardewUiLaunch(request, session);
+            var context = builder.ContextProvider?.Invoke(launch);
+            if (!session.IsOwner) { session.Dispose(); return null; }
+            owner = builder.ResourceOwner?.Invoke(launch, context);
+            if (!session.IsOwner) { session.Dispose(); StardewUiCleanup.Run(() => owner?.Dispose()); return null; }
+            controller = _integration.CreateMenuController(builder.ViewName, context);
+            handle = new StardewUiMenuHandle(controller, builder.OnClosingCallback,
+                builder.OnClosedCallback, owner, session, AfterViewDisposed, onDisposed);
+            owner = null; // ownership transferred to handle
+            handle.BindSession(_helper.Events.GameLoop);
+            if (session.IsOwner)
+            {
+                builder.ControllerConfig?.Invoke(controller, context);
+                var canClose = controller.CanClose;
+                controller.CanClose = () => session.IsOwner && (canClose?.Invoke() ?? true);
+            }
+            if (!session.IsOwner) handle.Dispose();
+            return handle.IsDisposed ? null : handle;
+        }
+        catch
+        {
+            if (handle is not null)
+                StardewUiCleanup.Run(handle.Dispose);
+            else
+            {
+                session.Dispose();
+                StardewUiCleanup.Run(() => controller?.Dispose());
+                StardewUiCleanup.Run(() => owner?.Dispose());
+            }
+            throw;
+        }
     }
 
-    /// <summary>
-    /// Creates a menu controller from a registered view.
-    /// </summary>
-    /// <param name="menuId">The menu ID as defined in the layout.</param>
-    /// <returns>The created controller, or null if not found.</returns>
-    public IMenuController? CreateMenuController(string menuId)
+    // Upstream ViewMenu.Dispose raises Closed BEFORE releasing the view.
+    // A one-shot next-tick release keeps resources alive until that call unwinds.
+    private void AfterViewDisposed(Action release)
     {
-        if (!_layout.TryGetMenu(menuId, out var builderAction))
-            return null;
-        if (builderAction is null)
-            return null;
-
-        var builder = new StardewUiMenuBuilder();
-        builderAction(builder);
-
-        if (builder.ViewName is null)
-            throw new InvalidOperationException($"Menu '{menuId}' must have a view specified.");
-
-        var controller = _integration.CreateMenuController(builder.ViewName, builder.ContextProvider?.Invoke());
-
-        // Apply controller configuration
-        if (builder.ControllerConfig is not null)
+        void OnTick(object? sender, UpdateTickedEventArgs e)
         {
-            builder.ControllerConfig(controller);
+            _helper.Events.GameLoop.UpdateTicked -= OnTick;
+            StardewUiCleanup.Run(release);
         }
-
-        // Wire up events
-        if (builder.OnClosingCallback is not null)
-        {
-            controller.Closing += builder.OnClosingCallback;
-        }
-
-        if (builder.OnClosedCallback is not null)
-        {
-            controller.Closed += builder.OnClosedCallback;
-        }
-
-        return controller;
+        _helper.Events.GameLoop.UpdateTicked += OnTick;
     }
 
     /// <summary>
@@ -159,7 +176,7 @@ public sealed class StardewUiHost
     /// </summary>
     /// <param name="hudId">The HUD ID as defined in the layout.</param>
     /// <returns>The created drawable, or null if not found.</returns>
-    public IViewDrawable? CreateHud(string hudId)
+    public IViewDrawable? CreateHud(string hudId, object? request = null)
     {
         if (!_layout.TryGetHud(hudId, out var builderAction))
             return null;
@@ -172,13 +189,22 @@ public sealed class StardewUiHost
         if (builder.ViewName is null)
             throw new InvalidOperationException($"HUD '{hudId}' must have a view specified.");
 
-        var drawable = _integration.CreateHudDrawable(
-            builder.ViewName,
-            builder.ContextProvider?.Invoke(),
-            builder.MaxSizeProvider?.Invoke()
-        );
-
-        return drawable;
+        var session = new UiDispatchSession(_helper.Events.GameLoop);
+        IViewDrawable? drawable = null;
+        try
+        {
+            var context = builder.ContextProvider?.Invoke(new(request, session));
+            if (!session.IsOwner) { session.Dispose(); return null; }
+            drawable = _integration.CreateHudDrawable(builder.ViewName, context, builder.MaxSizeProvider?.Invoke());
+            if (!session.IsOwner) { session.Dispose(); drawable.Dispose(); return null; }
+            return new ScreenHudDrawable(drawable, session);
+        }
+        catch
+        {
+            session.Dispose();
+            StardewUiCleanup.Run(() => drawable?.Dispose());
+            throw;
+        }
     }
 
     /// <summary>
@@ -215,7 +241,7 @@ public sealed class StardewUiHost
     /// </remarks>
     public StardewUiMenuHost CreateMenuHost()
     {
-        return new StardewUiMenuHost(this);
+        return new StardewUiMenuHost(this, _helper.Events.GameLoop);
     }
 
 #if NEST_DEV

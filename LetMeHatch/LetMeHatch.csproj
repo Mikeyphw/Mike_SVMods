@@ -12,9 +12,12 @@
     <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.4.0" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="data/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="data/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NestCore\NestCore.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="manifest.json; i18n/**/*; assets/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

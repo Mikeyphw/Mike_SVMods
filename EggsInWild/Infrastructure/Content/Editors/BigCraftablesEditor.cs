@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using StardewModdingAPI.Events;
 using StardewValley.GameData.BigCraftables;
 using EggsInWild.Core.Enums;
+using EggsInWild.Core.Content;
 using EggsInWild.Core.Ids;
 using Mikew.NestCore.Helpers.Content;
 using Mikew.NestCore;
@@ -29,7 +30,7 @@ public sealed class BigCraftablesEditor : AssetEditorBase<ContentContext>
                 "object.WildEggIncubator.description",
                 "A sturdy incubator designed to hatch wild eggs."
             ),
-            Texture = $"Mods/{Constants.ModId}/bigcraftables/wildeggincubator",
+            Texture = IncubatorRefreshPolicy.TextureName(Constants.ModId),
             SpriteIndex = 0,
             CanBePlacedIndoors = true,
             CanBePlacedOutdoors = false,
@@ -39,5 +40,5 @@ public sealed class BigCraftablesEditor : AssetEditorBase<ContentContext>
         };
 
     private static string TranslateOrFallback(ContentContext context, string key, string fallback)
-        => context.I18n.GetOrDefault(key, fallback);
+        => context.I18n.GetPlayerText(key, fallback);
 }

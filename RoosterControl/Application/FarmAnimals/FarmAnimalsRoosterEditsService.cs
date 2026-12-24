@@ -69,14 +69,14 @@ internal sealed class FarmAnimalsRoosterEditsService
 
             if (rooster.RoosterType == RoosterType.Void)
             {
-                entry.ShopDisplayName = i18n.GetString("shop.void.displayname");
-                entry.ShopDescription = i18n.GetString("shop.void.description");
+                entry.ShopDisplayName = i18n.GetPlayerText("shop.void.displayname", "Void Rooster");
+                entry.ShopDescription = i18n.GetPlayerText("shop.void.description", "Buy Void Roosters!");
                 entry.ShopTexture = textures[Textures.VoidShopIcon][TextureDetails.GamePath];
             }
             else if (rooster.RoosterType == RoosterType.Gold)
             {
-                entry.ShopDisplayName = i18n.GetString("shop.gold.displayname");
-                entry.ShopDescription = i18n.GetString("shop.gold.description");
+                entry.ShopDisplayName = i18n.GetPlayerText("shop.gold.displayname", "Gold Rooster");
+                entry.ShopDescription = i18n.GetPlayerText("shop.gold.description", "Buy Gold Rooster!");
                 entry.ShopTexture = textures[Textures.GoldShopIcon][TextureDetails.GamePath];
             }
         }

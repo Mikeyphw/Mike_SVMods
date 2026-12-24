@@ -1,0 +1,93 @@
+name: M02 native DAG node (reusable)
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      profile:
+        required: true
+        type: string
+      job:
+        required: true
+        type: string
+      artifact:
+        required: true
+        type: string
+      parent:
+        required: false
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    env:
+      DEVTOOL_SOURCE_SHA: '023978eb1a9dba282d32e8cb43693ca77c29b6c1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+    steps:
+      - name: Disable checkout line-ending conversion
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          if ($LASTEXITCODE -ne 0) { throw 'Git configuration failed' }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+          check-latest: false
+      - name: Isolate exact SDK and NuGet paths per runner
+        shell: pwsh
+        run: |
+          "DOTNET_INSTALL_DIR=$(Join-Path $env:RUNNER_TEMP 'm02-dotnet')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "NUGET_PACKAGES=$(Join-Path $env:RUNNER_TEMP 'm02-nuget')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: |
+            6.0.428
+            10.0.100
+          cache: false
+      - name: Verify exact consumer SDK and acquire pinned Devtool
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Checkout mismatch' }
+          if ((dotnet --version).Trim() -ne '10.0.100') { throw 'Exact SDK selection failed' }
+          $source = Join-Path $env:RUNNER_TEMP 'm02-devtool'
+          git clone --no-checkout https://github.com/Mikeyphw/devtool.git $source
+          if ($LASTEXITCODE -ne 0) { throw 'Devtool clone failed' }
+          git -C $source checkout --detach $env:DEVTOOL_SOURCE_SHA
+          if ($LASTEXITCODE -ne 0 -or (git -C $source rev-parse HEAD).Trim() -ne $env:DEVTOOL_SOURCE_SHA) { throw 'Devtool pin mismatch' }
+          python -m pip install --disable-pip-version-check $source
+          if ($LASTEXITCODE -ne 0) { throw 'Devtool install failed' }
+      - name: Download exact predecessor evidence
+        if: inputs.parent != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: m02-${{ inputs.parent }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m02-parent
+      - name: Execute reviewed native graph node
+        shell: pwsh
+        env:
+          M02_PROFILE: ${{ inputs.profile }}
+          M02_JOB: ${{ inputs.job }}
+          M02_PARENT: ${{ inputs.parent }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $arguments = @('scripts/m02_hosted_qualification.py', 'node', '--profile', $env:M02_PROFILE, '--job', $env:M02_JOB, '--output', (Join-Path $env:RUNNER_TEMP 'm02-output'))
+          if ($env:M02_PARENT) { $arguments += @('--parent', (Join-Path $env:RUNNER_TEMP 'm02-parent')) }
+          python @arguments
+          if ($LASTEXITCODE -ne 0) { throw 'Native node qualification failed' }
+      - name: Upload verified node bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: m02-${{ inputs.artifact }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m02-output/
+          if-no-files-found: error
+          retention-days: 14

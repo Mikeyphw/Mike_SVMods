@@ -83,7 +83,7 @@ public sealed class MailEditor : AssetEditorBase<ContentContext>
     {
         var variant = Game1.random.Next(4);
 
-        var animalName = ResolveFarmAnimalDisplayName(animalKey);
+        var animalName = context.AnimalDisplayName(animalKey);
 
         var bodyKey = $"mail.animalAvailable.body.{variant}";
 
@@ -97,7 +97,7 @@ public sealed class MailEditor : AssetEditorBase<ContentContext>
             key: "mail.animalAvailable.banner",
             fallback: "**New Animal Available:**");
 
-        var title = T(context, "mail.animalAvailable.title", "{0} Available", animalName);
+        var title = T(context, "mail.animalAvailable.title", "{{animal}} Available", new { animal = animalName });
 
         return $"{body}^^{banner} {animalName}**[#]{title}";
     }
@@ -127,62 +127,12 @@ public sealed class MailEditor : AssetEditorBase<ContentContext>
     }
 
     
-    private static string ResolveFarmAnimalDisplayName(string animalId)
-    {
-        if (Game1.farmAnimalData is not null && Game1.farmAnimalData.TryGetValue(animalId, out var data))
-        {
-            if (!string.IsNullOrWhiteSpace(data.DisplayName))
-                return data.DisplayName;
 
-            if (!string.IsNullOrWhiteSpace(data.ShopDisplayName))
-                return data.ShopDisplayName;
-        }
+    private static string T(ContentContext context, string key, string fallback, object? tokens = null)
+        => context.I18n.GetPlayerText(key, fallback, tokens);
 
-        try
-        {
-            var dict = Game1.content.Load<Dictionary<string, FarmAnimalData>>(Strings.AssetNames.FarmAnimals);
-            if (dict.TryGetValue(animalId, out var d) && !string.IsNullOrWhiteSpace(d.DisplayName))
-                return d.DisplayName;
-        }
-        catch
-        {
-            // Best-effort.
-        }
-
-        return animalId;
-    }
-
-    private static string T(ContentContext context, string key, string fallback, params object[] tokens)
-    {
-        var translated = tokens.Length == 0
-            ? context.I18n.GetString(key)
-            : context.I18n.GetString(key, tokens);
-
-        if (!string.IsNullOrWhiteSpace(translated) && !string.Equals(translated, key, StringComparison.OrdinalIgnoreCase))
-            return translated;
-
-        return tokens.Length == 0 ? fallback : string.Format(fallback, tokens);
-    }
-
-    private static string TAny(ContentContext context, IEnumerable<string> keys, string fallback, params object[] tokens)
-    {
-        foreach (var k in keys)
-        {
-            var translated = tokens.Length == 0
-                ? context.I18n.GetString(k)
-                : context.I18n.GetString(k, tokens);
-
-            if (!string.IsNullOrWhiteSpace(translated) && !string.Equals(translated, k, StringComparison.OrdinalIgnoreCase))
-                return translated;
-        }
-
-        return tokens.Length == 0 ? fallback : string.Format(fallback, tokens);
-    }
 
 
 private static string TranslateOrFallback(ContentContext context, string key, string fallback)
-    {
-        var translated = context.I18n.Get(key).ToString();
-        return string.Equals(translated, key, System.StringComparison.OrdinalIgnoreCase) ? fallback : translated;
-    }
+        => context.I18n.GetPlayerText(key, fallback);
 }

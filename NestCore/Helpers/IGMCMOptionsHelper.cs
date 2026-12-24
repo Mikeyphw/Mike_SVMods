@@ -1,9 +1,10 @@
 using System;
 using System.Linq;
-using System.Text.RegularExpressions;
+using System.Globalization;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Mikew.NestCore.Framework;
+using Mikew.NestCore.Integrations.Gmcm;
 using StardewModdingAPI;
 using StardewModdingAPI.Utilities;
 using StardewValley;
@@ -23,30 +24,61 @@ public sealed class IGMCMOptionsHelper
     private static readonly Color SwatchCheckerDark = new(164, 164, 164);
     private const int SwatchCellSize = 6;
 
-    private readonly IGMCMOptionsAPI? _extraOptionsApi;
-    private readonly IGenericModConfigMenuApi? _gmcm;
+    private readonly GmcmOptionsBindings _options;
+    private bool _swatchFactoryFailed;
+    private static string WidgetText(string key, string fallback)
+        => ModEntry.Context?.Translation.GetOrDefault(key, fallback) ?? fallback;
+    private static void WidgetWarning(string message) => ModEntry.MonitorInstance?.Log(message, LogLevel.Warn);
+    private NativeGmcmFallback? NativeFallback => _gmcm is null ? null : new(_gmcm, _manifest,
+        (key, fallback, tokens) => ModEntry.Context?.Translation.GetOrDefault(key, fallback, tokens) ?? fallback,
+        message => ModEntry.MonitorInstance?.Log(message, LogLevel.Warn));
+    private readonly IGmcmCoreApi? _gmcm;
+    private readonly GmcmApiBindings _apis;
     private readonly I18TranslationHelper _i18n;
     private readonly IManifest _manifest;
+    private readonly IModHelper? _actionHelper;
+    private readonly List<GmcmActionControl> _actions = new();
+    private string _actionPage = "";
+    private readonly HashSet<string> _fallbackRefreshPages = new(StringComparer.Ordinal);
+
+
 
     public IGMCMOptionsHelper(
         IGMCMOptionsAPI? extraOptionsAPI,
         IGenericModConfigMenuApi? configMenuAPI,
         I18TranslationHelper translationHelper,
         IManifest manifest)
+        : this(GmcmOptionsBindings.FromFull(extraOptionsAPI), GmcmApiBindings.FromFull(configMenuAPI), translationHelper, manifest, ModEntry.HelperInstance)
     {
-        _extraOptionsApi = extraOptionsAPI;
-        _gmcm = configMenuAPI;
+    }
+
+    internal IGMCMOptionsHelper(GmcmOptionsBindings extraOptionsAPI,
+        GmcmApiBindings configMenuAPI, I18TranslationHelper translationHelper,
+        IManifest manifest, IModHelper? actionHelper)
+    {
+        _actionHelper = actionHelper;
+        _options = extraOptionsAPI;
+        _apis = configMenuAPI;
+        _gmcm = configMenuAPI.Core;
         _i18n = translationHelper;
         _manifest = manifest;
 
-        Legacy = new GmcmLegacyFacade(_gmcm, _manifest);
+        Legacy = new GmcmLegacyFacade(_apis.Legacy, _manifest);
     }
 
 
-    public bool SupportsExtraOptions => _extraOptionsApi is not null;
+    public bool SupportsExtraOptions => _options.HasAny;
+    public bool SupportsImageChoices => _options.ImageIndex is not null; // safe indexed adapter backs image lists
+    public bool SupportsImageIndex => _options.ImageIndex is not null;
+    public bool SupportsColorPicker => _options.Color is not null || _options.LegacyColor is not null;
+    public bool SupportsCustomColorSwatch => _options.Color is not null;
+    public bool SupportsProviderSwatchFactory => _options.Swatch is not null && !_swatchFactoryFailed;
+    public bool SupportsGamepadComplex => _apis.Gamepad is not null;
+    public bool SupportsCurrentMenu => _apis.Current is not null;
+    public bool SupportsChildMenu => _apis.Child is not null;
 
     /// <summary>Direct access to GMCM's full upstream API surface, if GMCM is installed.</summary>
-    public IGenericModConfigMenuApi? Raw => _gmcm;
+    public IGenericModConfigMenuApi? Raw => _apis.Raw;
 
     /// <summary>
     /// Manifest-bound wrappers for GMCM's obsolete API surface.
@@ -55,7 +87,7 @@ public sealed class IGMCMOptionsHelper
     public GmcmLegacyFacade Legacy { get; }
 
     /// <summary>Direct access to the raw obsolete GMCM interface (you must pass <see cref="IManifest"/> yourself).</summary>
-    public IGenericModConfigMenuApiWithObsoleteMethods? LegacyRaw => _gmcm;
+    public IGenericModConfigMenuApiWithObsoleteMethods? LegacyRaw => _apis.Legacy;
 
 
     private static string Key(params string?[] parts)
@@ -68,8 +100,6 @@ public sealed class IGMCMOptionsHelper
         => _i18n.TryGet(keyOrText, out var t) ? t : keyOrText;
 
     
-    private static string StripXmlLikeMarkup(string text)
-        => string.IsNullOrWhiteSpace(text) ? string.Empty : Regex.Replace(text, "<[^>]+>", string.Empty);
 
 private Func<string> GetName(string optionName)
         => () => TranslateOrFallback(Key("config", optionName, "name"), optionName);
@@ -113,12 +143,16 @@ private Func<string> GetName(string optionName)
         => optionName is null ? null : () => _i18n.GetString(Key("config", type, optionName, "description"));
 
     public void Register(Action reset, Action save, bool titleScreenOnly = false)
-        => _gmcm?.Register(_manifest, reset, save, titleScreenOnly);
+    {
+        _gmcm?.Register(_manifest, reset, save, titleScreenOnly);
+        _actionPage = "";
+        _fallbackRefreshPages.Clear();
+    }
 
     public void RegisterImage(string texPath, Rectangle? texRect = null, int scale = 4)
     {
 #pragma warning disable CS0618 // Back-compat wrapper intentionally uses GMCM obsolete API.
-        _gmcm?.RegisterImage(_manifest, texPath, texRect, scale);
+        _apis.Legacy?.RegisterImage(_manifest, texPath, texRect, scale);
 #pragma warning restore CS0618
     }
 
@@ -390,7 +424,12 @@ private Func<string> GetName(string optionName)
         Func<int>? height = null,
         string? fieldId = null)
     {
-        _gmcm?.AddComplexOption(
+        if (!_apis.HasComplex)
+        {
+            _gmcm?.AddParagraph(_manifest, name);
+            return;
+        }
+        _apis.RegisterComplex(
             _manifest,
             name: name,
             draw: draw,
@@ -420,40 +459,41 @@ private Func<string> GetName(string optionName)
         if (_gmcm is null)
             return;
 
-        var resolvedFieldId = fieldId ?? optionName;
-
-        _gmcm.AddComplexOption(
-            _manifest,
-            name: GetName(optionName),
-            draw: static (_, _) => { },
-            tooltip: tooltip ? GetDescription(optionName) : null,
-            fieldId: resolvedFieldId
-        );
-
-        _gmcm.OnFieldChanged(_manifest, (changedFieldId, _) =>
+        if (_actionHelper is null)
         {
-            if (!string.Equals(changedFieldId, resolvedFieldId, StringComparison.OrdinalIgnoreCase)
-                && !changedFieldId.EndsWith($".{resolvedFieldId}", StringComparison.OrdinalIgnoreCase))
-                return;
+            ModEntry.MonitorInstance?.Log($"Cannot register GMCM action {optionName} without SMAPI input services.", LogLevel.Warn);
+            return;
+        }
 
-            if (isEnabled?.Invoke() == false)
-                return;
-
-            onAction();
-        });
+        if (!_apis.HasComplex || !SupportsCurrentMenu)
+        {
+            _gmcm.AddParagraph(_manifest, () => $"{GetName(optionName)()} — {(WidgetText("gmcm.action.unavailable", "Action unavailable with this GMCM version."))}");
+            return;
+        }
+        var control = new GmcmActionControl(_actionHelper, _manifest, _apis, _actionPage,
+            fieldId ?? optionName, GetName(optionName), isEnabled, onAction);
+        _actions.Add(control);
+        control.Register(tooltip ? GetDescription(optionName) : null);
     }
 
     public void SetTitleScreenOnlyForNextOptions(bool titleScreenOnly)
-        => _gmcm?.SetTitleScreenOnlyForNextOptions(_manifest, titleScreenOnly);
+    {
+        if (_apis.TitleScope is null)
+        {
+            if (titleScreenOnly) throw new NotSupportedException("GMCM title-only scope API is unavailable.");
+            return;
+        }
+        _apis.TitleScope.SetTitleScreenOnlyForNextOptions(_manifest, titleScreenOnly);
+    }
 
     public void OnFieldChanged(Action<string, object> onChange)
-        => _gmcm?.OnFieldChanged(_manifest, onChange);
+        => _apis.FieldChanged?.OnFieldChanged(_manifest, onChange);
 
     public void OpenModMenu()
-        => _gmcm?.OpenModMenu(_manifest);
+        => _apis.OpenMenu(_manifest, child: false);
 
     public void OpenModMenuAsChildMenu()
-        => _gmcm?.OpenModMenuAsChildMenu(_manifest);
+        => _apis.OpenMenu(_manifest, child: true);
 
     public bool TryGetCurrentMenu(out IManifest mod, out string page)
     {
@@ -464,7 +504,7 @@ private Func<string> GetName(string optionName)
             return false;
         }
 
-        return _gmcm.TryGetCurrentMenu(out mod, out page);
+        return _apis.TryGetCurrentMenu(out mod, out page);
     }
 
 public void AddSectionTitle(string sectionName, bool tooltip = false)
@@ -480,10 +520,13 @@ public void AddSectionTitle(string sectionName, bool tooltip = false)
         => _gmcm?.AddSectionTitle(_manifest, text, tooltip);
 
     public void AddSubHeader(string subHeaderName)
-        => _gmcm?.AddSubHeader(_manifest, GetText(subHeaderName, "subheader"));
+        => AddSubHeader(GetText(subHeaderName, "subheader"));
 
     public void AddSubHeader(Func<string> text)
-        => _gmcm?.AddSubHeader(_manifest, text);
+        {
+        if (_apis.SubHeader is not null) _apis.SubHeader.AddSubHeader(_manifest, text);
+        else _gmcm?.AddSectionTitle(_manifest, text);
+    }
 
 
     public void AddParagraph(string paragraphName)
@@ -495,13 +538,15 @@ public void AddSectionTitle(string sectionName, bool tooltip = false)
     public void AddPage(string pageTitle, bool printID = false)
     {
         _gmcm?.AddPage(_manifest, pageTitle, GetPageTitle(pageTitle));
+        _actionPage = pageTitle;
         if (printID)
-            _gmcm?.AddParagraph(_manifest, () => string.Format(_i18n.GetString("config.paragraph.page_id.text"), pageTitle));
+            _gmcm?.AddParagraph(_manifest, () => _i18n.GetString("config.paragraph.page_id.text", new { pageTitle }));
     }
 
     public void AddPage(string pageId, Func<string>? pageTitle = null, bool printID = false)
     {
         _gmcm?.AddPage(_manifest, pageId, pageTitle ?? GetPageTitle(pageId));
+        _actionPage = pageId;
         if (printID)
             _gmcm?.AddParagraph(_manifest, () => $"Page ID: {pageId}");
     }
@@ -534,26 +579,64 @@ public void AddSectionTitle(string sectionName, bool tooltip = false)
         int labelLocation = (int)ImageOptionLabelLocation.Bottom,
         string? fieldId = null)
     {
-        if (_extraOptionsApi is null)
-            return;
+        AddImageChoicesById(
+            () => getValue().ToString(CultureInfo.InvariantCulture),
+            id => setValue(uint.Parse(id, CultureInfo.InvariantCulture)), name, tooltip,
+            () => choices().Select((choice, index) => new GmcmImageChoice(
+                index.ToString(CultureInfo.InvariantCulture), choice.label, choice.sheet, choice.sourceRect)).ToArray(),
+            imageTooltipTitle is null ? null : id => imageTooltipTitle(uint.Parse(id, CultureInfo.InvariantCulture)),
+            imageTooltipText is null ? null : id => imageTooltipText(uint.Parse(id, CultureInfo.InvariantCulture)),
+            arrowLocation, labelLocation, fieldId, StringComparer.Ordinal, positional: true);
+    }
 
-        _extraOptionsApi.AddImageOption(
-            mod: _manifest,
-            getValue: getValue,
-            setValue: setValue,
-            name: name,
-            choices: choices,
-            tooltip: tooltip,
-            imageTooltipTitle: imageTooltipTitle,
-            imageTooltipText: imageTooltipText,
-            arrowLocation: arrowLocation,
-            labelLocation: labelLocation,
-            fieldId: fieldId
-        );
+    /// <summary>Stable IDs survive reordered or changed previews. The provider's unsafe array
+    /// overload is deliberately not used; the indexed adapter draws validated borrowed regions.</summary>
+    public void AddImageChoicesById(Func<string> getValue, Action<string> setValue, Func<string> name,
+        Func<string>? tooltip, Func<IReadOnlyList<GmcmImageChoice>> choices,
+        Func<string, string?>? imageTooltipTitle = null, Func<string, string?>? imageTooltipText = null,
+        int arrowLocation = (int)ImageOptionArrowLocation.Top, int labelLocation = (int)ImageOptionLabelLocation.Bottom,
+        string? fieldId = null, StringComparer? comparer = null, bool positional = false)
+    {
+        if (_gmcm is null) return;
+        var session = new GmcmImageChoiceSession(choices, getValue, setValue, comparer ?? StringComparer.Ordinal,
+            positional, WidgetText, WidgetWarning);
+        session.TryCatalog(out var offered);
+        if (_options.ImageIndex is null || !offered.Any(c => GmcmImageChoiceSession.TryRegion(c.Texture, c.Region, out _)))
+        {
+            NativeFallback?.StableChoice(getValue, setValue, name, tooltip, offered.Select(c => c.Id),
+                id => session.LabelFor(offered.First(c => (comparer ?? StringComparer.Ordinal).Equals(c.Id, id))),
+                fieldId, comparer, id => positional ? session.MatchesPosition(offered, id) : session.IsCurrentId(id));
+            return;
+        }
+
+        string? SafeTooltip(uint index, Func<string, string?>? callback)
+        {
+            if (callback is null || session.IdAt(index) is not string id) return null;
+            try { return callback(id); }
+            catch (Exception) { return null; }
+        }
+
+        // Always show a label, so unavailable or disposed previews remain identifiable.
+        var labels = GmcmWidgetOptions.Position(labelLocation, (int)ImageOptionLabelLocation.Bottom);
+        if (labels == (int)ImageOptionLabelLocation.None) labels = (int)ImageOptionLabelLocation.Bottom;
+        _options.ImageIndex(_manifest, session.Read, session.Write, name,
+            () => session.Max, () => session.Height, () => session.Width, session.Draw, tooltip,
+            session.Label, index => SafeTooltip(index, imageTooltipTitle), index => SafeTooltip(index, imageTooltipText),
+            GmcmWidgetOptions.Position(arrowLocation, (int)ImageOptionArrowLocation.Top), labels, fieldId);
     }
 
     public void Unregister(IManifest mod)
-        => _gmcm?.Unregister(mod);
+    {
+        if (mod.UniqueID == _manifest.UniqueID)
+        {
+            foreach (var control in _actions)
+                control.Dispose();
+            _actions.Clear();
+            _actionPage = "";
+            _fallbackRefreshPages.Clear();
+        }
+        _gmcm?.Unregister(mod);
+    }
 
     public void AddEnumOption<TEnum>(string optionName, Func<TEnum> getValue, Action<TEnum> setValue, bool tooltip = false)
         where TEnum : Enum
@@ -595,23 +678,8 @@ public void AddSectionTitle(string sectionName, bool tooltip = false)
         string? fieldId = null,
         Action<SpriteBatch, int, int, Color>? drawSample = null)
     {
-        if (_extraOptionsApi is not null)
-        {
-            _extraOptionsApi.AddColorOption(
-                _manifest,
-                getValue,
-                setValue,
-                name: GetName(optionName),
-                tooltip: tooltip ? GetDescription(optionName) : null,
-                showAlpha,
-                colorPickerStyle,
-                fieldId,
-                drawSample
-            );
-            return;
-        }
-
-        // Base GMCM API doesn't provide color pickers; no-op when GMCM Options API isn't available.
+        AddColorOption(getValue, setValue, GetName(optionName),
+            tooltip ? GetDescription(optionName) : null, showAlpha, colorPickerStyle, fieldId, drawSample);
     }
 
 
@@ -625,40 +693,65 @@ public void AddColorOption(
         string? fieldId = null,
         Action<SpriteBatch, int, int, Color>? drawSample = null)
     {
-        if (_extraOptionsApi is not null)
-        {
-            _extraOptionsApi.AddColorOption(
-                _manifest,
-                getValue,
-                setValue,
-                name,
-                tooltip,
-                showAlpha,
-                colorPickerStyle,
-                fieldId,
-                drawSample
-            );
-            return;
-        }
-
-        // Base GMCM API doesn't provide color pickers; no-op when GMCM Options API isn't available.
+        var edit = new NativeGmcmFallback.ColorEdit(getValue, setValue, showAlpha);
+        colorPickerStyle = GmcmWidgetOptions.ColorStyle(colorPickerStyle);
+        if (_options.Color is not null)
+            _options.Color(_manifest, edit.Read, edit.Write, name, tooltip, showAlpha, colorPickerStyle, fieldId, drawSample);
+        else if (_options.LegacyColor is not null)
+            _options.LegacyColor(_manifest, edit.Read, edit.Write, name, tooltip, showAlpha, colorPickerStyle, fieldId);
+        else
+            NativeFallback?.Color(edit, name, tooltip, showAlpha, fieldId);
     }
 
 
 
     /// <summary>
     /// Create a draw function suitable for the <c>drawSample</c> parameter of <see cref="AddColorOption"/>.
-    /// Matches the newer GMCM Options swatch signature while using local drawing code.
+    /// Prefers the GMCM Options swatch factory, with a premultiplied local fallback.
     /// </summary>
     public Action<SpriteBatch, int, int, Color>? MakeColorSwatchDrawer(
         Action<SpriteBatch, Rectangle>? drawBackground = null,
         Action<SpriteBatch, Rectangle, Color>? drawForeground = null)
     {
+        bool warned = false;
+        void Warn(Exception ex)
+        {
+            if (warned) return;
+            warned = true;
+            WidgetWarning($"GMCM custom swatch drawing failed: {ex.Message}");
+        }
+        // Caller drawing delegates must not alter batch state. Catch a failed delegate so the
+        // provider can finish its own blend-state restoration instead of appending another draw.
+        Action<SpriteBatch, Rectangle>? safeBackground = drawBackground is null ? null : (batch, bounds) =>
+        {
+            try { drawBackground(batch, bounds); }
+            catch (Exception ex) { Warn(ex); }
+        };
+        Action<SpriteBatch, Rectangle, Color>? safeForeground = drawForeground is null ? null : (batch, bounds, color) =>
+        {
+            try { drawForeground(batch, bounds, color); }
+            catch (Exception ex) { Warn(ex); }
+        };
+        if (SupportsProviderSwatchFactory)
+        {
+            try
+            {
+                var drawer = _options.Swatch!(safeBackground, safeForeground);
+                if (drawer is not null) return drawer;
+                _swatchFactoryFailed = true;
+                WidgetWarning("GMCM Options returned no swatch drawer; using local fallback.");
+            }
+            catch (Exception ex)
+            {
+                _swatchFactoryFailed = true;
+                WidgetWarning($"GMCM Options swatch factory failed; using local fallback: {ex.Message}");
+            }
+        }
         return (spriteBatch, x, y, color) =>
         {
             var bounds = new Rectangle(x, y, 24, 24);
-            (drawBackground ?? DrawDefaultSwatchBackground)(spriteBatch, bounds);
-            (drawForeground ?? DrawDefaultSwatchForeground)(spriteBatch, bounds, color);
+            (safeBackground ?? DrawDefaultSwatchBackground)(spriteBatch, bounds);
+            (safeForeground ?? DrawDefaultSwatchForeground)(spriteBatch, bounds, color);
         };
     }
 
@@ -687,7 +780,7 @@ public void AddColorOption(
         spriteBatch.Draw(
             Game1.staminaRect,
             new Rectangle(bounds.X + padding, bounds.Y + padding, bounds.Width - (padding * 2), bounds.Height - (padding * 2)),
-            color
+            GmcmWidgetOptions.LocalSwatchColor(color)
         );
     }
 
@@ -705,25 +798,13 @@ public void AddColorOption(
         Func<uint, string?>? imageTooltipText = null,
         int arrowLocation = (int)ImageOptionArrowLocation.Top,
         int labelLocation = (int)ImageOptionLabelLocation.Top,
-        string? fieldId = null)
+        string? fieldId = null,
+        Func<bool>? hasChoices = null)
     {
-        _extraOptionsApi?.AddImageOption(
-            _manifest,
-            getValue,
-            setValue,
-            name: GetName(optionName),
-            tooltip: tooltip ? GetDescription(optionName) : null,
-            getMaxValue: getMaxValue,
-            maxImageHeight: maxImageHeight,
-            maxImageWidth: maxImageWidth,
-            drawImage: drawImage,
-            label: label,
-            imageTooltipTitle: imageTooltipTitle,
-            imageTooltipText: imageTooltipText,
-            arrowLocation: arrowLocation,
-            labelLocation: labelLocation,
-            fieldId: fieldId
-        );
+        AddImageOption(getValue, setValue, GetName(optionName), tooltip ? GetDescription(optionName) : null,
+            getMaxValue, maxImageHeight, maxImageWidth, drawImage, label, imageTooltipTitle,
+            imageTooltipText, arrowLocation, labelLocation, fieldId, hasChoices);
+
     }
 
     public void AddImageOption(
@@ -740,51 +821,141 @@ public void AddColorOption(
         Func<uint, string?>? imageTooltipText = null,
         int arrowLocation = (int)ImageOptionArrowLocation.Top,
         int labelLocation = (int)ImageOptionLabelLocation.Top,
-        string? fieldId = null)
+        string? fieldId = null,
+        Func<bool>? hasChoices = null)
     {
-        _extraOptionsApi?.AddImageOption(
-            _manifest,
-            getValue,
-            setValue,
-            name: name,
-            getMaxValue: getMaxValue,
-            maxImageHeight: maxImageHeight,
-            maxImageWidth: maxImageWidth,
-            drawImage: drawImage,
-            tooltip: tooltip,
-            label: label,
-            imageTooltipTitle: imageTooltipTitle,
-            imageTooltipText: imageTooltipText,
-            arrowLocation: arrowLocation,
-            labelLocation: labelLocation,
-            fieldId: fieldId
-        );
+        if (_gmcm is null) return;
+        bool Valid(uint value) => hasChoices?.Invoke() != false && value <= getMaxValue();
+        if (_options.ImageIndex is null || !Valid(getValue()))
+        {
+            NativeFallback?.Index(getValue, setValue, name, tooltip, getMaxValue, label, fieldId, hasChoices);
+            return;
+        }
+        uint max = 0;
+        int width = 1, height = 1;
+        var available = false;
+        bool warned = false;
+        void Warn(Exception ex)
+        {
+            if (warned) return;
+            warned = true;
+            WidgetWarning($"GMCM index preview unavailable: {ex.Message}");
+        }
+        bool LiveValid(uint index)
+        {
+            try { return Valid(index); }
+            catch (Exception ex) { Warn(ex); return false; }
+        }
+        bool SameBound(uint index)
+        {
+            try { return available && index <= max && hasChoices?.Invoke() != false && getMaxValue() == max; }
+            catch (Exception ex) { Warn(ex); return false; }
+        }
+        var edit = new NativeGmcmFallback.VisualIndexEdit(getValue, setValue, SameBound);
+        uint Read()
+        {
+            try
+            {
+                available = hasChoices?.Invoke() != false;
+                max = available ? getMaxValue() : 0;
+                width = available ? Math.Clamp(maxImageWidth(), 1, 4096) : 1;
+                height = available ? Math.Clamp(maxImageHeight(), 1, 4096) : 1;
+            }
+            catch (Exception ex) { available = false; max = 0; width = height = 1; Warn(ex); }
+            return edit.Read();
+        }
+        string? TextFor(uint index, Func<uint, string?>? callback)
+        {
+            if (!available || index > max || !LiveValid(index)) return WidgetText("gmcm.widget.previewUnavailable", "Preview unavailable.");
+            try { return callback?.Invoke(index); }
+            catch (Exception ex) { Warn(ex); return null; }
+        }
+        _options.ImageIndex(_manifest, Read, edit.Write, name,
+            () => max, () => height, () => width,
+            (index, batch, position) =>
+            {
+                if (!available || index > max || !LiveValid(index)) return;
+                try { drawImage(index, batch, position); }
+                catch (Exception ex) { Warn(ex); }
+            }, tooltip, index => TextFor(index, label),
+            index => TextFor(index, imageTooltipTitle), index => TextFor(index, imageTooltipText),
+            GmcmWidgetOptions.Position(arrowLocation, (int)ImageOptionArrowLocation.Top),
+            GmcmWidgetOptions.Position(labelLocation, (int)ImageOptionLabelLocation.Bottom), fieldId);
     }
 
+    public void AddImageChoicesById(Func<string> getValue, Action<string> setValue, Func<string> name,
+        Func<string>? tooltip, Func<IReadOnlyList<GmcmImageChoice>> choices,
+        ImageOptionArrowLocation arrowLocation, ImageOptionLabelLocation labelLocation = ImageOptionLabelLocation.Bottom,
+        string? fieldId = null, StringComparer? comparer = null)
+        => AddImageChoicesById(getValue, setValue, name, tooltip, choices, arrowLocation: (int)arrowLocation,
+            labelLocation: (int)labelLocation, fieldId: fieldId, comparer: comparer);
+
+    public void AddColorOption(Func<Color> getValue, Action<Color> setValue, Func<string> name,
+        ColorPickerStyle style, Func<string>? tooltip = null, bool showAlpha = true, string? fieldId = null,
+        Action<SpriteBatch, int, int, Color>? drawSample = null)
+        => AddColorOption(getValue, setValue, name, tooltip, showAlpha, (uint)style, fieldId, drawSample);
+
+    /// <summary>Native text selection keyed by semantic IDs, with a keep-current option for stale IDs.</summary>
+    public void AddStableChoice(Func<string> getValue, Action<string> setValue, Func<string> name,
+        Func<string>? tooltip, IEnumerable<string> ids, Func<string, string> label, string? fieldId = null,
+        StringComparer? comparer = null, Func<string, bool>? stillValid = null)
+        => NativeFallback?.StableChoice(getValue, setValue, name, tooltip, ids, label, fieldId, comparer, stillValid);
+
+    // Decorative only: without the extension, omit separators rather than creating a persistent field.
     public void AddHorizontalSeparator(string? fieldId = null)
-        => _extraOptionsApi?.AddHorizontalSeparator(_manifest);
+        => AddHorizontalSeparator(() => 0.85);
 
     public void AddSimpleHorizontalSeparator(string? fieldId = null)
-        => _extraOptionsApi?.AddSimpleHorizontalSeparator(_manifest);
-public void AddDynamicParagraph(string logName, string textOrKey, bool isStyledText)
+        => AddSimpleHorizontalSeparator(0.85);
+
+    public void AddHorizontalSeparator(Func<double> getWidthFraction, int height = 3, int padAbove = 0,
+        int padBelow = 0, HorizontalAlignment alignment = HorizontalAlignment.Center,
+        Func<Color>? getColor = null, Func<Color>? getShadowColor = null)
+        => _options.Horizontal?.Invoke(_manifest, () => GmcmWidgetOptions.WidthFraction(getWidthFraction()),
+            GmcmWidgetOptions.Height(height), GmcmWidgetOptions.Padding(padAbove), GmcmWidgetOptions.Padding(padBelow),
+            GmcmWidgetOptions.Position((int)alignment, 0), getColor, getShadowColor);
+
+    public void AddSimpleHorizontalSeparator(double widthFraction, int height = 3, int padAbove = 0,
+        int padBelow = 0, HorizontalAlignment alignment = HorizontalAlignment.Center,
+        Color? color = null, Color? shadowColor = null)
+        => _options.Simple?.Invoke(_manifest, GmcmWidgetOptions.WidthFraction(widthFraction),
+            GmcmWidgetOptions.Height(height), GmcmWidgetOptions.Padding(padAbove), GmcmWidgetOptions.Padding(padBelow),
+            GmcmWidgetOptions.Position((int)alignment, 0), color, shadowColor);
+
+    public void AddDynamicParagraph(string logName, string textOrKey, bool isStyledText)
         => AddDynamicParagraph(logName, () => textOrKey, isStyledText);
 
     public void AddDynamicParagraph(string logName, Func<string> text, bool isStyledText)
     {
-        if (_extraOptionsApi is not null)
+        bool warned = false;
+        string Read(bool providerStyle)
         {
-            _extraOptionsApi.AddDynamicParagraph(_manifest, logName, () => TranslateIfKey(text()), isStyledText);
+            try { return GmcmParagraphText.Format(TranslateIfKey(text()), isStyledText, providerStyle); }
+            catch (Exception ex)
+            {
+                if (!warned) { warned = true; WidgetWarning($"GMCM paragraph {logName} unavailable: {ex.Message}"); }
+                return WidgetText("gmcm.widget.textUnavailable", "Text unavailable; reopen the menu.");
+            }
+        }
+        if (_options.Paragraph is not null)
+        {
+            _options.Paragraph(_manifest, logName, () => Read(true), isStyledText);
             return;
         }
 
-        _gmcm?.AddParagraph(
-            _manifest,
-            () =>
-            {
-                var raw = TranslateIfKey(text());
-                return isStyledText ? StripXmlLikeMarkup(raw) : raw;
-            }
-        );
+        // Only the independently detected modern GMCM complex API has the audited
+        // dynamic-height behavior. Older releases retain the explicit reopen hint.
+        if (_apis.Gamepad is not null)
+        {
+            var paragraph = new GmcmLiveParagraph(() => Read(false));
+            _apis.RegisterComplex(_manifest, () => "", paragraph.Draw, height: paragraph.Height,
+                fieldId: logName);
+            return;
+        }
+        _gmcm?.AddParagraph(_manifest, () => Read(false));
+        if (_gmcm is not null && _fallbackRefreshPages.Add(_actionPage))
+            _gmcm.AddParagraph(_manifest, () => WidgetText("gmcm.fallback.refresh",
+                "Reopen this menu to refresh the text and layout."));
     }
 
     /// <summary>Manifest-bound wrappers for GMCM's obsolete API surface.</summary>

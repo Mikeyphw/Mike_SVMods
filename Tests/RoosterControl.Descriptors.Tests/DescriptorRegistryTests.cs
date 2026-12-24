@@ -12,11 +12,16 @@ namespace RoosterControl.Descriptors.Tests;
 
 public sealed class DescriptorRegistryTests
 {
+    // Legacy provider enum members remain deserializable, but are not
+    // base rooster definitions. Providers are configured via compatibility catalogs.
+    private static readonly RoosterType[] BaseRoosters =
+        { RoosterType.White, RoosterType.Brown, RoosterType.Blue, RoosterType.Void, RoosterType.Gold };
+
     [Fact]
-    public void Config_Defaults_ContainAllRoosterTypes()
+    public void Config_Defaults_ContainExactlyBaseRoosterTypes()
     {
         var cfg = RoosterControlConfig.CreateDefault();
-        var expected = Enum.GetValues<RoosterType>().ToHashSet();
+        var expected = BaseRoosters.ToHashSet();
 
         Assert.Equal(expected.Count, cfg.Roosters.Count);
         foreach (var roosterType in expected)
@@ -24,10 +29,10 @@ public sealed class DescriptorRegistryTests
     }
 
     [Fact]
-    public void CatalogDefaults_ContainAllRoosterTypeNames()
+    public void CatalogDefaults_ContainExactlyBaseRoosterTypeNames()
     {
         var defaults = CatalogDefaults.CreateDefaults();
-        var expectedNames = Enum.GetNames<RoosterType>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var expectedNames = BaseRoosters.Select(type => type.ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         Assert.True(expectedNames.SetEquals(defaults.Roosters.Roosters.Keys));
         Assert.True(expectedNames.SetEquals(defaults.Produce.Roosters.Keys));

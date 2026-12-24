@@ -1,0 +1,98 @@
+name: B32 private game-linked qualification
+
+# Never run secret-bearing game builds on pull_request or pull_request_target.
+on:
+  push:
+    branches:
+      - main
+      - feature/b01-m02-hosted-native-dag-20261222
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: b32-game-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  game-build:
+    if: github.repository == 'Mikeyphw/Mike_SVMods' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/b01-m02-hosted-native-dag-20261222')
+    name: Private game build / ${{ matrix.host }}
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: ubuntu-24.04
+            platform: linux-x64
+          - host: windows-2022
+            platform: windows-x64
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      B32_REFERENCE_PLATFORM: ${{ matrix.platform }}
+      B32_REFERENCE_REPOSITORY: ${{ vars.STARDEW_REFERENCES_REPO }}
+      B32_REFERENCE_COMMIT: ${{ vars.STARDEW_REFERENCES_COMMIT }}
+      B32_SOURCE_COMMIT: ${{ github.sha }}
+      B32_RUN_ID: ${{ github.run_id }}
+      B32_RUN_ATTEMPT: ${{ github.run_attempt }}
+    steps:
+      - name: Checkout exact trusted source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          persist-credentials: false
+      - name: Verify reference configuration
+        env:
+          REFERENCE_KEY_PRESENT: ${{ secrets.STARDEW_REFERENCES_SSH_KEY != '' }}
+        run: |
+          if ($env:B32_REFERENCE_REPOSITORY -cne 'Mikeyphw/StardewBuildReferences') { throw 'Unexpected reference repository variable' }
+          if ($env:B32_REFERENCE_COMMIT -cne '36596b49b5b930882cb6c020358a4e151d238ad1') { throw 'Unexpected reference commit variable' }
+          if ($env:REFERENCE_KEY_PRESENT -ne 'true') { throw 'Missing read-only reference deploy key' }
+      - name: Checkout private compile references at exact pin
+        uses: actions/checkout@v4
+        with:
+          repository: Mikeyphw/StardewBuildReferences
+          ref: 36596b49b5b930882cb6c020358a4e151d238ad1
+          ssh-key: ${{ secrets.STARDEW_REFERENCES_SSH_KEY }}
+          ssh-strict: true
+          persist-credentials: false
+          path: references
+          fetch-depth: 1
+      - name: Install SDK 10 and .NET 6 runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.428
+            10.0.100
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Qualify reference bytes, build and test
+        working-directory: source
+        run: |
+          python scripts/qualify_hosted_game_build.py --references (Join-Path $env:GITHUB_WORKSPACE 'references') --platform $env:B32_REFERENCE_PLATFORM --private-output (Join-Path $env:RUNNER_TEMP 'b32-private-build') --receipt (Join-Path $env:RUNNER_TEMP 'b32-hosted-receipt.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Private game-linked qualification failed; inspect evidence JSON' }
+      # Upload exactly one synthesized JSON report. Never upload game references,
+      # candidate archives, bin/obj, raw compiler logs, or raw test results.
+      - name: Upload sanitized qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b32-game-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/b32-hosted-receipt.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove private reference checkout and build output
+        if: always()
+        run: |
+          foreach ($directory in @((Join-Path $env:GITHUB_WORKSPACE 'references'), (Join-Path $env:RUNNER_TEMP 'b32-private-build'))) {
+            if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force -ErrorAction Stop }
+          }

@@ -1,0 +1,78 @@
+name: B07 portable code coverage (non-release)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: b07-portable-coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    name: B07 coverage / ${{ matrix.host }}
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [ubuntu-24.04, windows-2022]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: .github/r05-sdk10
+    env:
+      COVERAGE_HOST: ${{ matrix.host }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install SDK 10 and net6 runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.428
+            10.0.100
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore and collect all five locked portable suites
+        run: |
+          $sdk = (dotnet --version).Trim()
+          if ($LASTEXITCODE -ne 0 -or $sdk -notmatch '^10\.0\.') { throw 'SDK 10 required' }
+          $runtimes = dotnet --list-runtimes
+          if ($LASTEXITCODE -ne 0 -or -not ($runtimes -match '^Microsoft\.NETCore\.App 6\.')) { throw 'net6 runtime required' }
+          $root = $env:GITHUB_WORKSPACE
+          $settings = Join-Path $root '.github/coverage/portable.runsettings'
+          $results = Join-Path $root '.ci-results/b07'
+          if (Test-Path $results) { throw 'Results directory already exists' }
+          $suites = @('RoosterControl.PureTests', 'EggsInWild.AnimalNotes.Tests', 'LetMeHatch.Portable.Tests', 'EggsInWild.Portable.Tests', 'RoosterControl.Compat.Portable.Tests')
+          foreach ($suite in $suites) {
+            $project = Join-Path $root "Tests/$suite/$suite.csproj"
+            $output = Join-Path $results $suite
+            New-Item -ItemType Directory -Path $output -ErrorAction Stop | Out-Null
+            dotnet restore $project --locked-mode --no-http-cache
+            if ($LASTEXITCODE -ne 0) { throw "Locked restore failed: $suite" }
+            dotnet test $project -c Release --no-restore --settings $settings --collect 'Code Coverage;Format=Cobertura' --logger 'trx;LogFileName=tests.trx' --results-directory $output
+            if ($LASTEXITCODE -ne 0) { throw "Coverage test run failed: $suite" }
+          }
+          python ../../scripts/verify_portable_coverage.py --repo $root --results $results --host $env:COVERAGE_HOST --source $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Coverage evidence rejected' }
+      - name: Upload raw evidence and production-only summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b07-coverage-${{ matrix.host }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .ci-results/b07/**/*.trx
+            .ci-results/b07/**/*.cobertura.xml
+            .ci-results/b07/coverage-summary.json
+          if-no-files-found: error
+          retention-days: 14

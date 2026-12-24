@@ -44,7 +44,7 @@ public static class LmhGmcmMenu
             manifest: core.Manifest,
             getConfig: configProvider.Get,
             reset: () => configProvider.Update(cfg => cfg.Reset(), save: true),
-            save: configProvider.Save,
+            save: () => configProvider.Update(_ => { }, save: true),
             translation: core.Translation,
             onSaved: onSaved
         );
@@ -90,8 +90,8 @@ public static class LmhGmcmMenu
             root.Link("cloning");
             root.Link("colors");
             root.Link("breeding");
-            root.Action("breeding.openStardewUi", owner.OpenBreedingEditor, tooltip: true, isEnabled: owner.HasStardewUiAvailable);
-            root.ParagraphDynamic(() => owner.GetBreedingEditorAvailabilityText(), styled: true, id: "breeding_openStardewUi_status");
+            root.Action("breeding.openStardewUi", owner.OpenBreedingEditor, tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && owner.HasStardewUiAvailable());
+            root.ParagraphDynamic(() => owner.HasStardewUiAvailable() ? GmcmEditorLaunchPolicy.Instruction : owner.GetBreedingEditorAvailabilityText(), styled: true, id: "breeding_openStardewUi_status");
             root.Link("advanced");
             root.Link("debug");
         });
@@ -159,8 +159,8 @@ public static class LmhGmcmMenu
                 page.Separator(simple: true);
                 page.ParagraphDynamic(() => core.Translation.GetString("config.colors.paragraph"), id: "colors_intro");
                 page.Separator(simple: true);
-                page.Action("colors.openStardewUi", owner.OpenColorsEditor, tooltip: true, isEnabled: owner.HasStardewUiAvailable);
-                page.ParagraphDynamic(() => owner.GetColorsEditorAvailabilityText(), styled: true, id: "colors_openStardewUi_status");
+                page.Action("colors.openStardewUi", owner.OpenColorsEditor, tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && owner.HasStardewUiAvailable());
+                page.ParagraphDynamic(() => owner.HasStardewUiAvailable() ? GmcmEditorLaunchPolicy.Instruction : owner.GetColorsEditorAvailabilityText(), styled: true, id: "colors_openStardewUi_status");
                 page.Separator(simple: true);
 
                 page.Link("colors.eggPalette");
@@ -191,8 +191,8 @@ public static class LmhGmcmMenu
                 page.Float(cfg => cfg.DailyLuckBonus, optionId: "breeding.dailyLuckBonus", tooltip: true, min: MinChance, max: MaxChance, interval: 0.01f);
 
                 page.Separator(simple: true);
-                page.Action("breeding.openStardewUi", owner.OpenBreedingEditor, tooltip: true, isEnabled: owner.HasStardewUiAvailable);
-                page.ParagraphDynamic(() => owner.GetBreedingEditorAvailabilityText(), styled: true, id: "breeding_openStardewUi_status");
+                page.Action("breeding.openStardewUi", owner.OpenBreedingEditor, tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && owner.HasStardewUiAvailable());
+                page.ParagraphDynamic(() => owner.HasStardewUiAvailable() ? GmcmEditorLaunchPolicy.Instruction : owner.GetBreedingEditorAvailabilityText(), styled: true, id: "breeding_openStardewUi_status");
                 page.Separator(simple: true);
 
                 page.Float(
@@ -451,8 +451,8 @@ public static class LmhGmcmMenu
                 page.Bool(cfg => cfg.StabilizeFarmAnimalsAssetOrder, optionId: "advanced.stabilizeFarmAnimalsAssetOrder", tooltip: true);
 
                 page.Separator(simple: true);
-                page.Action("advanced.itemMappings.openStardewUi", owner.OpenAdvancedMappingsEditor, tooltip: true, isEnabled: owner.HasStardewUiAvailable);
-                page.ParagraphDynamic(() => owner.GetAdvancedMappingsEditorAvailabilityText(), styled: true, id: "advanced_itemMappings_openStardewUi_status");
+                page.Action("advanced.itemMappings.openStardewUi", owner.OpenAdvancedMappingsEditor, tooltip: true, isEnabled: () => GmcmEditorLaunchPolicy.CanLaunchStandalone() && owner.HasStardewUiAvailable());
+                page.ParagraphDynamic(() => owner.HasStardewUiAvailable() ? GmcmEditorLaunchPolicy.Instruction : owner.GetAdvancedMappingsEditorAvailabilityText(), styled: true, id: "advanced_itemMappings_openStardewUi_status");
                 page.Separator(simple: true);
                 page.Link("advanced.itemMappings");
             }
@@ -716,7 +716,7 @@ public static class LmhGmcmMenu
                 page.BoolLabel(
                     elementId: elementId,
             name: () => core.Translation.TryGet($"config.color.{colorKey}.name", out var t) ? t : colorKey,
-                    tooltip: () => core.Translation.GetString("config.eggPalette.allowColor.description"),
+                    tooltip: () => core.Translation.GetString("config.eggPalette.allowColor.description", new { color = core.Translation.GetOrDefault($"config.color.{colorKey}.name", colorKey), egg = egg.Label }),
                     getValue: () => GetEggPaletteEnabled(configProvider.Get(), egg.Id, colorGroups, colorKey),
                     setValue: v => SetEggPaletteEnabled(configProvider.Get(), egg.Id, colorGroups, colorKey, v)
                 );
@@ -755,7 +755,7 @@ public static class LmhGmcmMenu
             page.BoolLabel(
                 elementId: GmcmDynamicIds.ElementId("eggOverrideEnabled", egg.Id),
                 name: () => core.Translation.GetString("config.eggOverride.enabled.name"),
-                tooltip: () => core.Translation.GetString("config.eggOverride.enabled.description"),
+                tooltip: () => core.Translation.GetString("config.eggOverride.enabled.description", new { egg = egg.Label }),
                 getValue: () => IsEggColorOverrideEnabled(configProvider.Get(), egg.Id),
                 setValue: v => SetEggColorOverrideEnabled(configProvider.Get(), egg.Id, v)
             );
@@ -763,7 +763,7 @@ public static class LmhGmcmMenu
             page.ColorSwatchLabel(
                 elementId: GmcmDynamicIds.ElementId("eggOverrideColor", egg.Id),
                 name: () => core.Translation.GetString("config.eggOverride.color.name"),
-                tooltip: () => core.Translation.GetString("config.eggOverride.color.description"),
+                tooltip: () => core.Translation.GetString("config.eggOverride.color.description", new { egg = egg.Label }),
                 getValue: () => GetEggColorOverride(configProvider.Get(), egg.Id),
                 setValue: v => SetEggColorOverride(configProvider.Get(), egg.Id, v),
                 showAlpha: false
@@ -824,7 +824,7 @@ public static class LmhGmcmMenu
             return;
         }
 
-        if (!cfg.EggColors_ColorObject.ContainsKey(eggId))
+        if (!IsEggColorOverrideEnabled(cfg, eggId))
             cfg.EggColors_ColorObject[eggId] = Color.White;
     }
 
@@ -833,6 +833,10 @@ public static class LmhGmcmMenu
 
     private static void SetEggColorOverride(ModConfig cfg, string eggId, Color value)
     {
+        // The enable checkbox is registered first and is authoritative. Saving the color
+        // field must not resurrect an override explicitly disabled in the same save.
+        if (!IsEggColorOverrideEnabled(cfg, eggId))
+            return;
         if (value == Color.Transparent)
         {
             cfg.EggColors_ColorObject.Remove(eggId);
@@ -1013,7 +1017,7 @@ private static string BuildMaleEggsParagraph(I18TranslationHelper i18n, Breeding
 
     var lines = maleData.EggsIDs
         .OrderBy(x => x.Key)
-        .Select(x => string.Format(i18n.GetString("config.breeding.maleEggs.entry"), x.Key, FormatEggDisplay(x.Value, maleData.GetEggID(x.Key))));
+        .Select(x => i18n.GetString("config.breeding.maleEggs.entry", new { type = x.Key, eggId = FormatEggDisplay(x.Value, maleData.GetEggID(x.Key)) }));
 
     return header + Environment.NewLine + string.Join(Environment.NewLine, lines);
 }

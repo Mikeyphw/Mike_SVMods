@@ -48,7 +48,7 @@ internal sealed class ModEntry : Mod
             defaultMod: Helpers.Logging.ScopedLogCatalog.ModNestCore,
             defaultCategory: Helpers.Logging.ScopedLogCatalog.CategoryGeneral);
 
-        var translation = new I18TranslationHelper(helper);
+        var translation = new I18TranslationHelper(helper, Monitor);
         Context = new CoreContext(helper, Monitor, ModManifest, translation, _log);
 
         helper.ConsoleCommands.Add(
@@ -88,18 +88,20 @@ internal sealed class ModEntry : Mod
             },
             define: layout =>
             {
-                layout.Root(root =>
+                layout.Root(root => root.Link("debug", tooltip: true));
+                layout.Page("debug", page =>
                 {
-                    root.Link("logging.nestcore", tooltip: true);
-                    root.Link("logging.roostercontrol", tooltip: true);
-                    root.Link("logging.we", tooltip: true);
-                    root.Link("logging.lthte", tooltip: true);
+                    page.Link("logging.nestcore", tooltip: true);
+                    page.Link("logging.roostercontrol", tooltip: true);
+                    page.Link("logging.we", tooltip: true);
+                    page.Link("logging.lthte", tooltip: true);
                 });
 
-                layout.Page("logging.nestcore", () => "NestCore", page => BuildLoggingPage(page, layout.GetConfigFunc(), ScopedLogCatalog.ModNestCore));
-                layout.Page("logging.roostercontrol", () => "RoosterControl", page => BuildLoggingPage(page, layout.GetConfigFunc(), ScopedLogCatalog.ModRoosterControl));
-                layout.Page("logging.we", () => "EggsInWild (WE)", page => BuildLoggingPage(page, layout.GetConfigFunc(), ScopedLogCatalog.ModWe));
-                layout.Page("logging.lthte", () => "LetMeHatch (LTHTE)", page => BuildLoggingPage(page, layout.GetConfigFunc(), ScopedLogCatalog.ModLthte));
+                // Keep existing logging page and field IDs stable.
+                layout.Page("logging.nestcore", page => BuildLoggingPage(page, layout.GetConfigFunc(), ScopedLogCatalog.ModNestCore));
+                layout.Page("logging.roostercontrol", page => BuildLoggingPage(page, layout.GetConfigFunc(), ScopedLogCatalog.ModRoosterControl));
+                layout.Page("logging.we", page => BuildLoggingPage(page, layout.GetConfigFunc(), ScopedLogCatalog.ModWe));
+                layout.Page("logging.lthte", page => BuildLoggingPage(page, layout.GetConfigFunc(), ScopedLogCatalog.ModLthte));
             }
         );
     }
@@ -110,14 +112,14 @@ internal sealed class ModEntry : Mod
         string modTag)
     {
         page.ParagraphDynamic(
-            () => "Log format: [MOD][CATEGORY][LEVEL] <message>. 'general' category and 'all' level are always available.",
+            () => Context.Translation.GetString("config.paragraph.logging.format.text"),
             id: $"logging_{modTag}_format");
         page.Separator(simple: true);
 
         page.TextLabel(
             elementId: $"{modTag}.all",
-            name: () => "all",
-            tooltip: () => "Default level for every category in this mod.",
+            name: () => Context.Translation.GetString("config.logging.all.name"),
+            tooltip: () => Context.Translation.GetString("config.logging.all.description"),
             getValue: () =>
             {
                 var modCfg = getConfig().ScopedLogging.GetByMod(modTag);
@@ -130,7 +132,7 @@ internal sealed class ModEntry : Mod
                 modCfg.AllLevel = ScopedLogCatalog.NormalizeLevel(value);
             },
             allowedValues: ScopedLogCatalog.AllowedLevels,
-            formatValue: v => v
+            formatValue: v => Context.Translation.GetOrDefault($"config.logging.level.{v}", v)
         );
 
         foreach (var category in ScopedLogCatalog.GetCategories(modTag))
@@ -138,7 +140,7 @@ internal sealed class ModEntry : Mod
             page.TextLabel(
                 elementId: $"{modTag}.cat.{category}",
                 name: () => category,
-                tooltip: () => $"Level override for category '{category}'.",
+                tooltip: () => Context.Translation.GetString("config.logging.category.description", new { category }),
                 getValue: () =>
                 {
                     var modCfg = getConfig().ScopedLogging.GetByMod(modTag);
@@ -151,7 +153,7 @@ internal sealed class ModEntry : Mod
                     modCfg.SetCategoryLevel(category, value);
                 },
                 allowedValues: ScopedLogCatalog.AllowedLevels,
-                formatValue: v => v
+                formatValue: v => Context.Translation.GetOrDefault($"config.logging.level.{v}", v)
             );
         }
     }

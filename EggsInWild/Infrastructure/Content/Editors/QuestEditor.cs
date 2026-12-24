@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Mikew.NestCore.Helpers.Localization;
 using System;
 using System.Linq;
 using StardewValley;
@@ -72,15 +73,16 @@ public sealed class QuestEditor : AssetEditorBase<ContentContext>
                 var reaction = TranslateOrFallback(context, reactionKey, "Thanks for bringing this to me.");
 
                 var goldReward = GetNoteQuestGoldReward(context, animalKey);
-                var shopDescription = TryGetAnimalShopDescription(animalKey);
+                var shopDescription = GameDisplayNames.Text(TryGetAnimalShopDescription(animalKey), string.Empty);
+                var animalName = context.AnimalDisplayName(animalKey);
                 if (!string.IsNullOrWhiteSpace(shopDescription))
                     reaction = $"{reaction}^^{shopDescription}";
 
                 quests[questId] = CreateQuestString(
                     type: "ItemDelivery",
-                    title: T(context, "quest.NoteDelivery.titleWithAnimal", "{0}: {1}", baseTitle, ResolveFarmAnimalDisplayName(animalKey)),
-                    details: T(context, "quest.NoteDelivery.detailsWithAnimal", "{0}: {1}.", baseDetails, ResolveFarmAnimalDisplayName(animalKey)),
-                    hint: T(context, "quest.NoteDelivery.hintWithAnimal", "{0}: {1}.", baseHint, ResolveFarmAnimalDisplayName(animalKey)),
+                    title: T(context, "quest.NoteDelivery.titleWithAnimal", "{{text}}: {{animal}}", new { text = baseTitle, animal = animalName }),
+                    details: T(context, "quest.NoteDelivery.detailsWithAnimal", "{{text}}: {{animal}}.", new { text = baseDetails, animal = animalName }),
+                    hint: T(context, "quest.NoteDelivery.hintWithAnimal", "{{text}}: {{animal}}.", new { text = baseHint, animal = animalName }),
                     solution: $"Marnie {noteId}",
                     gold: 0,
                     cancellable: false,
@@ -150,42 +152,9 @@ private static string CreateQuestString(
         return data.ShopDescription;
     }
 
-    private static string ResolveFarmAnimalDisplayName(string animalId)
-    {
-        if (Game1.farmAnimalData is not null && Game1.farmAnimalData.TryGetValue(animalId, out var data))
-        {
-            if (!string.IsNullOrWhiteSpace(data.DisplayName))
-                return data.DisplayName;
 
-            if (!string.IsNullOrWhiteSpace(data.ShopDisplayName))
-                return data.ShopDisplayName;
-        }
-
-        try
-        {
-            var dict = Game1.content.Load<Dictionary<string, FarmAnimalData>>(Strings.AssetNames.FarmAnimals);
-            if (dict.TryGetValue(animalId, out var d) && !string.IsNullOrWhiteSpace(d.DisplayName))
-                return d.DisplayName;
-        }
-        catch
-        {
-            // Best-effort.
-        }
-
-        return animalId;
-    }
-
-    private static string T(ContentContext context, string key, string fallback, params object[] tokens)
-    {
-        var translated = tokens.Length == 0
-            ? context.I18n.GetString(key)
-            : context.I18n.GetString(key, tokens);
-
-        if (!string.IsNullOrWhiteSpace(translated) && !string.Equals(translated, key, StringComparison.OrdinalIgnoreCase))
-            return translated;
-
-        return tokens.Length == 0 ? fallback : string.Format(fallback, tokens);
-    }
+    private static string T(ContentContext context, string key, string fallback, object? tokens = null)
+        => context.I18n.GetPlayerText(key, fallback, tokens);
 
     private static string TranslateOrFallback(ContentContext context, string key, string fallback)
         => T(context, key, fallback);

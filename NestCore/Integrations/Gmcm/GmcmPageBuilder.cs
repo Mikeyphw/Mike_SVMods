@@ -21,12 +21,28 @@ public sealed class GmcmPageBuilder<TConfig>
 
     private string _pageId = "root";
     private int _autoIdCounter;
+    private List<Action>? _recorded;
 
-    internal GmcmPageBuilder(IGMCMOptionsHelper menu, Func<TConfig> getConfig, string fieldIdPrefix)
+    private void Emit(Action operation)
+    {
+        if (_recorded is null) operation();
+        else _recorded.Add(operation);
+    }
+
+    internal void FinishPreparation() => _recorded = null;
+
+    private void RequireLiveApi()
+    {
+        if (_recorded is not null)
+            throw new InvalidOperationException("Raw GMCM mutations or navigation cannot run during transactional layout preparation.");
+    }
+
+    internal GmcmPageBuilder(IGMCMOptionsHelper menu, Func<TConfig> getConfig, string fieldIdPrefix, List<Action>? recorded = null)
     {
         _menu = menu;
         _getConfig = getConfig;
         _fieldIdPrefix = fieldIdPrefix;
+        _recorded = recorded;
     }
 
     internal void SetCurrentPage(string pageId)
@@ -36,12 +52,14 @@ public sealed class GmcmPageBuilder<TConfig>
     }
 
     public bool SupportsExtraOptions => _menu.SupportsExtraOptions;
+    public bool SupportsImageChoices => _menu.SupportsImageChoices;
+    public bool SupportsColorPicker => _menu.SupportsColorPicker;
 
     /// <summary>Direct access to GMCM's full upstream API surface (if installed).</summary>
-    public IGenericModConfigMenuApi? Raw => _menu.Raw;
+    public IGenericModConfigMenuApi? Raw { get { RequireLiveApi(); return _menu.Raw; } }
 
     /// <summary>Manifest-bound wrappers for GMCM's obsolete method surface.</summary>
-    public IGMCMOptionsHelper.GmcmLegacyFacade Legacy => _menu.Legacy;
+    public IGMCMOptionsHelper.GmcmLegacyFacade Legacy { get { RequireLiveApi(); return _menu.Legacy; } }
 
 
     // -----------------------------
@@ -49,26 +67,26 @@ public sealed class GmcmPageBuilder<TConfig>
     // -----------------------------
 
     public void Section(string sectionName, bool tooltip = false)
-        => _menu.AddSectionTitle(sectionName, tooltip);
+        => Emit(() => _menu.AddSectionTitle(sectionName, tooltip));
 
     public void SubHeader(string subHeaderName)
-        => _menu.AddSubHeader(subHeaderName);
+        => Emit(() => _menu.AddSubHeader(subHeaderName));
 
     public void SubHeaderLabel(Func<string> text)
-        => _menu.AddSubHeader(text);
+        => Emit(() => _menu.AddSubHeader(text));
 
 
     public void SectionLabel(Func<string> text, Func<string>? tooltip = null)
-        => _menu.AddSectionTitle(text, tooltip);
+        => Emit(() => _menu.AddSectionTitle(text, tooltip));
 
     public void Paragraph(string paragraphName)
-        => _menu.AddParagraph(paragraphName);
+        => Emit(() => _menu.AddParagraph(paragraphName));
 
     public void ParagraphDynamic(Func<string> text, bool styled = false, string? id = null)
     {
         var seed = id ?? $"para_{++_autoIdCounter}";
         var logName = $"{_fieldIdPrefix}.{_pageId}.{GmcmFieldIds.Normalize(seed)}";
-        _menu.AddDynamicParagraph(logName, text, isStyledText: styled);
+        Emit(() => _menu.AddDynamicParagraph(logName, text, isStyledText: styled));
     }
 
     public void ParagraphGmcmOptionsStatus()
@@ -95,10 +113,7 @@ public sealed class GmcmPageBuilder<TConfig>
         int labelLocation = (int)IGMCMOptionsAPI.ImageOptionLabelLocation.Bottom,
         string? fieldId = null)
     {
-        if (!_menu.SupportsExtraOptions)
-            return;
-
-        _menu.AddImageOption(
+        Emit(() => _menu.AddImageOption(
             getValue: getValue,
             setValue: setValue,
             name: name,
@@ -109,11 +124,46 @@ public sealed class GmcmPageBuilder<TConfig>
             arrowLocation: arrowLocation,
             labelLocation: labelLocation,
             fieldId: fieldId ?? AutoFieldId(elementId)
-        );
+        ));
+    }
+
+    /// <summary>Semantic IDs remain stable across catalog reorder, unlike positional image indexes.</summary>
+    public void ImageChoicesById(string elementId, Func<string> name, Func<string>? tooltip,
+        Func<string> getValue, Action<string> setValue, Func<IReadOnlyList<GmcmImageChoice>> choices,
+        IGMCMOptionsAPI.ImageOptionArrowLocation arrowLocation = IGMCMOptionsAPI.ImageOptionArrowLocation.Top,
+        IGMCMOptionsAPI.ImageOptionLabelLocation labelLocation = IGMCMOptionsAPI.ImageOptionLabelLocation.Bottom,
+        string? fieldId = null, StringComparer? comparer = null)
+        => Emit(() => _menu.AddImageChoicesById(getValue, setValue, name, tooltip, choices,
+            arrowLocation, labelLocation, fieldId ?? AutoFieldId(elementId), comparer));
+
+    public void Separator(double widthFraction, int height = 3, int padAbove = 0, int padBelow = 0,
+        IGMCMOptionsAPI.HorizontalAlignment alignment = IGMCMOptionsAPI.HorizontalAlignment.Center,
+        Color? color = null, Color? shadow = null)
+        => Emit(() => _menu.AddSimpleHorizontalSeparator(widthFraction, height, padAbove, padBelow, alignment, color, shadow));
+
+    public void Separator(Func<double> widthFraction, int height = 3, int padAbove = 0, int padBelow = 0,
+        IGMCMOptionsAPI.HorizontalAlignment alignment = IGMCMOptionsAPI.HorizontalAlignment.Center,
+        Func<Color>? color = null, Func<Color>? shadow = null)
+        => Emit(() => _menu.AddHorizontalSeparator(widthFraction, height, padAbove, padBelow, alignment, color, shadow));
+
+    public void ColorLabel(string elementId, Func<string> name, Func<string>? tooltip,
+        Func<Color> getValue, Action<Color> setValue, IGMCMOptionsAPI.ColorPickerStyle style,
+        bool showAlpha = true, string? fieldId = null, Action<SpriteBatch, int, int, Color>? drawSample = null)
+        => Emit(() => _menu.AddColorOption(getValue, setValue, name, style, tooltip, showAlpha,
+            fieldId ?? AutoFieldId(elementId), drawSample));
+
+    public void StableChoice(string elementId, Func<string> name, Func<string>? tooltip,
+        Func<string> getValue, Action<string> setValue, IEnumerable<string> ids,
+        Func<string, string> formatValue, string? fieldId = null, StringComparer? comparer = null,
+        Func<string, bool>? stillValid = null)
+    {
+        var snapshot = ids.ToArray();
+        Emit(() => _menu.AddStableChoice(getValue, setValue, name, tooltip, snapshot, formatValue,
+            fieldId ?? AutoFieldId(elementId), comparer, stillValid));
     }
 
     public void Link(string pageId, bool tooltip = false)
-        => _menu.AddPageLink(pageId, tooltip);
+        => Emit(() => _menu.AddPageLink(pageId, tooltip));
 
     public void Links(IEnumerable<string> pageIds, bool tooltip = false)
     {
@@ -127,7 +177,7 @@ public sealed class GmcmPageBuilder<TConfig>
 
 /// <summary>Add a page link with a custom label (label can be translated via i18n keys).</summary>
 public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = null)
-    => _menu.AddPageLink(pageId, text, tooltip);
+    => Emit(() => _menu.AddPageLink(pageId, text, tooltip));
 
 
     /// <summary>
@@ -143,23 +193,23 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
     public void Separator(string id, bool simple = false, string? fieldId = null)
     {
         if (simple)
-            _menu.AddSimpleHorizontalSeparator(fieldId);
+            Emit(() => _menu.AddSimpleHorizontalSeparator(fieldId));
         else
-            _menu.AddHorizontalSeparator(fieldId);
+            Emit(() => _menu.AddHorizontalSeparator(fieldId));
     }
 
     public void Image(Func<Texture2D> texture, Rectangle? texturePixelArea = null, int scale = Game1.pixelZoom)
-        => _menu.AddImage(texture, texturePixelArea, scale);
+        => Emit(() => _menu.AddImage(texture, texturePixelArea, scale));
 
     public void DynamicParagraph(string logName, string textKeyOrText, bool isStyledText = false)
-        => _menu.AddDynamicParagraph(logName, textKeyOrText, isStyledText);
+        => Emit(() => _menu.AddDynamicParagraph(logName, textKeyOrText, isStyledText));
 
     // -----------------------------
     // Bound options (expression-based)
     // -----------------------------
 
     public void Bool(Expression<Func<TConfig, bool>> member, string? optionId = null, bool tooltip = false, string? fieldId = null)
-        => Bind(member, optionId, (get, set, id) => _menu.AddBoolOption(get, set, id, tooltip, fieldId ?? AutoFieldId(id)));
+        => Bind(member, optionId, (get, set, id) => Emit(() => _menu.AddBoolOption(get, set, id, tooltip, fieldId ?? AutoFieldId(id))));
 
     public void Int(
         Expression<Func<TConfig, int>> member,
@@ -170,7 +220,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         int? interval = null,
         Func<int, string>? formatValue = null,
         string? fieldId = null)
-        => Bind(member, optionId, (get, set, id) => _menu.AddIntNumberOption(get, set, id, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(id)));
+        => Bind(member, optionId, (get, set, id) => Emit(() => _menu.AddIntNumberOption(get, set, id, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(id))));
 
     public void Float(
         Expression<Func<TConfig, float>> member,
@@ -181,7 +231,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         float? interval = null,
         Func<float, string>? formatValue = null,
         string? fieldId = null)
-        => Bind(member, optionId, (get, set, id) => _menu.AddFloatNumberOption(get, set, id, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(id)));
+        => Bind(member, optionId, (get, set, id) => Emit(() => _menu.AddFloatNumberOption(get, set, id, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(id))));
 
     public void Text(
         Expression<Func<TConfig, string>> member,
@@ -190,18 +240,18 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         string[]? allowedValues = null,
         bool formatAllowedValue = false,
         string? fieldId = null)
-        => Bind(member, optionId, (get, set, id) => _menu.AddTextOption(get, set, id, tooltip, allowedValues, formatAllowedValue, fieldId ?? AutoFieldId(id)));
+        => Bind(member, optionId, (get, set, id) => Emit(() => _menu.AddTextOption(get, set, id, tooltip, allowedValues, formatAllowedValue, fieldId ?? AutoFieldId(id))));
 
     public void Keybind(Expression<Func<TConfig, SButton>> member, string? optionId = null, bool tooltip = false, string? fieldId = null)
-        => Bind(member, optionId, (get, set, id) => _menu.AddKeybindOption(get, set, id, tooltip, fieldId ?? AutoFieldId(id)));
+        => Bind(member, optionId, (get, set, id) => Emit(() => _menu.AddKeybindOption(get, set, id, tooltip, fieldId ?? AutoFieldId(id))));
 
     public void KeybindList(Expression<Func<TConfig, KeybindList>> member, string? optionId = null, bool tooltip = false, string? fieldId = null)
-        => Bind(member, optionId, (get, set, id) => _menu.AddKeybindListOption(get, set, id, tooltip, fieldId ?? AutoFieldId(id)));
+        => Bind(member, optionId, (get, set, id) => Emit(() => _menu.AddKeybindListOption(get, set, id, tooltip, fieldId ?? AutoFieldId(id))));
 
 
     public void Enum<TEnum>(Expression<Func<TConfig, TEnum>> member, string? optionId = null, bool tooltip = false)
         where TEnum : struct, Enum
-        => Bind(member, optionId, (get, set, id) => _menu.AddEnumOption(id, get, set, tooltip));
+        => Bind(member, optionId, (get, set, id) => Emit(() => _menu.AddEnumOption(id, get, set, tooltip)));
 
     public void Color(
         Expression<Func<TConfig, Color>> member,
@@ -211,7 +261,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         uint colorPickerStyle = 0,
         string? fieldId = null,
         Action<SpriteBatch, int, int, Color>? drawSample = null)
-        => Bind(member, optionId, (get, set, id) => _menu.AddColorOption(get, set, id, tooltip, showAlpha, colorPickerStyle, fieldId ?? AutoFieldId(id), drawSample));
+        => Bind(member, optionId, (get, set, id) => Emit(() => _menu.AddColorOption(get, set, id, tooltip, showAlpha, colorPickerStyle, fieldId ?? AutoFieldId(id), drawSample)));
 
     public void ColorSwatch(
         Expression<Func<TConfig, Color>> member,
@@ -237,7 +287,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
     // -----------------------------
 
     public void Bool(string optionId, Func<bool> getValue, Action<bool> setValue, bool tooltip = false, string? fieldId = null)
-        => _menu.AddBoolOption(getValue, setValue, optionId, tooltip, fieldId ?? AutoFieldId(optionId));
+        => Emit(() => _menu.AddBoolOption(getValue, setValue, optionId, tooltip, fieldId ?? AutoFieldId(optionId)));
 
     public void Int(
         string optionId,
@@ -249,7 +299,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         int? interval = null,
         Func<int, string>? formatValue = null,
         string? fieldId = null)
-        => _menu.AddIntNumberOption(getValue, setValue, optionId, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(optionId));
+        => Emit(() => _menu.AddIntNumberOption(getValue, setValue, optionId, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(optionId)));
 
     public void Float(
         string optionId,
@@ -261,7 +311,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         float? interval = null,
         Func<float, string>? formatValue = null,
         string? fieldId = null)
-        => _menu.AddFloatNumberOption(getValue, setValue, optionId, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(optionId));
+        => Emit(() => _menu.AddFloatNumberOption(getValue, setValue, optionId, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(optionId)));
 
     public void Text(
         string optionId,
@@ -271,13 +321,13 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         string[]? allowedValues = null,
         bool formatAllowedValue = false,
         string? fieldId = null)
-        => _menu.AddTextOption(getValue, setValue, optionId, tooltip, allowedValues, formatAllowedValue, fieldId ?? AutoFieldId(optionId));
+        => Emit(() => _menu.AddTextOption(getValue, setValue, optionId, tooltip, allowedValues, formatAllowedValue, fieldId ?? AutoFieldId(optionId)));
 
     public void Keybind(string optionId, Func<SButton> getValue, Action<SButton> setValue, bool tooltip = false, string? fieldId = null)
-        => _menu.AddKeybindOption(getValue, setValue, optionId, tooltip, fieldId ?? AutoFieldId(optionId));
+        => Emit(() => _menu.AddKeybindOption(getValue, setValue, optionId, tooltip, fieldId ?? AutoFieldId(optionId)));
 
     public void KeybindList(string optionId, Func<KeybindList> getValue, Action<KeybindList> setValue, bool tooltip = false, string? fieldId = null)
-        => _menu.AddKeybindListOption(getValue, setValue, optionId, tooltip, fieldId ?? AutoFieldId(optionId));
+        => Emit(() => _menu.AddKeybindListOption(getValue, setValue, optionId, tooltip, fieldId ?? AutoFieldId(optionId)));
 
 
     public void Color(
@@ -289,7 +339,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         uint colorPickerStyle = 0,
         string? fieldId = null,
         Action<SpriteBatch, int, int, Color>? drawSample = null)
-        => _menu.AddColorOption(getValue, setValue, optionId, tooltip, showAlpha, colorPickerStyle, fieldId ?? AutoFieldId(optionId), drawSample);
+        => Emit(() => _menu.AddColorOption(getValue, setValue, optionId, tooltip, showAlpha, colorPickerStyle, fieldId ?? AutoFieldId(optionId), drawSample));
 
     public void ImageOption(
         string optionId,
@@ -305,9 +355,10 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         Func<uint, string?>? imageTooltipText = null,
         int arrowLocation = 0,
         int labelLocation = 0,
-        string? fieldId = null)
-        => _menu.AddImageOption(getValue, setValue, optionId, getMaxValue, maxImageHeight, maxImageWidth, drawImage,
-            tooltip, label, imageTooltipTitle, imageTooltipText, arrowLocation, labelLocation, fieldId ?? AutoFieldId(optionId));
+        string? fieldId = null,
+        Func<bool>? hasChoices = null)
+        => Emit(() => _menu.AddImageOption(getValue, setValue, optionId, getMaxValue, maxImageHeight, maxImageWidth, drawImage,
+            tooltip, label, imageTooltipTitle, imageTooltipText, arrowLocation, labelLocation, fieldId ?? AutoFieldId(optionId), hasChoices));
 
 
     // -----------------------------
@@ -327,7 +378,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         Action? beforeMenuClosed = null,
         Func<int>? height = null,
         string? fieldId = null)
-        => _menu.AddComplexOption(
+        => Emit(() => _menu.AddComplexOption(
             elementId: elementId,
             name: name,
             draw: draw,
@@ -340,7 +391,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
             beforeMenuClosed: beforeMenuClosed,
             height: height,
             fieldId: fieldId ?? AutoFieldId(elementId)
-        );
+        ));
 
     /// <summary>
     /// Add a one-shot action control identified by <paramref name="optionId"/>.
@@ -353,25 +404,25 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         bool tooltip = false,
         Func<bool>? isEnabled = null,
         string? fieldId = null)
-        => _menu.AddActionOption(
+        => Emit(() => _menu.AddActionOption(
             optionName: optionId,
             onAction: onAction,
             tooltip: tooltip,
             isEnabled: isEnabled,
             fieldId: fieldId ?? AutoFieldId(optionId)
-        );
+        ));
 
     public void TitleScreenOnlyForNextOptions(bool titleScreenOnly)
-        => _menu.SetTitleScreenOnlyForNextOptions(titleScreenOnly);
+        => Emit(() => _menu.SetTitleScreenOnlyForNextOptions(titleScreenOnly));
 
     public void OnFieldChanged(Action<string, object> onChange)
-        => _menu.OnFieldChanged(onChange);
+        => Emit(() => _menu.OnFieldChanged(onChange));
 
     public void OpenModMenu()
-        => _menu.OpenModMenu();
+        { RequireLiveApi(); _menu.OpenModMenu(); }
 
     public void OpenModMenuAsChildMenu()
-        => _menu.OpenModMenuAsChildMenu();
+        { RequireLiveApi(); _menu.OpenModMenuAsChildMenu(); }
 
     public bool TryGetCurrentMenu(out IManifest mod, out string page)
         => _menu.TryGetCurrentMenu(out mod, out page);
@@ -398,7 +449,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         Func<bool> getValue,
         Action<bool> setValue,
         string? fieldId = null)
-        => _menu.AddBoolOption(getValue, setValue, name, tooltip, fieldId ?? AutoFieldId(elementId));
+        => Emit(() => _menu.AddBoolOption(getValue, setValue, name, tooltip, fieldId ?? AutoFieldId(elementId)));
 
     public void IntLabel(
         string elementId,
@@ -411,7 +462,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         int? interval = null,
         Func<int, string>? formatValue = null,
         string? fieldId = null)
-        => _menu.AddIntNumberOption(getValue, setValue, name, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(elementId));
+        => Emit(() => _menu.AddIntNumberOption(getValue, setValue, name, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(elementId)));
 
     public void FloatLabel(
         string elementId,
@@ -424,7 +475,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         float? interval = null,
         Func<float, string>? formatValue = null,
         string? fieldId = null)
-        => _menu.AddFloatNumberOption(getValue, setValue, name, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(elementId));
+        => Emit(() => _menu.AddFloatNumberOption(getValue, setValue, name, tooltip, min, max, interval, formatValue, fieldId ?? AutoFieldId(elementId)));
 
     public void TextLabel(
         string elementId,
@@ -435,7 +486,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         string[]? allowedValues = null,
         bool formatAllowedValue = false,
         string? fieldId = null)
-        => _menu.AddTextOption(getValue, setValue, name, tooltip, allowedValues, formatAllowedValue, fieldId ?? AutoFieldId(elementId));
+        => Emit(() => _menu.AddTextOption(getValue, setValue, name, tooltip, allowedValues, formatAllowedValue, fieldId ?? AutoFieldId(elementId)));
 
     public void TextLabel(
         string elementId,
@@ -446,7 +497,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         string[]? allowedValues,
         Func<string, string>? formatValue,
         string? fieldId = null)
-        => _menu.AddTextOption(
+        => Emit(() => _menu.AddTextOption(
             getValue: getValue,
             setValue: setValue,
             name: name,
@@ -454,7 +505,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
             formatValue: formatValue ?? (v => v),
             tooltip: tooltip,
             fieldId: fieldId ?? AutoFieldId(elementId)
-        );
+        ));
 
     public void EnumLabel<TEnum>(
         string elementId,
@@ -486,7 +537,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
     {
         var allowedValues = System.Enum.GetNames(typeof(TEnum));
 
-        _menu.AddTextOption(
+        Emit(() => _menu.AddTextOption(
             getValue: () => getValue().ToString(),
             setValue: v => setValue((TEnum)System.Enum.Parse(typeof(TEnum), v, ignoreCase: true)),
             name: name,
@@ -494,7 +545,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
             formatValue: formatAllowedValue,
             tooltip: tooltip,
             fieldId: fieldId ?? AutoFieldId(elementId)
-        );
+        ));
     }
     public void ColorLabel(
         string elementId,
@@ -506,7 +557,7 @@ public void LinkLabel(string pageId, Func<string> text, Func<string>? tooltip = 
         uint colorPickerStyle = 0,
         string? fieldId = null,
         Action<SpriteBatch, int, int, Color>? drawSample = null)
-        => _menu.AddColorOption(getValue, setValue, name, tooltip, showAlpha, colorPickerStyle, fieldId ?? AutoFieldId(elementId), drawSample);
+        => Emit(() => _menu.AddColorOption(getValue, setValue, name, tooltip, showAlpha, colorPickerStyle, fieldId ?? AutoFieldId(elementId), drawSample));
 
     public void ColorSwatchLabel(
         string elementId,

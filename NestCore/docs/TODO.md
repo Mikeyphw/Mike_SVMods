@@ -1,10 +1,12 @@
 # TODO — NestCore
 
+**B12 current status:** B11 shipped static GMCM localization, read-only observed-key diagnostics and next-tick dispatch; hosted portable regressions passed at the baseline. R3 DSL exists in source, not full runtime parity: B13 action activation, B15 controller/HUD disposal, B14 handoff, B16 rebuild, B17/B19/B20 optional capabilities, B27 locale service and B18 screen ownership remain open. Full game and consumer-example builds remain pending. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+
 - [x] Ensure GMCM option IDs are stable and documented.
-- [ ] Verify all debug/diagnostic/logging toggles are only on the `debug` page.
-- [ ] Add/verify i18n keys for all pages/options (`config.*`).
+- [x] NestCore logging controls are grouped under `debug` (B11); downstream runtime audit remains pending.
+- [x] Verify shipped locale parity, placeholders and static GMCM keys (B11 source admission; dynamic runtime labels pending).
 - [x] Add docs/examples for dynamic dictionary editors with default-vs-override removal.
-- [ ] Add optional unit tests for ID normalization if time allows.
+- [x] Add portable unit tests for ID normalization and determinism (B11; hosted baseline execution passed).
 
 - [x] Add GMCM Options section to GMCM_BUILDER.md (Color/Image/Separator/DynamicParagraph).
 
@@ -33,12 +35,12 @@
 - [x] Phase 18E: final grep/review for fake-bool action patterns and inline GMCM bodies.
 - [x] Phase 18E: final build gate and doc finalization for repo-wide GMCM standardization.
 
-- [ ] Add a tiny consumer mod example (outside NestCore) wired to a real `assets/views/*.sml` view.
-- [ ] Consider a SMAPI main-thread scheduler helper for async viewmodels that update UI-bound properties.
+- [x] Add an opt-in consumer example outside NestCore with a real `assets/views/*.sml` view (B11).
+- [x] Extend NextTickScheduler for safe background posts and game-thread dispatch (B11).
 
 ---
 
-# R3 — StardewUI DSL (Complete)
+# R3 — StardewUI DSL (source implemented; runtime qualification pending)
 
 ## Phase NC-SUI-R3-1 — Sync vendored StardewUI framework API (full surface)
 - [x] Replace minimal vendored `IViewEngine.cs` with full StardewUI framework API surface
@@ -84,6 +86,12 @@
 - [x] Add explicit "Parity checklist" bullet list
 - [x] Update PLAN/CHECKLIST/TODO marking R3 complete
 - [x] Build gate: verify NestCore and solution builds
+
+## B13 — GMCM action activation
+- [x] Real non-persistent action button, scoped input, deferred activation and optional snap capability.
+- [x] Source-linked gesture tests; existing legacy GMCM fallback.
+- [ ] Actual game-reference compile and optional GMCM/controller runtime matrix.
+- [ ] B14 parent-menu and draft-preserving handoff.
 
 ## Phase NC-SUI-R3-7 — Deterministic host rebuild/open behavior
 - [x] Add `StardewUiLayout.Clear()` and clear definitions in `RebuildLayout(...)`.

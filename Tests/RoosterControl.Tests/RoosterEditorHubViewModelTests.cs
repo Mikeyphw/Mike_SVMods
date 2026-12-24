@@ -28,7 +28,7 @@ public sealed class RoosterEditorHubViewModelTests
         var config = new Framework.Config.RoosterControlConfig();
 
         return new RoosterEditorHubViewModel(
-            new RoosterCompatEditorViewModel(CreateCompatService(new CompatSelectionState()), new CompatSelectionState(), CreateAnimalData, () => { }),
+            new RoosterCompatEditorViewModel(CreateCompatService(new CompatSelectionState()), new CompatSelectionState(), CreateAnimalData, _ => null, _ => true, true),
             new RoosterProduceEditorViewModel(new RoosterProduceEditorService(), config, () => { }, Enums.RoosterType.White, RoosterProduceSection.Normal),
             new RoosterSettingsEditorViewModel(config, () => { }, () => string.Empty, () => string.Empty),
             new RoosterDebugEditorViewModel(config, () => { }),

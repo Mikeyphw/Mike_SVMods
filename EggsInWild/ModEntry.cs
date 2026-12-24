@@ -69,6 +69,7 @@ public sealed partial class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         _config = new SmapiConfigProvider<ModConfig>(helper, Monitor);
+        Infrastructure.Integrations.StardewUi.EditorStrings.Bind(new I18TranslationHelper(helper, Monitor), () => helper.Translation.Locale);
         _config.ConfigUpdated += OnConfigUpdated;
 
         DebugKnobs.Initialize(() => _config.Get());
@@ -84,6 +85,14 @@ public sealed partial class ModEntry : Mod
         helper.Events.GameLoop.Saving += OnSaving;
         helper.Events.Player.Warped += OnWarped;
         helper.Events.Input.ButtonPressed += OnButtonPressed;
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
+        {
+            DisposeWildAnimalsEditor();
+            if (Context.ScreenId != 0) return;
+            _contentPipeline?.ResetPendingInvalidations();
+            _incubatorRefresh.Reset();
+        };
+        helper.Events.Content.LocaleChanged += OnContentLocaleChanged;
         helper.Events.Multiplayer.ModMessageReceived += OnModMessageReceived;
         helper.Events.Display.RenderedHud += OnRenderedHud;
         InitializeModAssetHandler();
@@ -116,6 +125,7 @@ public sealed partial class ModEntry : Mod
             helper: Helper,
             manifest: ModManifest,
             configProvider: _config,
+            translation: new I18TranslationHelper(Helper, Monitor),
             onSaved: OnGmcmSaved
         );
 
@@ -138,7 +148,10 @@ public sealed partial class ModEntry : Mod
 
     private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
+        DisposeWildAnimalsEditor();
+        if (Context.ScreenId != 0) return;
         _contentProgression?.OnSaveLoaded();
+        RefreshIncubatorAssets(force: true);
         _animalNotes?.OnSaveLoaded();
         _animalNotesValidator?.ValidateAndLog();
         SyncApiState();
@@ -170,6 +183,7 @@ public sealed partial class ModEntry : Mod
     
 private void OnConfigUpdated(object? sender, ModConfig _)
 {
+    RefreshIncubatorAssets();
     SyncApiState();
     TryInstallDesertTombHarmonyPatches(reason: "config updated");
     UpdateDiagnosticsState();

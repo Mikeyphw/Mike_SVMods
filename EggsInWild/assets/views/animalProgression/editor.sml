@@ -30,14 +30,14 @@ Contract:
         <lane layout="stretch content" orientation="vertical">
             <banner text={Title} />
             <label text={SummaryText} />
-            <label text="Search" />
+            <label text={#ui.label.search} />
             <textinput layout="360px 54px" text={<>SearchText} />
         </lane>
 
         <lane layout="stretch stretch">
             <scrollable layout="360px stretch" peeking="48">
                 <lane orientation="vertical">
-                    <label text="Animals" />
+                    <label text={#ui.label.animals} />
                     <lane *repeat={:Animals} orientation="vertical">
                         <button layout="stretch content"
                                 text={:ButtonText}
@@ -49,15 +49,15 @@ Contract:
 
             <scrollable layout="stretch stretch" peeking="48">
                 <lane *if={HasSelectedAnimal} orientation="vertical">
-                    <label text="Selected animal" />
+                    <label text={#ui.label.selected-animal} />
                     <label text={SelectedAnimal} />
-                    <label text="Default mode" />
+                    <label text={#ui.label.default-mode} />
                     <label text={DefaultModeText} />
-                    <label text="Current mode" />
+                    <label text={#ui.label.current-mode} />
                     <label text={CurrentModeText} />
-                    <label text="Effective mode" />
+                    <label text={#ui.label.effective-mode} />
                     <label text={EffectiveModeText} />
-                    <label text="Mode options" />
+                    <label text={#ui.label.mode-options} />
                     <lane *repeat={:ModeOptions} orientation="vertical">
                         <button layout="stretch content"
                                 text={:ButtonText}
@@ -69,9 +69,9 @@ Contract:
         </lane>
 
         <lane layout="stretch content">
-            <button text="Save" click=|Save()| />
-            <button text="Discard" click=|Discard()| />
-            <button text="Reload" click=|Reload()| />
+            <button text={#ui.label.save} click=|Save()| />
+            <button text={#ui.label.discard} click=|Discard()| />
+            <button text={#ui.label.reload} click=|Reload()| />
         </lane>
     </lane>
 </frame>

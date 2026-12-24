@@ -3,6 +3,8 @@ using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using System.Threading;
+using System.Diagnostics;
 using System.Windows.Input;
 
 namespace Mikew.NestCore.Helpers.UI;
@@ -39,7 +41,9 @@ public sealed class RelayCommand : CommandBase
         => _canExecute?.Invoke() ?? true;
 
     public override void Execute(object? parameter)
-        => _execute();
+    {
+        if (CanExecute(parameter)) _execute();
+    }
 
     public void NotifyCanExecuteChanged()
         => RaiseCanExecuteChanged();
@@ -61,122 +65,101 @@ public sealed class RelayCommand<T> : CommandBase
         => _canExecute?.Invoke((T?)parameter) ?? true;
 
     public override void Execute(object? parameter)
-        => _execute((T?)parameter);
+    {
+        if (CanExecute(parameter)) _execute((T?)parameter);
+    }
 
     public void NotifyCanExecuteChanged()
         => RaiseCanExecuteChanged();
 }
 
-/// <summary>Async command with IsExecuting gating and optional error handler.</summary>
-public sealed class AsyncRelayCommand : CommandBase
+/// <summary>Worker returns plain data; only the owning game-thread session can apply it.
+/// Do not access game APIs or mutate binding state in the worker.</summary>
+public sealed class AsyncRelayCommand<TParameter, TResult> : CommandBase
 {
-    private readonly Func<Task> _executeAsync;
-    private readonly Func<bool>? _canExecute;
+    private readonly UiDispatchSession _session;
+    private readonly Func<TParameter?, CancellationToken, Task<TResult>> _work;
+    private readonly Action<TResult> _apply;
+    private readonly Func<TParameter?, bool>? _canExecute;
     private readonly Action<Exception>? _onError;
-
     private bool _isExecuting;
+    public bool IsExecuting => _isExecuting;
+    public Exception? LastError { get; private set; }
+    public bool WasCancelled { get; private set; }
 
-    public AsyncRelayCommand(Func<Task> executeAsync, Func<bool>? canExecute = null, Action<Exception>? onError = null)
+    public AsyncRelayCommand(UiDispatchSession session,
+        Func<TParameter?, CancellationToken, Task<TResult>> work, Action<TResult> apply,
+        Func<TParameter?, bool>? canExecute = null, Action<Exception>? onError = null)
     {
-        _executeAsync = executeAsync ?? throw new ArgumentNullException(nameof(executeAsync));
+        _session = session ?? throw new ArgumentNullException(nameof(session));
+        _work = work ?? throw new ArgumentNullException(nameof(work));
+        _apply = apply ?? throw new ArgumentNullException(nameof(apply));
         _canExecute = canExecute;
         _onError = onError;
     }
 
-    public bool IsExecuting
-    {
-        get => _isExecuting;
-        private set
-        {
-            if (_isExecuting == value)
-                return;
-
-            _isExecuting = value;
-            OnPropertyChanged();
-            RaiseCanExecuteChanged();
-        }
-    }
-
     public override bool CanExecute(object? parameter)
-        => !IsExecuting && (_canExecute?.Invoke() ?? true);
+        => _session.IsOwner && !IsExecuting && (parameter is TParameter || parameter is null) &&
+            (_canExecute?.Invoke(parameter is null ? default : (TParameter)parameter) ?? true);
 
     public override void Execute(object? parameter)
-        => _ = ExecuteCoreAsync();
-
-    private async Task ExecuteCoreAsync()
     {
-        if (!CanExecute(null))
-            return;
+        if (!CanExecute(parameter)) return;
+        LastError = null;
+        WasCancelled = false;
+        _isExecuting = true;
+        NotifyState();
+        if (!_session.IsOwner) return;
+        var value = parameter is null ? default : (TParameter)parameter;
+        _ = RunAsync(value);
+    }
 
-        IsExecuting = true;
+    private async Task RunAsync(TParameter? parameter)
+    {
         try
         {
-            await _executeAsync().ConfigureAwait(false);
+            var result = await Task.Run(() => _work(parameter, _session.Token), _session.Token).ConfigureAwait(false);
+            _session.TryPost(() => Complete(result, null, false));
         }
-        catch (Exception ex)
+        catch (OperationCanceledException)
         {
-            _onError?.Invoke(ex);
+            _session.TryPost(() => Complete(default, null, true));
         }
-        finally
+        catch (Exception error)
         {
-            IsExecuting = false;
-        }
-    }
-}
-
-/// <summary>Async command with parameter, IsExecuting gating and optional error handler.</summary>
-public sealed class AsyncRelayCommand<T> : CommandBase
-{
-    private readonly Func<T?, Task> _executeAsync;
-    private readonly Func<T?, bool>? _canExecute;
-    private readonly Action<Exception>? _onError;
-
-    private bool _isExecuting;
-
-    public AsyncRelayCommand(Func<T?, Task> executeAsync, Func<T?, bool>? canExecute = null, Action<Exception>? onError = null)
-    {
-        _executeAsync = executeAsync ?? throw new ArgumentNullException(nameof(executeAsync));
-        _canExecute = canExecute;
-        _onError = onError;
-    }
-
-    public bool IsExecuting
-    {
-        get => _isExecuting;
-        private set
-        {
-            if (_isExecuting == value)
-                return;
-
-            _isExecuting = value;
-            OnPropertyChanged();
-            RaiseCanExecuteChanged();
+            _session.TryPost(() => Complete(default, error, false));
         }
     }
 
-    public override bool CanExecute(object? parameter)
-        => !IsExecuting && (_canExecute?.Invoke((T?)parameter) ?? true);
-
-    public override void Execute(object? parameter)
-        => _ = ExecuteCoreAsync((T?)parameter);
-
-    private async Task ExecuteCoreAsync(T? parameter)
+    private void Complete(TResult? value, Exception? error, bool cancelled)
     {
-        if (!CanExecute(parameter))
-            return;
-
-        IsExecuting = true;
+        if (!_session.IsOwner) return;
         try
         {
-            await _executeAsync(parameter).ConfigureAwait(false);
+            if (!cancelled && error is null) _apply(value!);
         }
-        catch (Exception ex)
-        {
-            _onError?.Invoke(ex);
-        }
+        catch (Exception ex) { error = ex; }
         finally
         {
-            IsExecuting = false;
+            if (_session.IsOwner)
+            {
+                LastError = error;
+                WasCancelled = cancelled;
+                _isExecuting = false;
+                NotifyState();
+                if (error is not null && _session.IsOwner)
+                {
+                    Trace.TraceError("UI command: {0}", error);
+                    _onError?.Invoke(error);
+                }
+            }
         }
+    }
+    private void NotifyState()
+    {
+        if (_session.IsOwner) OnPropertyChanged(nameof(LastError));
+        if (_session.IsOwner) OnPropertyChanged(nameof(WasCancelled));
+        if (_session.IsOwner) OnPropertyChanged(nameof(IsExecuting));
+        if (_session.IsOwner) RaiseCanExecuteChanged();
     }
 }

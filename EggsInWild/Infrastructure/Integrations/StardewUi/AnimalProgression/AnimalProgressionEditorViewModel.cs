@@ -1,3 +1,4 @@
+using static EggsInWild.Infrastructure.Integrations.StardewUi.EditorStrings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -32,8 +33,8 @@ public sealed class AnimalProgressionEditorViewModel : INotifyPropertyChanged
         Reload();
     }
 
-    public string Title => "Animal Progression Editor";
-    public string SummaryText => $"{Animals.Count} visible / {_catalog.Count} total";
+    public string Title => UiText("ui.label.animal-progression-editor", "Animal Progression Editor");
+    public string SummaryText => UiText("ui.message.visible-total", "{{animalsCount}} visible / {{catalogCount}} total", ("animalsCount", Animals.Count), ("catalogCount", _catalog.Count));
     public string SearchText
     {
         get => _searchText;
@@ -124,7 +125,7 @@ public sealed class AnimalProgressionEditorViewModel : INotifyPropertyChanged
             .Select(record => new AnimalProgressionAnimalItemViewModel(
                 record.AnimalId,
                 record.DisplayName,
-                $"Default: {FormatMode(record.DefaultEnabled)} | Current: {GetConfiguredValue(record)}",
+                UiText("ui.message.default-current", "Default: {{value}} | Current: {{value2}}", ("value", FormatMode(record.DefaultEnabled)), ("value2", GetConfiguredValue(record))),
                 () =>
                 {
                     _selectedAnimalId = record.AnimalId;
@@ -146,16 +147,16 @@ public sealed class AnimalProgressionEditorViewModel : INotifyPropertyChanged
         ModeOptions = new[]
         {
             new AnimalProgressionModeOptionViewModel(
-                "Use default",
-                $"Uses the default state: {FormatMode(SelectedAnimalRecord.DefaultEnabled)}",
+                UiText("ui.label.use-default", "Use default"),
+                UiText("ui.message.uses-the-default-state", "Uses the default state: {{value}}", ("value", FormatMode(SelectedAnimalRecord.DefaultEnabled))),
                 () => SetSelectedMode(SelectedAnimalRecord.DefaultEnabled, useDefault: true)),
             new AnimalProgressionModeOptionViewModel(
-                "Force enabled",
-                "Always keep this animal enabled for progression.",
+                UiText("ui.label.force-enabled", "Force enabled"),
+                UiText("ui.label.always-keep-this-animal-enabled-for-progression", "Always keep this animal enabled for progression."),
                 () => SetSelectedMode(true, useDefault: false)),
             new AnimalProgressionModeOptionViewModel(
-                "Force disabled",
-                "Always gate this animal behind progression.",
+                UiText("ui.label.force-disabled", "Force disabled"),
+                UiText("ui.label.always-gate-this-animal-behind-progression", "Always gate this animal behind progression."),
                 () => SetSelectedMode(false, useDefault: false)),
         };
     }
@@ -181,14 +182,14 @@ public sealed class AnimalProgressionEditorViewModel : INotifyPropertyChanged
         if (_draft.ConfiguredModes.TryGetValue(record.AnimalId, out var configured))
             return FormatMode(configured);
 
-        return $"Default ({FormatMode(record.DefaultEnabled)})";
+        return UiText("ui.message.default.5fb892e8", "Default ({{value}})", ("value", FormatMode(record.DefaultEnabled)));
     }
 
     private static string GetEffectiveModeText(AnimalProgressionAnimalRecord? record)
         => record is null ? string.Empty : FormatMode(record.EffectiveEnabled);
 
     private static string FormatMode(bool enabled)
-        => enabled ? "Enabled" : "Disabled";
+        => enabled ? UiText("ui.label.enabled", "Enabled") : UiText("ui.label.disabled", "Disabled");
 
     private void NotifyAll()
     {

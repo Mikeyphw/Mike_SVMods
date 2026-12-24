@@ -1,71 +1,56 @@
-// FILE: NestCore/Integrations/StardewUI/Dsl/StardewUiHudHandle.cs
-// Handle for a managed StardewUI HUD drawable.
-
 using System;
 using Microsoft.Xna.Framework;
+using StardewModdingAPI;
 using StardewUI.Framework;
 
 namespace Mikew.NestCore.Integrations.StardewUI.Dsl;
 
-/// <summary>
-/// Handle for a managed HUD drawable with deterministic lifecycle.
-/// </summary>
+/// <summary>Owns a drawable; a disposed handle cannot be repositioned or rendered.</summary>
 public sealed class StardewUiHudHandle : IDisposable
 {
-    private bool _disposed;
+    private Action<StardewUiHudHandle>? _onDisposed;
+    private Func<Vector2> _getPosition;
+    private readonly int _screen = Context.ScreenId;
+    public bool IsDisposed { get; private set; }
+    public IViewDrawable Drawable { get; }
+    public Func<Vector2> GetPosition => _getPosition;
 
-    /// <summary>
-    /// Creates a new HUD handle.
-    /// </summary>
-    /// <param name="drawable">The underlying drawable.</param>
-    /// <param name="getPosition">Function to get the draw position.</param>
-    internal StardewUiHudHandle(IViewDrawable drawable, Func<Vector2> getPosition)
+    internal StardewUiHudHandle(IViewDrawable drawable, Func<Vector2> getPosition,
+        Action<StardewUiHudHandle>? onDisposed = null)
     {
         Drawable = drawable ?? throw new ArgumentNullException(nameof(drawable));
-        GetPosition = getPosition ?? throw new ArgumentNullException(nameof(getPosition));
+        _getPosition = getPosition ?? throw new ArgumentNullException(nameof(getPosition));
+        _onDisposed = onDisposed;
     }
 
-    /// <summary>
-    /// Gets the underlying drawable.
-    /// </summary>
-    public IViewDrawable Drawable { get; }
-
-    /// <summary>
-    /// Gets the position provider.
-    /// </summary>
-    public Func<Vector2> GetPosition { get; }
-
-    /// <summary>
-    /// Updates the position provider.
-    /// </summary>
     public void SetPosition(Func<Vector2> getPosition)
     {
         ArgumentNullException.ThrowIfNull(getPosition);
-        
-        // Note: This creates a new handle internally - we'll need to handle this
-        // For now, just update the internal reference if we make the field internal
+        if (IsDisposed)
+            throw new ObjectDisposedException(nameof(StardewUiHudHandle));
+        if (Context.ScreenId != _screen) throw new InvalidOperationException("HUD belongs to another screen.");
+        _getPosition = getPosition;
     }
 
-    /// <summary>
-    /// Draws the HUD at the current position.
-    /// </summary>
-    /// <param name="b">The sprite batch.</param>
     public void Draw(Microsoft.Xna.Framework.Graphics.SpriteBatch b)
     {
-        if (_disposed)
-            return;
-
-        Drawable.Draw(b, GetPosition());
+        if (!IsDisposed && Context.ScreenId == _screen)
+        {
+            var position = _getPosition();
+            if (!IsDisposed && Context.ScreenId == _screen)
+                Drawable.Draw(b, position);
+        }
     }
 
-    /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed)
+        if (IsDisposed)
             return;
-
-        _disposed = true;
-        Drawable.Dispose();
+        IsDisposed = true;
+        _getPosition = static () => Vector2.Zero;
+        var remove = _onDisposed;
+        _onDisposed = null;
+        try { remove?.Invoke(this); }
+        finally { Drawable.Dispose(); }
     }
 }
-

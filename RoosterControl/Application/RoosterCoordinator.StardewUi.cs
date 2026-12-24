@@ -1,3 +1,8 @@
+using Mikew.NestCore.Helpers.Localization;
+using Mikew.NestCore.Helpers.Content;
+using RoosterControl.Application.Compat;
+using static RoosterControl.Integrations.StardewUi.EditorStrings;
+using Mikew.NestCore.Integrations.Gmcm;
 using Mikew.NestCore.Integrations.StardewUI;
 using Mikew.NestCore.Integrations.StardewUI.Dsl;
 using RoosterControl.Application.Hatching;
@@ -24,11 +29,9 @@ internal sealed partial class RoosterCoordinator
     private const string EditorHubViewFile = "RoosterEditorHub";
 
     private StardewUiHost? _stardewUiHost;
-    private StardewUI.Framework.IMenuController? _editorHubController;
+    private StardewUiMenuHost? _editorHubMenuHost;
     private bool _stardewUiLayoutInitialized;
-    private RoosterEditorHubTab _requestedHubTab = RoosterEditorHubTab.Compat;
-    private RoosterType _requestedProduceRoosterType = RoosterType.White;
-    private RoosterProduceSection _requestedProduceSection = RoosterProduceSection.Normal;
+    private sealed record EditorRequest(RoosterEditorHubTab Tab, RoosterType Rooster, RoosterProduceSection Section);
 
     public void OnButtonPressed(object? sender, ButtonPressedEventArgs e)
     {
@@ -60,13 +63,13 @@ internal sealed partial class RoosterCoordinator
 
     internal string GetCompatEditorAvailabilityText()
         => HasStardewUiAvailable()
-            ? "StardewUI editor hub is available and can open the Compat tab."
-            : "StardewUI editor hub requires StardewUI.";
+            ? UiText("ui.message.editor-available", "StardewUI editor hub is available and can open the {{tab}} tab.", ("tab", UiText("ui.label.compat", "Compat")))
+            : UiText("ui.label.editor-unavailable", "StardewUI editor hub requires StardewUI.");
 
     internal string GetProduceEditorAvailabilityText()
         => HasStardewUiAvailable()
-            ? "StardewUI editor hub is available and can open the Produce tab."
-            : "StardewUI editor hub requires StardewUI.";
+            ? UiText("ui.message.editor-available", "StardewUI editor hub is available and can open the {{tab}} tab.", ("tab", UiText("ui.label.produce", "Produce")))
+            : UiText("ui.label.editor-unavailable", "StardewUI editor hub requires StardewUI.");
 
     internal void TryOpenCompatEditor()
         => TryOpenEditorHub(RoosterEditorHubTab.Compat, RoosterType.White, RoosterProduceSection.Normal);
@@ -82,6 +85,15 @@ internal sealed partial class RoosterCoordinator
         if (!Context.IsWorldReady)
             return;
 
+        // Never initialize/reconfigure a view or change its requested tab while another menu owns input.
+        if (_editorHubMenuHost?.Get(EditorHubMenuId) is { } current && ReferenceEquals(current.Menu, Game1.activeClickableMenu))
+            return;
+        if (!GmcmEditorLaunchPolicy.CanLaunchStandalone())
+        {
+            Monitor.Log(GmcmEditorLaunchPolicy.Instruction, LogLevel.Warn);
+            return;
+        }
+
         _stardewUiHost ??= StardewUiHost.TryCreate(Helper, ModManifest);
         if (_stardewUiHost is null)
         {
@@ -93,30 +105,23 @@ internal sealed partial class RoosterCoordinator
         EnsureRoostersSetup();
         EnsureStardewUiLayoutInitialized();
 
-        _requestedHubTab = tab;
-        _requestedProduceRoosterType = produceRoosterType;
-        _requestedProduceSection = produceSection;
 
-        if (_editorHubController is not null)
-            return;
-
-        var controller = _stardewUiHost.CreateMenuController(EditorHubMenuId);
-        if (controller is null)
+        _editorHubMenuHost ??= _stardewUiHost.CreateMenuHost();
+        try
         {
-            Monitor.Log("Failed to create RoosterControl editor hub menu controller.", StardewModdingAPI.LogLevel.Error);
-            return;
+            if (_editorHubMenuHost.OpenAsActiveMenu(EditorHubMenuId, new EditorRequest(tab, produceRoosterType, produceSection)) is null)
+                Monitor.Log("Failed to open RoosterControl StardewUI editor hub.", LogLevel.Error);
         }
-
-        _editorHubController = controller;
-        Game1.activeClickableMenu = controller.Menu;
+        catch (Exception ex)
+        {
+            Monitor.Log($"Failed to open RoosterControl StardewUI editor hub: {ex}", LogLevel.Error);
+        }
     }
 
     private void EnsureStardewUiLayoutInitialized()
     {
         if (_stardewUiHost is null || _stardewUiLayoutInitialized)
             return;
-
-        _stardewUiLayoutInitialized = true;
 
         _stardewUiHost.RebuildLayout(
             define: layout =>
@@ -127,16 +132,18 @@ internal sealed partial class RoosterCoordinator
                     {
                         var viewName = $"Mods/{ModManifest.UniqueID}/Views/{EditorHubViewFile}";
                         menu.View(viewName);
-                        menu.Context(CreateEditorHubViewModel);
-                        menu.ConfigureController(controller =>
+                        menu.Context(launch => CreateEditorHubViewModel(launch.Request as EditorRequest ??
+                            new EditorRequest(RoosterEditorHubTab.Compat, RoosterType.White, RoosterProduceSection.Normal)));
+                        menu.OwnResources((launch, context) => context is RoosterEditorHubViewModel hub
+                            ? new EditorLocaleWatch(Helper.Events.GameLoop, launch.Session, () => Helper.Translation.Locale, hub.RefreshEditorLocale,
+                                Helper.Events.Content, hub.Compat.RefreshProviderPreviews) : null);
+                        menu.ConfigureController((controller, context) =>
                         {
                             controller.DimmingAmount = 0.6f;
                             controller.CloseOnOutsideClick = true;
                             controller.EnableCloseButton();
-                        });
-                        menu.OnClosed(() =>
-                        {
-                            _editorHubController = null;
+                            controller.SetGutters(8, 8);
+                            controller.CanClose = () => (context as RoosterEditorHubViewModel)?.CanCloseMenu() ?? true;
                         });
                     });
             },
@@ -150,21 +157,30 @@ internal sealed partial class RoosterCoordinator
                 typeof(RoosterSettingsEditorViewModel),
                 typeof(RoosterDebugEditorViewModel),
             });
+        _stardewUiLayoutInitialized = true;
     }
 
-    private RoosterEditorHubViewModel CreateEditorHubViewModel()
-        => new(
+    internal void DisposeStardewUiEditor()
+    {
+        _editorHubMenuHost?.DisposeCurrentScreen();
+    }
+
+    private RoosterEditorHubViewModel CreateEditorHubViewModel(EditorRequest request)
+    {
+        var owner = _saveState.Compat;
+        return new(
             new RoosterCompatEditorViewModel(
                 GetCompatEditorService(),
-                _saveState.Compat,
+                owner,
                 LoadFarmAnimalsForCompatEditor,
-                () => PersistAndApplyCompatChange("stardewui compat editor save")),
+                id => TryLoadProviderPreview(id, LoadFarmAnimalsForCompatEditor()),
+                candidate => CommitCompatDraft(owner, candidate, "stardewui compat editor save"), Context.IsMainPlayer),
             new RoosterProduceEditorViewModel(
                 new RoosterProduceEditorService(),
                 Config,
                 () => PersistAndApplyProduceChange("stardewui produce editor save"),
-                _requestedProduceRoosterType,
-                _requestedProduceSection,
+                request.Rooster,
+                request.Section,
                 TryLoadFarmAnimalPreviewSprite,
                 TryLoadObjectPreviewSprite),
             new RoosterSettingsEditorViewModel(
@@ -175,7 +191,8 @@ internal sealed partial class RoosterCoordinator
             new RoosterDebugEditorViewModel(
                 Config,
                 () => PersistAndApplyProduceChange("stardewui debug editor save")),
-            _requestedHubTab);
+            request.Tab);
+    }
 
     private IDictionary<string, FarmAnimalData> LoadFarmAnimalsForCompatEditor()
     {
@@ -195,56 +212,48 @@ internal sealed partial class RoosterCoordinator
         RequestInvalidate(ObjectsAssetName);
     }
 
+    private Tuple<Texture2D, Rectangle>? TryLoadProviderPreview(string providerId, IDictionary<string, FarmAnimalData> data)
+        => ProviderPreviewPolicy.Find(_compatSelection.RoosterCatalog.Sources, providerId,
+            key => TryLoadExactFarmAnimalPreview(key, data));
+
     private Tuple<Texture2D, Rectangle>? TryLoadFarmAnimalPreviewSprite(string animalKey)
+    {
+        animalKey = animalKey switch
+        {
+            nameof(RoosterType.White) => "White Chicken",
+            nameof(RoosterType.Brown) => "Brown Chicken",
+            nameof(RoosterType.Blue) => "Blue Chicken",
+            nameof(RoosterType.Void) => "Void Chicken",
+            nameof(RoosterType.Gold) => "Golden Chicken",
+            _ => animalKey,
+        };
+        return TryLoadExactFarmAnimalPreview(animalKey, LoadFarmAnimalsForCompatEditor());
+    }
+
+    private static Tuple<Texture2D, Rectangle>? TryLoadExactFarmAnimalPreview(
+        string animalKey, IDictionary<string, FarmAnimalData> animals)
     {
         try
         {
-            animalKey = animalKey switch
-            {
-                nameof(RoosterType.White) => "White Chicken",
-                nameof(RoosterType.Brown) => "Brown Chicken",
-                nameof(RoosterType.Blue) => "Blue Chicken",
-                nameof(RoosterType.Void) => "Void Chicken",
-                nameof(RoosterType.Gold) => "Golden Chicken",
-                _ => animalKey,
-            };
-
-            if (!Game1.farmAnimalData.TryGetValue(animalKey, out var data))
+            if (!animals.TryGetValue(animalKey, out var data))
                 return null;
-
-            if (string.IsNullOrWhiteSpace(data.Texture) || data.SpriteWidth <= 0 || data.SpriteHeight <= 0)
+            var name = string.IsNullOrWhiteSpace(data.Texture) ? $"Animals/{animalKey}" : data.Texture;
+            if (!AssetPathPolicy.TryNormalize(name, out var texturePath))
                 return null;
-
-            var texture = Game1.content.Load<Texture2D>(data.Texture);
-            return Tuple.Create(texture, new Rectangle(0, 0, data.SpriteWidth, data.SpriteHeight));
+            var texture = Game1.content.Load<Texture2D>(texturePath);
+            return BorrowedSpritePreview.Create(texture, new Rectangle(0, 0, data.SpriteWidth, data.SpriteHeight));
         }
-        catch
-        {
-            return null;
-        }
+        catch (Exception) { return null; }
     }
 
     private Tuple<Texture2D, Rectangle>? TryLoadObjectPreviewSprite(string itemId)
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(itemId))
-                return null;
-
-            var objects = Helper.GameContent.Load<Dictionary<string, ObjectData>>("Data/Objects");
-            if (!objects.TryGetValue(itemId, out var data))
-                return null;
-
-            var textureName = string.IsNullOrWhiteSpace(data.Texture) ? "Maps/springobjects" : data.Texture;
-            var texture = Game1.content.Load<Texture2D>(textureName);
-            var columns = Math.Max(1, texture.Width / 16);
-            var spriteIndex = Math.Max(0, data.SpriteIndex);
-            var rect = new Rectangle((spriteIndex % columns) * 16, (spriteIndex / columns) * 16, 16, 16);
-            return Tuple.Create(texture, rect);
+            if (string.IsNullOrWhiteSpace(itemId)) return null;
+            var data = ItemRegistry.GetData(itemId);
+            return data is null ? null : BorrowedSpritePreview.Create(data.GetTexture(), data.GetSourceRect());
         }
-        catch
-        {
-            return null;
-        }
+        catch (Exception) { return null; }
     }
 }

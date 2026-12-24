@@ -1,5 +1,7 @@
 # PLAN — GMCM Host + Dynamic Options (NestCore)
 
+**B12 current status:** B11 shipped static GMCM localization, read-only observed-key diagnostics and next-tick dispatch; hosted portable regressions passed at the baseline. R3 DSL exists in source, not full runtime parity: B13 action activation, B15 controller/HUD disposal, B14 handoff, B16 rebuild, B17/B19/B20 optional capabilities, B27 locale service and B18 screen ownership remain open. Full game and consumer-example builds remain pending. See [roadmap](../../docs/ROADMAP.md), [qualification ledger](../../docs/ci/B12_BASELINE.md) and [QA matrix](../../docs/BUILD_AND_QA.md). Historical checkmarks do not qualify the current commit.
+
 ## Scope
 - Subdir: `NestCore`
 - Convention: all diagnostics/logging toggles belong on a dedicated GMCM page id `debug` (mods), never mixed into normal pages.
@@ -99,7 +101,7 @@ Steps:
 
 ---
 
-# R3 — StardewUI DSL (Complete)
+# R3 — StardewUI DSL (source implemented; runtime qualification pending)
 
 ## Phase NC-SUI-R3-1 — Sync vendored StardewUI framework API (full surface)
 - [x] Replace minimal vendored `IViewEngine.cs` with full StardewUI framework API surface
@@ -151,3 +153,12 @@ Steps:
 - [x] Make `StardewUiMenuHost.OpenAsActiveMenu(...)` replace owned handles deterministically.
 - [x] Document the replace-only rebuild/open guarantees.
 - [x] Build gate: verify `NestCore` and `EggsInWild` builds.
+
+
+## B11 — NestCore shared helper and localization qualification
+
+Preserve existing field IDs; qualify deterministic ID normalization, make
+background-to-game-thread scheduling safe, add an opt-in StardewUI consumer
+sample, and verify shipped locales/static GMCM key references. Keep all
+NestCore logging under the debug page without renaming its existing child
+pages. Runtime validation is tracked separately in the B11 qualification doc.

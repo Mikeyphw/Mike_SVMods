@@ -1,8 +1,10 @@
-# PLAN — GMCM Menu (LetMeHatch)
+# PLAN — Repository
+
+**Current status (B12):** [ordered roadmap](ROADMAP.md) · [detailed implementation plan](IMPLEMENTATION_PLAN.md) · [qualification ledger](ci/B12_BASELINE.md) · [build and runtime QA](BUILD_AND_QA.md). B01–B11 and Dev debug recovery exist in PR #9; B13 action control source implemented; B21 is next after portable qualification. The original LMH-specific phases below are historical. R1 normalization source changes exist, but the legacy R1 verifier was reconciled in B13 and passes; full game builds remain pending.
 
 ## Repo-wide GMCM ID / i18n Normalization (Phase R1)
 
-See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1D.md) for details.
+See [Refactor/R1 Documentation](refactor/Repo-wide_GMCM_ID_i18n_Normalization_R1E.md) for details.
 
 ---
 
