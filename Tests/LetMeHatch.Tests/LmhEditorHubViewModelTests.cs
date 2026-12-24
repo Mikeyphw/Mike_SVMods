@@ -35,14 +35,22 @@ public sealed class LmhEditorHubViewModelTests
     }
 
     [Fact]
-    public void PreviewTintUsesOpaqueRgbAndWhiteForNoOverride()
+    public void PreviewTintStaysWhiteForSourceAndRenderedClone()
     {
         using var hub = CreateViewModel(LmhEditorHubTab.Colors);
         Assert.Equal(Color.White, hub.Colors.PreviewTint);
-        hub.Colors.SelectedOverrideColor = new Color(12, 34, 56, 200);
-        Assert.Equal(new Color(12, 34, 56, 255), hub.Colors.PreviewTint);
+        Assert.Single(hub.Colors.OverrideRows).SelectOverrideRow();
+        Assert.Equal(Color.White, hub.Colors.PreviewTint);
+        hub.Colors.ShowClonedEggs();
+        Assert.Single(hub.Colors.OverrideRows).SelectOverrideRow();
+        var overrideColor = new Color(12, 34, 56, 200);
+        hub.Colors.SelectedOverrideColor = overrideColor;
+        Assert.Equal(overrideColor, hub.Colors.SelectedOverrideColor);
+        Assert.True(hub.Colors.CanSave);
+        Assert.Equal(Color.White, hub.Colors.PreviewTint);
         hub.Colors.SelectedOverrideColor = Color.Transparent;
         Assert.Equal(Color.White, hub.Colors.PreviewTint);
+        Assert.False(hub.Colors.CanSave);
     }
 
     [Fact]
@@ -91,7 +99,7 @@ public sealed class LmhEditorHubViewModelTests
                     {
                         new LmhColorOverrideRecord("egg.white", "White Egg", new Dictionary<string, bool> { ["blue"] = true }, Color.Transparent, false),
                     },
-                    Array.Empty<LmhColorOverrideRecord>()),
+                    new[] { new LmhColorOverrideRecord("egg.clone", "Cloned Egg", new Dictionary<string, bool>(), Color.Transparent, true) }),
                 _ => { }),
             new LmhItemMappingsEditorViewModel(
                 new LmhItemMappingsEditorService(),

@@ -18,6 +18,7 @@ public sealed class WildAnimalsEditorViewModelTests
         var config = new ModConfig();
         var service = CreateService(config);
         var viewModel = new WildAnimalsEditorViewModel(service, () => config, (cfg, draft, _) => service.ApplyDraft(cfg, draft));
+        OpenChicken(viewModel);
 
         Assert.Equal(1, viewModel.FilteredAnimalCount);
 
@@ -42,6 +43,7 @@ public sealed class WildAnimalsEditorViewModelTests
         var config = new ModConfig();
         var service = CreateService(config);
         var viewModel = new WildAnimalsEditorViewModel(service, () => config, (cfg, draft, _) => service.ApplyDraft(cfg, draft));
+        OpenChicken(viewModel);
 
         Assert.False(viewModel.SaveCommand.CanExecute(null));
 
@@ -66,6 +68,7 @@ public sealed class WildAnimalsEditorViewModelTests
         var config = new ModConfig();
         var service = CreateService(config);
         var viewModel = new WildAnimalsEditorViewModel(service, () => config, (cfg, draft, _) => service.ApplyDraft(cfg, draft));
+        OpenChicken(viewModel);
 
         var selected = Assert.IsType<WildAnimalDraftViewModel>(viewModel.SelectedAnimal);
         selected.PriceText = "250";
@@ -89,6 +92,7 @@ public sealed class WildAnimalsEditorViewModelTests
         var config = new ModConfig();
         var service = CreateService(config);
         var viewModel = new WildAnimalsEditorViewModel(service, () => config, (cfg, draft, _) => service.ApplyDraft(cfg, draft));
+        OpenChicken(viewModel);
 
         var selected = Assert.IsType<WildAnimalDraftViewModel>(viewModel.SelectedAnimal);
         selected.PriceText = "999";
@@ -106,6 +110,7 @@ public sealed class WildAnimalsEditorViewModelTests
         var config = new ModConfig();
         var service = CreateService(config);
         var viewModel = new WildAnimalsEditorViewModel(service, () => config, (cfg, draft, _) => service.ApplyDraft(cfg, draft));
+        OpenChicken(viewModel);
 
         var selected = Assert.IsType<WildAnimalDraftViewModel>(viewModel.SelectedAnimal);
         selected.PriceText = "999";
@@ -117,6 +122,7 @@ public sealed class WildAnimalsEditorViewModelTests
         Assert.False(viewModel.CanCloseMenu());
         viewModel.ConfirmClose();
         Assert.True(viewModel.CanCloseMenu());
+        selected = Assert.IsType<WildAnimalDraftViewModel>(viewModel.SelectedAnimal);
         selected.PriceText = "1000";
         Assert.False(viewModel.CanCloseMenu());
     }
@@ -127,18 +133,19 @@ public sealed class WildAnimalsEditorViewModelTests
         var config = new ModConfig();
         var service = CreateService(config);
         var viewModel = new WildAnimalsEditorViewModel(service, () => config, (cfg, draft, _) => service.ApplyDraft(cfg, draft));
+        OpenChicken(viewModel);
 
         var selected = Assert.IsType<WildAnimalDraftViewModel>(viewModel.SelectedAnimal);
         Assert.True(selected.HasProgressionSettings);
-        Assert.Equal("Enabled", selected.ProgressionDefaultText);
-        Assert.Equal("Default (Enabled)", selected.ProgressionCurrentText);
+        Assert.Equal("Disabled", selected.ProgressionDefaultText);
+        Assert.Equal("Default (Disabled)", selected.ProgressionCurrentText);
         Assert.False(selected.ProgressionDirty);
 
-        selected.ForceProgressionDisabled();
+        selected.ForceProgressionEnabled();
 
-        Assert.Equal("Force disabled", selected.ProgressionCurrentText);
+        Assert.Equal("Force enabled", selected.ProgressionCurrentText);
         Assert.True(selected.ProgressionDirty);
-        Assert.Equal("Disabled", selected.ProgressionEffectiveText);
+        Assert.Equal("Enabled", selected.ProgressionEffectiveText);
     }
 
     [Fact]
@@ -169,6 +176,7 @@ public sealed class WildAnimalsEditorViewModelTests
         Dictionary<string, WildAnimalJson>? saved = null;
         var service = CreateService(config, value => saved = value);
         var viewModel = new WildAnimalsEditorViewModel(service, () => config, (cfg, draft, _) => service.ApplyDraft(cfg, draft));
+        OpenChicken(viewModel);
 
         viewModel.StartAddModGroup();
         Assert.True(viewModel.IsAuthoringNewGroup);
@@ -182,10 +190,17 @@ public sealed class WildAnimalsEditorViewModelTests
         Assert.True(saved!["Chicken"].ExtraModAnimalKeys.ContainsKey("Custom.Mod"));
     }
 
+    private static void OpenChicken(WildAnimalsEditorViewModel viewModel)
+    {
+        Assert.True(viewModel.IsBrowsing);
+        Assert.Null(viewModel.SelectedAnimal);
+        viewModel.VisibleAnimals.Single(item => item.Key == "Chicken").Open.Execute(null);
+        Assert.True(viewModel.IsShowingDetail);
+    }
+
     private static WildAnimalsEditorService CreateService(ModConfig config, Action<Dictionary<string, WildAnimalJson>>? saveDefinitions = null)
     {
-        return new WildAnimalsEditorService(
-            () => new Dictionary<string, WildAnimalJson>(StringComparer.OrdinalIgnoreCase)
+        var definitions = new Dictionary<string, WildAnimalJson>(StringComparer.OrdinalIgnoreCase)
             {
                 ["Chicken"] = new()
                 {
@@ -206,7 +221,9 @@ public sealed class WildAnimalsEditorViewModelTests
                         ["Vanilla"] = new() { FarmAnimalKeys = new List<string> { "MissingAnimal" } },
                     },
                 },
-            },
+            };
+        return new WildAnimalsEditorService(
+            () => definitions,
             () => config,
             () => new Dictionary<string, FarmAnimalData>(StringComparer.OrdinalIgnoreCase)
             {
@@ -233,6 +250,10 @@ public sealed class WildAnimalsEditorViewModelTests
                 return new WildAnimalsEditorPreviewRecord(null, null, null, false, $"No preview available for {key}.");
             },
             null,
-            saveDefinitions);
+            next =>
+            {
+                definitions = next;
+                saveDefinitions?.Invoke(next);
+            });
     }
 }

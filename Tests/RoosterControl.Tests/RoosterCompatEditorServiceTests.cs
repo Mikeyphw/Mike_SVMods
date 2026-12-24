@@ -26,8 +26,11 @@ public sealed class RoosterCompatEditorServiceTests
 
         var snapshot = service.LoadSnapshot(state, CreateAnimalData());
 
-        Assert.Equal(4, snapshot.EggGroups.Count);
-        Assert.Equal("Standard Eggs", snapshot.EggGroups[0].Category);
+        Assert.Equal(new[] { "Standard Eggs", "Large Eggs", "Special Eggs" },
+            snapshot.EggGroups.Select(group => group.Category).ToArray());
+        var displayedKinds = snapshot.EggGroups.SelectMany(group => group.Kinds).Select(kind => kind.Kind).ToArray();
+        Assert.Equal(CompatSelectionService.ManagedEggKinds.Count, displayedKinds.Length);
+        Assert.True(CompatSelectionService.ManagedEggKinds.ToHashSet().SetEquals(displayedKinds));
         Assert.Contains(snapshot.EggGroups[0].Kinds, k => k.Kind == EggKind.BrownEgg && k.SelectedSourceId == "b");
         Assert.Equal(new[] { "alpha", "beta" }, snapshot.ProviderRecords.Select(p => p.ProviderId).ToArray());
     }

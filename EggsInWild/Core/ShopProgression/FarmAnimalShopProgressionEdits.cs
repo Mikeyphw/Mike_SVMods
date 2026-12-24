@@ -314,16 +314,16 @@ public static class FarmAnimalShopProgressionEdits
                 ShopMissingBuildingDescription = TryGet(a, "ShopMissingBuildingDescription") as string,
                 ShopSourceRect = TryGet(a, "ShopSourceRect"),
                 ShopTexture = TryGet(a, "ShopTexture") as string,
-                UnlockCondition = TryGet(a, "UnlockCondition") as string,
+                UnlockCondition = a.UnlockCondition,
             };
         }
 
         public static string? GetUnlockCondition(FarmAnimalData a)
-            => TryGet(a, "UnlockCondition") as string;
+            => a.UnlockCondition;
 
         public static void SetUnlockCondition(FarmAnimalData a, string? value)
         {
-            TrySet(a, "UnlockCondition", value);
+            a.UnlockCondition = value;
         }
 
         public static void CopyMissingShopFields(ShopFields source, FarmAnimalData target)
@@ -352,18 +352,28 @@ public static class FarmAnimalShopProgressionEdits
                 TrySet(target, propName, value);
         }
 
-        private static object? TryGet(FarmAnimalData a, string propName)
-            => a.GetType().GetProperty(propName, Flags)?.GetValue(a);
+        private static object? TryGet(FarmAnimalData a, string memberName)
+        {
+            var type = a.GetType();
+            var field = type.GetField(memberName, Flags);
+            return field is not null ? field.GetValue(a) : type.GetProperty(memberName, Flags)?.GetValue(a);
+        }
 
         private static void TrySet(FarmAnimalData a, string propName, object? value)
         {
             try
             {
-                var p = a.GetType().GetProperty(propName, Flags);
-                if (p is null || !p.CanWrite)
+                var type = a.GetType();
+                var field = type.GetField(propName, Flags);
+                if (field is not null)
+                {
+                    field.SetValue(a, value);
                     return;
+                }
 
-                p.SetValue(a, value);
+                var p = type.GetProperty(propName, Flags);
+                if (p?.CanWrite == true)
+                    p.SetValue(a, value);
             }
             catch
             {

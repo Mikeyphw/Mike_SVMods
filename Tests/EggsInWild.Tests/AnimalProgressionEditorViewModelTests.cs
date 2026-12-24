@@ -23,6 +23,10 @@ public sealed class AnimalProgressionEditorViewModelTests
         AnimalProgressionDraft? savedDraft = null;
         var viewModel = CreateViewModel((draft, _) => savedDraft = draft);
 
+        Assert.Empty(viewModel.ModeOptions);
+        Assert.False(viewModel.HasSelectedAnimal);
+        viewModel.Animals.Single(animal => animal.AnimalId == "Chicken").OpenAnimal();
+        Assert.True(viewModel.IsShowingDetail);
         viewModel.ModeOptions[2].SelectMode();
         viewModel.Save();
 

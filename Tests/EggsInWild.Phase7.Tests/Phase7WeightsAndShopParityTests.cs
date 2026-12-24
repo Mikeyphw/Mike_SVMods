@@ -1,10 +1,9 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using StardewValley.GameData.FarmAnimals;
 using StardewValley.GameData.Objects;
+using EggsInWild.Application.AnimalNotes;
 using EggsInWild.Core.ShopAnchors;
 using EggsInWild.Core.ShopProgression;
 using EggsInWild.Core.Weighting;
@@ -58,12 +57,12 @@ public sealed class Phase7WeightsAndShopParityTests
             ["Producer"] = new FarmAnimalData { PurchasePrice = -1, SellPrice = 0 },
         };
 
-        SetInt(farmAnimals["Producer"], "DaysToMature", 2);
-        SetInt(farmAnimals["Producer"], "DaysToProduce", 1);
-        SetString(farmAnimals["Producer"], new[] { "HarvestedItemId", "HarvestedItemID", "ProduceItemId", "ProduceItemID" }, "1000");
+        farmAnimals["Producer"].DaysToMature = 2;
+        farmAnimals["Producer"].DaysToProduce = 1;
+        farmAnimals["Producer"].ProduceItemIds = new() { new() { Id = "1000", ItemId = "1000" } };
+        farmAnimals["Producer"].DeluxeProduceItemIds = new();
 
-        var obj = new ObjectData();
-        SetInt(obj, "Price", 100);
+        var obj = new ObjectData { Price = 100 };
         var objects = new Dictionary<string, ObjectData>(StringComparer.OrdinalIgnoreCase)
         {
             ["1000"] = obj,
@@ -129,6 +128,7 @@ public sealed class Phase7WeightsAndShopParityTests
         };
 
         var anchors = ShopAnchorIndex.Build(farmAnimals);
+        Assert.True(AlternatePurchaseTypesAccessor.ContainsAnimalId(parent, "Variant"));
 
         FarmAnimalShopProgressionEdits.ApplyLockedEdits(
             config: config,
@@ -140,6 +140,29 @@ public sealed class Phase7WeightsAndShopParityTests
         Assert.False(AlternatePurchaseTypesAccessor.ContainsAnimalId(parent, "Variant"));
     }
 
+    [Fact]
+    public void LockedThenUnlockedEdits_RestoreVariantAndPreserveUnlockConditions()
+    {
+        var parent = new FarmAnimalData { PurchasePrice = 100 };
+        var variant = new FarmAnimalData { PurchasePrice = 50, UnlockCondition = "PLAYER_LEVEL Current Farming 2" };
+        SetAlternatePurchaseChildIds(parent, new[] { "Variant" });
+        parent.AlternatePurchaseTypes[0].Condition = "PLAYER_LEVEL Current Farming 3";
+        var animals = new Dictionary<string, FarmAnimalData> { ["Parent"] = parent, ["Variant"] = variant };
+        var config = new ModConfig { ProgressionMode = true };
+        var anchors = ShopAnchorIndex.Build(animals);
+        var original = FarmAnimalShopProgressionEdits.Capture(animals);
+
+        FarmAnimalShopProgressionEdits.ApplyLockedEdits(config, new[] { "Variant" }, animals, anchors);
+        Assert.False(AlternatePurchaseTypesAccessor.ContainsAnimalId(parent, "Variant"));
+        FarmAnimalShopProgressionEdits.ApplyUnlockedEdits(config, new[] { "Variant" }, animals, anchors, original);
+
+        Assert.True(AlternatePurchaseTypesAccessor.ContainsAnimalId(parent, "Variant"));
+        Assert.Equal(50, variant.PurchasePrice);
+        Assert.Contains("PLAYER_LEVEL Current Farming 2", variant.UnlockCondition);
+        Assert.Contains("PLAYER_LEVEL Current Farming 3", variant.UnlockCondition);
+        Assert.Contains(AnimalNoteIds.NoteMailId("Variant"), variant.UnlockCondition);
+    }
+
     private static double RawWeightFromValue(double effectiveValue)
     {
         var v = Math.Max(0.0, effectiveValue);
@@ -148,102 +171,29 @@ public sealed class Phase7WeightsAndShopParityTests
     }
 
     private static void SetAlternatePurchaseChildIds(FarmAnimalData parent, IReadOnlyList<string> childIds)
-    {
-        var prop = parent.GetType().GetProperty("AlternatePurchaseTypes", BindingFlags.Instance | BindingFlags.Public);
-        if (prop is null)
-            throw new InvalidOperationException("FarmAnimalData.AlternatePurchaseTypes property not found.");
-
-        var listType = prop.PropertyType;
-
-        // Build a new list instance.
-        object listObj = Activator.CreateInstance(listType) ?? throw new InvalidOperationException("Could not create AlternatePurchaseTypes list.");
-
-        // Determine element type.
-        Type? elemType = null;
-        if (listType.IsGenericType)
-            elemType = listType.GetGenericArguments().FirstOrDefault();
-        else if (listType.IsArray)
-            elemType = listType.GetElementType();
-
-        if (elemType is null)
-            throw new InvalidOperationException("Could not determine AlternatePurchaseTypes element type.");
-
-        // Create one entry object.
-        var entry = Activator.CreateInstance(elemType) ?? throw new InvalidOperationException("Could not create AlternatePurchaseTypes entry.");
-
-        SetString(entry, new[] { "Id", "ID" }, "Phase7_Test_Alt");
-        SetString(entry, new[] { "Condition" }, "");
-        SetStringList(entry, new[] { "AnimalIDs", "AnimalIds", "AnimalID", "AnimalId" }, childIds);
-
-        // Add entry to list
-        if (listObj is IList il)
+        => parent.AlternatePurchaseTypes = new()
         {
-            il.Add(entry);
-        }
-        else
-        {
-            var add = listType.GetMethod("Add", BindingFlags.Instance | BindingFlags.Public);
-            if (add is null)
-                throw new InvalidOperationException("AlternatePurchaseTypes list does not support Add().");
-            add.Invoke(listObj, new[] { entry });
-        }
+            new() { Id = "Phase7_Test_Alt", Condition = "", AnimalIds = childIds.ToList() },
+        };
 
-        prop.SetValue(parent, listObj);
-    }
-
-    private static void SetInt(object target, string name, int value)
+    [Fact]
+    public void AlternateEdits_UpdateLiveFieldsAndPreserveOtherEntries()
     {
-        var prop = target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
-        if (prop is null || !prop.CanWrite)
-            throw new InvalidOperationException($"Property {name} not found or not writable on {target.GetType().Name}.");
+        var parent = new FarmAnimalData();
+        SetAlternatePurchaseChildIds(parent, new[] { "A", "B" });
+        var original = Assert.Single(AlternatePurchaseTypesAccessor.Read(parent));
+        AlternatePurchaseTypesAccessor.SetCondition(original, "condition-a");
+        AlternatePurchaseTypesAccessor.SetId(original, "original");
+        Assert.True(AlternatePurchaseTypesAccessor.TryInsertAfter(parent, original, new[] { "C" }, "new", "condition-c"));
+        AlternatePurchaseTypesAccessor.RemoveAnimalIds(parent, new HashSet<string> { "A" });
 
-        prop.SetValue(target, value);
-    }
-
-    private static void SetString(object target, IReadOnlyList<string> names, string value)
-    {
-        foreach (var name in names)
-        {
-            var prop = target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
-            if (prop is null || !prop.CanWrite)
-                continue;
-
-            prop.SetValue(target, value);
-            return;
-        }
-
-        throw new InvalidOperationException($"No writable string property found among: {string.Join(", ", names)} on {target.GetType().Name}.");
-    }
-
-    private static void SetStringList(object target, IReadOnlyList<string> names, IReadOnlyList<string> values)
-    {
-        foreach (var name in names)
-        {
-            var prop = target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
-            if (prop is null || !prop.CanWrite)
-                continue;
-
-            var t = prop.PropertyType;
-            if (typeof(IList<string>).IsAssignableFrom(t))
-            {
-                prop.SetValue(target, values.ToList());
-                return;
-            }
-
-            if (typeof(IList).IsAssignableFrom(t))
-            {
-                var list = Activator.CreateInstance(t) as IList;
-                if (list is null)
-                    continue;
-
-                foreach (var v in values)
-                    list.Add(v);
-
-                prop.SetValue(target, list);
-                return;
-            }
-        }
-
-        throw new InvalidOperationException($"No writable list property found among: {string.Join(", ", names)} on {target.GetType().Name}.");
+        var entries = AlternatePurchaseTypesAccessor.Read(parent);
+        Assert.Equal(new[] { "original", "new" }, entries.Select(entry => entry.Id));
+        Assert.Equal("condition-a", entries[0].Condition);
+        Assert.Equal("B", Assert.Single(entries[0].AnimalIds));
+        Assert.Equal("condition-c", entries[1].Condition);
+        Assert.Equal("C", Assert.Single(entries[1].AnimalIds));
+        Assert.True(AlternatePurchaseTypesAccessor.TryRemoveAlternate(parent, entries[0]));
+        Assert.Equal("new", Assert.Single(AlternatePurchaseTypesAccessor.Read(parent)).Id);
     }
 }

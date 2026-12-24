@@ -7,13 +7,16 @@ namespace LetMeHatch.Tests;
 public sealed class LmhItemMappingsEditorViewModelTests
 {
     [Fact]
-    public void OpenGroup_SelectsFirstMappingInGroup()
+    public void OpenGroup_BrowsesMappingsUntilExplicitSelection()
     {
         var viewModel = CreateViewModel();
 
         viewModel.MappingGroups[1].OpenGroup();
 
         Assert.Equal("Milk", viewModel.SelectedGroup);
+        Assert.False(viewModel.HasSelectedMapping);
+        Assert.True(viewModel.IsBrowsing);
+        Assert.Single(viewModel.CurrentMappings).OpenMapping();
         Assert.Equal("Cow", viewModel.SelectedMapping);
         Assert.True(viewModel.HasSelectedMapping);
         Assert.Single(viewModel.CurrentMappings);
