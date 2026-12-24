@@ -86,6 +86,7 @@
       "GmcmCoreSurvivesFullMirrorAndOptionalFailures",
       "ModernComplexPreferredAndFailureDoesNotAppendFallback",
       "ReleasedComplexPreservesCallbacksAndFieldIdentity",
+      "GamepadMethodNameAloneDoesNotPermitProxyBinding",
       "ReadFailureFencesCapabilityAndChildNeverSubstitutesTopLevel",
       "OlderOptionsColorStillWorksWithIndependentImageApi",
       "ModernOptionsColorReceivesSwatchAndNeverBindsLegacyColor",

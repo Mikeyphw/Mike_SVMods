@@ -47,6 +47,7 @@ NestCore production sources in its coverage inventory. Original suite anchors
 and package locks remain unchanged.
 
 B22 adds eight measured UI production anchors and named regressions; B32 raises LMH to 209
-with a real compiled-assembly metadata inspection fixture. Final floors: 21 Pure, 8
-AnimalNotes, 209 LMH, 31 RC Compat, 6 EIW Portable = 275 per host. The tooling fixture
+with a real compiled-assembly metadata inspection fixture. B34-HF01 raises LMH to 210
+with the wrong-signature GMCM provider regression. Final floors: 21 Pure, 8
+AnimalNotes, 210 LMH, 31 RC Compat, 6 EIW Portable = 276 per host. The tooling fixture
 does not count as coverage of game-dependent code. Use the exact-head workflow receipts.
