@@ -42,3 +42,27 @@ Use an actual compatible game/SMAPI installation with game, MonoGame, xTile and 
 - Current blockers: .NET SDK executable absent; complete compatible installation and runtime not available in this environment. Build, full linked test execution, actual packaging, and all 112 manual rows remain NOT_RUN.
 
 **Exit criterion:** all exact-head hosted evidence, private build/package gate and combined game matrix pass, then operator review of logs and artifacts. No automatic release or merge. A user-approved deferral must be explicit; no pending gate is counted as passing.
+
+## Hosted private reference qualification (B32-HF01)
+
+The dedicated `B32 private game-linked qualification` workflow runs on trusted
+pushes to main or the current B32 feature branch and trusted manual dispatches.
+It does not run on pull requests, fork builds, or pull_request_target. The
+consumer must have `STARDEW_REFERENCES_REPO`, `STARDEW_REFERENCES_COMMIT` and the
+read-only `STARDEW_REFERENCES_SSH_KEY` configured by the private bootstrap.
+
+The pinned reference commit is `36596b49b5b930882cb6c020358a4e151d238ad1`
+(tree `827d90e8d17d424cea824a209c3af07f64ba48fa`). Both pinned platform
+directories are checked against Git identity, exact 95-file inventory and
+SHA256SUMS, then passed to the existing B32 compile/package/linked-test gate.
+The source and reference checkouts are siblings; credentials are not persisted.
+The hosted runner uses SDK 10 and net6 runtime. A missing DLL, compilation error,
+package error or linked-test failure fails the corresponding host job.
+
+Only the synthesized `b32-hosted-receipt.json` is uploaded. This contains
+source/reference identity, package/test digests and bounded diagnostic summaries.
+No reference files, private candidate ZIPs, raw logs, raw test results or cache
+are uploaded. The runner removes the private output and reference checkout.
+A successful hosted result is compile-and-linked-test evidence, not a live-game
+or release qualification. Candidate ZIPs for manual acceptance must still be
+built privately with the existing local runner.
