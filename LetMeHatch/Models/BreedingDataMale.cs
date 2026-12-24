@@ -98,6 +98,7 @@ namespace LetMeHatch.Models
     }
 
     [JsonConverter(typeof(EggIdCandidatesJsonConverter))]
+    [Newtonsoft.Json.JsonConverter(typeof(EggIdCandidatesNewtonsoftConverter))]
     public sealed class EggIdCandidates
     {
         public static EggIdCandidates Empty { get; } = new();
@@ -136,6 +137,8 @@ namespace LetMeHatch.Models
 
     internal sealed class EggIdCandidatesJsonConverter : JsonConverter<EggIdCandidates>
     {
+        public override bool HandleNull => true;
+
         public override EggIdCandidates Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             if (reader.TokenType == JsonTokenType.Null)
@@ -158,6 +161,8 @@ namespace LetMeHatch.Models
                         if (!string.IsNullOrWhiteSpace(value))
                             values.Add(value.Trim());
                     }
+                    else if (reader.TokenType != JsonTokenType.Null)
+                        throw new JsonException("Egg ID candidates must be strings.");
                 }
 
                 return new EggIdCandidates { Values = values };

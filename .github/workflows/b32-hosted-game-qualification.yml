@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - feature/b33-hosted-distribution-20261224
+      - feature/b34-hf01-runtime-20261224
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   game-build:
-    if: github.repository == 'Mikeyphw/Mike_SVMods' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/b33-hosted-distribution-20261224')
+    if: github.repository == 'Mikeyphw/Mike_SVMods' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/b34-hf01-runtime-20261224')
     name: Private game build / ${{ matrix.host }}
     runs-on: ${{ matrix.host }}
     timeout-minutes: 60

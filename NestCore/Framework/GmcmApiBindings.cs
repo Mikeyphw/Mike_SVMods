@@ -40,7 +40,9 @@ internal sealed class GmcmApiBindings
             Core = core,
             Raw = discovery.Get(() => registry.GetApi<IGenericModConfigMenuApi>(modId)),
             Legacy = discovery.Get(() => registry.GetApi<IGenericModConfigMenuApiWithObsoleteMethods>(modId)),
-            Gamepad = discovery.Get(() => registry.GetApi<IGmcmGamepadActionApi>(modId)),
+            Gamepad = discovery.Get(() => SupportsGamepadAction(registry.GetApi(modId))
+                ? registry.GetApi<IGmcmGamepadActionApi>(modId)
+                : null),
             ReleasedComplex = discovery.Get(() => registry.GetApi<IGmcmLegacyComplexApi>(modId)),
             Current = discovery.Get(() => registry.GetApi<IGmcmCurrentMenuApi>(modId)),
             Open = discovery.Get(() => registry.GetApi<IGmcmOpenMenuApi>(modId)),
@@ -50,6 +52,21 @@ internal sealed class GmcmApiBindings
             FieldChanged = discovery.Get(() => registry.GetApi<IGmcmFieldChangedApi>(modId)),
             Diagnostics = discovery
         };
+    }
+
+    // SMAPI logs proxy construction failures before returning/throwing. Check the
+    // actual provider first so released GMCM builds never get an unsupported proxy request.
+    private static bool SupportsGamepadAction(object? api)
+    {
+        if (api is null) return false;
+        var contract = typeof(IGmcmGamepadActionApi).GetMethod(
+            nameof(IGmcmGamepadActionApi.AddComplexOptionWithGamepadSupport))!;
+        var parameters = contract.GetParameters().Select(p => p.ParameterType);
+        return api.GetType().GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)
+            .Any(method => method.Name == contract.Name
+                && !method.ContainsGenericParameters
+                && method.ReturnType == contract.ReturnType
+                && method.GetParameters().Select(p => p.ParameterType).SequenceEqual(parameters));
     }
 
     public bool TryGetCurrentMenu(out IManifest mod, out string page)

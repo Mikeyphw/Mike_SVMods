@@ -28,6 +28,8 @@ public sealed class OptionalApiTests
         private readonly Dictionary<Type, object> _apis = new();
         public HashSet<Type> FailBindings { get; } = new();
         public List<Type> Probes { get; } = new();
+        public object? RawApi { get; set; }
+        public object? GetApi(string modId) => RawApi;
 
         public Recorder Add<T>() where T : class
         {
@@ -76,6 +78,7 @@ public sealed class OptionalApiTests
         var registry = new Registry();
         registry.Add<IGmcmCoreApi>();
         var modern = registry.Add<IGmcmGamepadActionApi>();
+        registry.RawApi = modern;
         var released = registry.Add<IGmcmLegacyComplexApi>();
         var bindings = GmcmApiBindings.Discover(registry, "gmcm", Discovery());
         var manifest = new Api.FakeHelper();
@@ -92,11 +95,29 @@ public sealed class OptionalApiTests
         var registry = new Registry();
         registry.Add<IGmcmCoreApi>();
         var released = registry.Add<IGmcmLegacyComplexApi>();
+        registry.RawApi = released;
+        registry.FailBindings.Add(typeof(IGmcmGamepadActionApi));
         var bindings = GmcmApiBindings.Discover(registry, "gmcm", Discovery());
+        Assert.DoesNotContain(typeof(IGmcmGamepadActionApi), registry.Probes);
         Action close = () => { };
         Assert.False(bindings.RegisterComplex(new Api.FakeHelper(), () => "test", (_, _) => { }, beforeMenuClosed: close, fieldId: "stable"));
         Assert.Same(close, released.LastArguments![9]);
         Assert.Equal("stable", released.LastArguments[^1]);
+    }
+
+    private sealed class WrongSignatureProvider
+    {
+        public void AddComplexOptionWithGamepadSupport() { }
+    }
+
+    [Fact]
+    public void GamepadMethodNameAloneDoesNotPermitProxyBinding()
+    {
+        var registry = new Registry { RawApi = new WrongSignatureProvider() };
+        registry.Add<IGmcmCoreApi>();
+        registry.FailBindings.Add(typeof(IGmcmGamepadActionApi));
+        Assert.Null(GmcmApiBindings.Discover(registry, "gmcm", Discovery()).Gamepad);
+        Assert.DoesNotContain(typeof(IGmcmGamepadActionApi), registry.Probes);
     }
 
     [Fact]

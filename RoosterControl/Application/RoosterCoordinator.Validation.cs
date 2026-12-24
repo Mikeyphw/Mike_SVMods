@@ -97,14 +97,21 @@ internal sealed partial class RoosterCoordinator
     {
         var required = new[] { RoosterType.White, RoosterType.Brown, RoosterType.Blue, RoosterType.Void, RoosterType.Gold };
 
+        var mearaInstalled = Helper.ModRegistry.IsLoaded("Meara.Roosters");
         foreach (var rt in required)
         {
             var key = ResolveRequiredRoosterFarmAnimalKey(rt);
 
-            if (!farmAnimals.ContainsKey(key))
+            if (!farmAnimals.ContainsKey(key) && IsRequiredFarmAnimalKey(key, mearaInstalled))
                 errors.Add($"Missing required FarmAnimals key: '{key}'.");
         }
     }
+
+    // The five default keys belong to an optional provider. Missing explicit
+    // custom keys or missing keys from an installed provider remain fatal.
+    internal static bool IsRequiredFarmAnimalKey(string key, bool mearaInstalled)
+        => mearaInstalled || key is not (RoosterKeys.White or RoosterKeys.Brown
+            or RoosterKeys.Blue or RoosterKeys.Void or RoosterKeys.Gold);
 
     private string ResolveRequiredRoosterFarmAnimalKey(RoosterType roosterType)
     {
