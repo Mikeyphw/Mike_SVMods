@@ -66,3 +66,22 @@ are uploaded. The runner removes the private output and reference checkout.
 A successful hosted result is compile-and-linked-test evidence, not a live-game
 or release qualification. Candidate ZIPs for manual acceptance must still be
 built privately with the existing local runner.
+
+## B32-HF02: hosted run 51505474639
+
+Both hosts verified the private reference pin and SDK/runtime. Linux compiled
+and packaged NestCore, EggsInWild and LetMeHatch in Debug before CS1061 in
+RoosterControl: its active asset editor referenced a formatter in an excluded
+legacy partial. Move that existing localized formatter to the active partial.
+
+Windows compiled LetMeHatch but did not record its candidate. HF01 did not
+retain package-validation reasons, so the exact Windows refusal is unknown.
+The auditor now follows the runtime's slash-normalized integration resource
+identity on both hosts, while rejecting canonical collisions and requiring the
+same full inventory and hashes. A portable assembly test checks all 24 paths,
+not merely a resource count.
+
+The qualification loop now records each target's failure phase and safe
+structured reason, and continues the remaining build and linked-test targets.
+Any failure still prevents overall qualification. The hosted JSON can identify
+metadata/package refusals without publishing raw logs, assemblies or packages.

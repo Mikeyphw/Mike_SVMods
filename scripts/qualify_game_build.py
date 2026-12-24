@@ -81,18 +81,51 @@ def inventory(root, mod, config):
     return {"shipped": {k: sha(v) for k, v in shipped.items()}, "embedded": embedded, "resources": resources}
 
 
+class QualificationFailure(ValueError):
+    """Structured, safe evidence about a known qualification refusal."""
+    def __init__(self, code, message, **details):
+        super().__init__(message)
+        self.code = code
+        self.details = details
+
+
+def differences(expected, actual):
+    return {"missing": sorted(set(expected) - set(actual))[:40],
+            "changed": sorted(name for name in set(expected) & set(actual)
+                              if expected[name] != actual[name])[:40],
+            "unexpected_count": len(set(actual) - set(expected))}
+
+
+def integration_resources(resources):
+    # Match BreedingDataLoader's runtime identity policy. Windows MSBuild may
+    # preserve backslashes in RecursiveDir metadata; normalize before comparing
+    # exact resource names AND bytes. Never collapse ambiguous duplicate names.
+    result = {}
+    for raw_name, value in resources.items():
+        name = raw_name.replace("\\", "/")
+        if not name.startswith("LMH.Integration/"):
+            continue
+        if name in result:
+            raise QualificationFailure("RESOURCE_CANONICAL_COLLISION", "Duplicate canonical integration resource", resource=name)
+        result[name] = value
+    return result
+
+
 def check_metadata(meta, dll, mod, config, expected):
     if meta["Name"] != mod or meta["Sha256"] != sha(dll):
-        raise ValueError(f"Assembly identity mismatch: {mod}")
+        raise QualificationFailure("ASSEMBLY_IDENTITY", f"Assembly identity mismatch: {mod}")
     if meta["EmbeddedText"] != expected["embedded"]:
-        raise ValueError(f"Embedded JSON differs from source: {mod}/{config}")
-    resources = {k: v for k, v in meta["Resources"].items() if k.startswith("LMH.Integration/")}
+        raise QualificationFailure("EMBEDDED_JSON", f"Embedded JSON differs from source: {mod}/{config}",
+                                   **differences(expected["embedded"], meta["EmbeddedText"]))
+    resources = integration_resources(meta["Resources"])
     if resources != expected["resources"]:
-        raise ValueError(f"Embedded integration textures differ from source: {mod}/{config}")
+        raise QualificationFailure("EMBEDDED_TEXTURES", f"Embedded integration textures differ from source: {mod}/{config}",
+                                   **differences(expected["resources"], resources))
     for field, symbols in (("Types", DEV_TYPES.get(mod, ())), ("Methods", DEV_METHODS.get(mod, ()))):
         for symbol in symbols:
             if (symbol in meta[field]) != (config == "Dev"):
-                raise ValueError(f"Dev-only symbol mismatch: {mod}/{config}/{symbol}")
+                raise QualificationFailure("DEV_SYMBOL", f"Dev-only symbol mismatch: {mod}/{config}/{symbol}",
+                                           symbol=symbol)
 
 
 def package(root, mod, config, output, destination, meta):
@@ -106,12 +139,12 @@ def package(root, mod, config, output, destination, meta):
     for name, value in entries.items():
         path = disk.get(name)
         if not path or path.is_symlink() or sha(path) != value:
-            raise ValueError(f"Missing, wrong-case or changed build output: {mod}/{config}/{name}")
+            raise QualificationFailure("PACKAGE_OUTPUT", f"Missing, wrong-case or changed build output: {mod}/{config}/{name}", file=name)
     omitted = set(disk) - set(entries)
     leaked = omitted & (set(expected["embedded"]) | {
         "data/Integrations/" + name.removeprefix("LMH.Integration/") for name in expected["resources"]})
     if leaked:
-        raise ValueError(f"Non-Dev editable files leaked into build output: {sorted(leaked)}")
+        raise QualificationFailure("PACKAGE_EDITABLE_LEAK", f"Non-Dev editable files leaked into build output: {sorted(leaked)}", files=sorted(leaked)[:40])
     # Audit the actual deterministic private candidate ZIP after writing it.
     with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(entries):
@@ -122,7 +155,7 @@ def package(root, mod, config, output, destination, meta):
         actual = {item.filename: digest(archive.read(item)) for item in archive.infolist()}
         wanted = {f"{mod}/{name}": value for name, value in entries.items()}
         if len(archive.infolist()) != len(actual) or actual != wanted:
-            raise ValueError("Candidate ZIP inventory/hash mismatch")
+            raise QualificationFailure("PACKAGE_ZIP_INVENTORY", "Candidate ZIP inventory/hash mismatch")
     # Non-public evidence; omitted raw copy-local files are not shipping inputs.
     return {"archive": destination.name, "sha256": sha(destination), "entries": entries,
             "omitted_build_files": sorted(omitted), "metadata": meta}
@@ -162,7 +195,18 @@ def run_logged(command, cwd, log):
     with log.open("x", encoding="utf-8") as stream:
         result = subprocess.run(command, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT, timeout=600)
     if result.returncode:
-        raise ValueError(f"Command failed ({result.returncode}); see {log.name}")
+        raise QualificationFailure("COMMAND_FAILED", f"Command failed ({result.returncode}); see {log.name}", exit_code=result.returncode)
+
+
+def failure_record(phase, exc):
+    record = {"phase": phase, "code": "UNCLASSIFIED", "exception_type": type(exc).__name__}
+    if isinstance(exc, QualificationFailure):
+        record.update(code=exc.code, details=exc.details)
+    elif isinstance(exc, subprocess.TimeoutExpired):
+        record["code"] = "TIMEOUT"
+    elif phase == "linked-test-evidence":
+        record["code"] = "LINKED_TEST_EVIDENCE"
+    return record
 
 
 def write_receipt(folder, receipt):
@@ -182,7 +226,7 @@ def build(game, folder):
     folder.mkdir(parents=True, exist_ok=False)
     head, tree = git(ROOT, "rev-parse", "HEAD"), git(ROOT, "rev-parse", "HEAD^{tree}")
     receipt = {"status": "PENDING_OR_FAILED", "head": head, "tree": tree, "environment": env,
-               "builds": {}, "game_linked_tests": {}, "game_runtime": "NOT_RUN"}
+               "builds": {}, "game_linked_tests": {}, "failures": {}, "game_runtime": "NOT_RUN"}
     write_receipt(folder, receipt)
     dotnet = shutil.which("dotnet")
     flags = [f"-p:GamePath={game}", "-p:EnableModDeploy=false", "-p:EnableModZip=false"]
@@ -201,11 +245,17 @@ def build(game, folder):
                         target = work / mod / f"{mod}.csproj"
                         key = f"{config}-{mod}"
                         log = folder / f"{key}.log"
-                        run_logged([dotnet, "build", str(target), "-c", config, *flags], work, log)
-                        output = target.parent / "bin" / config / "net6.0"
-                        meta = json.loads(subprocess.check_output([dotnet, str(inspector), str(output / (mod + ".dll"))], cwd=work))
-                        receipt["builds"][key] = {"log_sha256": sha(log), **package(
-                            work, mod, config, output, folder / f"{key}.zip", meta)}
+                        phase = "compile"
+                        try:
+                            run_logged([dotnet, "build", str(target), "-c", config, *flags], work, log)
+                            phase = "metadata"
+                            output = target.parent / "bin" / config / "net6.0"
+                            meta = json.loads(subprocess.check_output([dotnet, str(inspector), str(output / (mod + ".dll"))], cwd=work))
+                            phase = "package"
+                            receipt["builds"][key] = {"log_sha256": sha(log), **package(
+                                work, mod, config, output, folder / f"{key}.zip", meta)}
+                        except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:
+                            receipt["failures"][key] = failure_record(phase, exc)
                         write_receipt(folder, receipt)
                 # Run actual game-reference tests separately, not as a substitute for live SMAPI.
                 for project in sorted((work / "Tests").glob("*/*.csproj")):
@@ -214,18 +264,27 @@ def build(game, folder):
                         continue
                     result = folder / f"{name}.trx"
                     log = folder / f"{name}.log"
-                    run_logged([dotnet, "test", str(project), "-c", "Release", *flags,
-                                "--logger", f"trx;LogFileName={result.name}", "--results-directory", str(folder)], work, log)
-                    receipt["game_linked_tests"][name] = {
-                        **inspect_trx(result), "trx_sha256": sha(result), "log_sha256": sha(log)}
+                    phase = "linked-test"
+                    try:
+                        run_logged([dotnet, "test", str(project), "-c", "Release", *flags,
+                                    "--logger", f"trx;LogFileName={result.name}", "--results-directory", str(folder)], work, log)
+                        phase = "linked-test-evidence"
+                        receipt["game_linked_tests"][name] = {
+                            **inspect_trx(result), "trx_sha256": sha(result), "log_sha256": sha(log)}
+                    except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:
+                        receipt["failures"][name] = failure_record(phase, exc)
                     write_receipt(folder, receipt)
             finally:
                 # Only remove the isolated worktree created above.
                 subprocess.run(["git", "-C", str(ROOT), "worktree", "remove", "--force", str(work)], check=True)
         if preflight(game)["references"] != env["references"]:
             raise ValueError("Game reference bytes changed during build")
+        if receipt["failures"]:
+            raise QualificationFailure("TARGET_FAILURES", "One or more qualification targets failed")
         receipt["status"] = "BUILD_PACKAGE_AND_LINKED_TESTS_PASS"
     except Exception as exc:
+        if not receipt["failures"]:
+            receipt["failures"]["qualification"] = failure_record("setup-or-finalize", exc)
         receipt["error"] = str(exc)
         raise
     finally:

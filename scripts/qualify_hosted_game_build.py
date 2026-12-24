@@ -106,7 +106,7 @@ def diagnostics(folder):
 def summarize_build(folder, head, tree):
     path = folder / "build-receipt.json"
     if not path.is_file() or path.is_symlink():
-        return {"status": "NO_BUILD_RECEIPT", "builds": {}, "game_linked_tests": {}}
+        return {"status": "NO_BUILD_RECEIPT", "builds": {}, "game_linked_tests": {}, "failures": {}}
     data = json.loads(path.read_text(encoding="utf-8"))
     require(data.get("head") == head and data.get("tree") == tree, "Build receipt source mismatch")
     records = {}
@@ -125,16 +125,24 @@ def summarize_build(folder, head, tree):
         require(all(row.get(k) == value for k, value in counts.items()), "Linked test counters mismatch")
         tests[name] = {"trx_sha256": row["trx_sha256"], "log_sha256": row["log_sha256"],
                        "executed": counts["executed"], "passed": counts["passed"]}
+    expected_tests = {project.stem for project in (ROOT / "Tests").glob("*/*.csproj")
+                      if ".Portable." not in project.stem and project.stem not in
+                      ("RoosterControl.PureTests", "EggsInWild.AnimalNotes.Tests")}
+    failures = data.get("failures", {})
+    require(set(failures) <= expected | expected_tests | {"qualification"}, "Unexpected failed target")
+    for target, failure in failures.items():
+        require(failure.get("phase") in {"compile", "metadata", "package", "linked-test",
+                                        "linked-test-evidence", "setup-or-finalize"}
+                and re.fullmatch(r"[A-Z_]+", failure.get("code", "")),
+                "Invalid failure record")
+        require(target not in records and target not in tests, "Target has conflicting evidence")
     status = data.get("status")
     if status == "BUILD_PACKAGE_AND_LINKED_TESTS_PASS":
-        expected_tests = {project.stem for project in (ROOT / "Tests").glob("*/*.csproj")
-                          if ".Portable." not in project.stem and project.stem not in
-                          ("RoosterControl.PureTests", "EggsInWild.AnimalNotes.Tests")}
-        require(set(records) == expected and set(tests) == expected_tests and tests,
+        require(set(records) == expected and set(tests) == expected_tests and tests and not failures,
                 "Incomplete passing build receipt")
     else:
         status = "BUILD_NOT_PASSED"
-    return {"status": status, "builds": records, "game_linked_tests": tests}
+    return {"status": status, "builds": records, "game_linked_tests": tests, "failures": failures}
 
 
 def main():
@@ -176,8 +184,8 @@ def main():
         try:
             build(game, output)
         finally:
-            data["build"] = summarize_build(output, head, tree)
             data["diagnostics"] = diagnostics(output)
+            data["build"] = summarize_build(output, head, tree)
         require(data["build"]["status"] == "BUILD_PACKAGE_AND_LINKED_TESTS_PASS", "Build gate not passed")
         data["stage"] = "reference-recheck"
         _, after = verify_reference(references, args.platform)

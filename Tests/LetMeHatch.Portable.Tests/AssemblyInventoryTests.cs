@@ -31,7 +31,16 @@ public sealed class AssemblyInventoryTests
         foreach (var pair in B32Fixture.Generated.EmbeddedTextFiles.Files)
             Assert.Equal(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(pair.Value))).ToLowerInvariant(),
                 result.EmbeddedText[pair.Key]);
-        Assert.Equal(24, result.Resources.Count(p => p.Key.StartsWith("LMH.Integration/", StringComparison.Ordinal)));
+        // Verify the same canonical resource identity as the actual integration
+        // loader, including all texture paths on Windows and Unix.
+        var names = result.Resources.Keys.Select(name => name.Replace('\\', '/'))
+            .Where(name => name.StartsWith("LMH.Integration/", StringComparison.Ordinal)).ToArray();
+        var animals = new[] { "Blue Chicken", "Brown Chicken", "Dinosaur", "Duck",
+            "Golden Chicken", "Ostrich", "Void Chicken", "White Chicken" };
+        var textures = new[] { "Adult.png", "Baby.png", "shop.png" };
+        var expected = animals.SelectMany(animal => textures.Select(texture =>
+            $"LMH.Integration/Vanilla Game/textures/{animal}/{texture}")).OrderBy(name => name, StringComparer.Ordinal);
+        Assert.Equal(expected, names.OrderBy(name => name, StringComparer.Ordinal));
         Assert.All(result.Resources.Values, hash => Assert.Equal(64, hash.Length));
     }
 }

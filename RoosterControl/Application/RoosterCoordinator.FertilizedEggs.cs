@@ -116,12 +116,6 @@ private string GetFertilizedEggId(string eggFullID)
             };
         }
 
-        private string FormatFertilizedName(ObjectData baseEgg)
-        {
-            var eggName = GameDisplayNames.Object(baseEgg, _i18n.GetPlayerText("gameplay.fallback.egg", "Egg"));
-            return _i18n.GetPlayerText("egg.fertilized.name", "{{eggName}} (Fertilized)", new { eggName });
-        }
-
         private ObjectData CreateFertilizedEgg(ObjectData baseEgg)
         {
             if (baseEgg is null)

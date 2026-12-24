@@ -2,6 +2,8 @@ using RoosterControl.Application.Assets;
 using RoosterControl.Application.Objects;
 using RoosterControl.Application.Compat;
 using Mikew.NestCore.Helpers.Content;
+using Mikew.NestCore.Helpers.Localization;
+using StardewValley.GameData.Objects;
 using Mikew.NestCore.Helpers;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
@@ -25,6 +27,13 @@ internal sealed partial class RoosterCoordinator
 
     private string GetCompatAssetName(string suffix)
         => $"Mods/{ModManifest.UniqueID}/{suffix}";
+
+    private string FormatFertilizedName(ObjectData baseEgg)
+    {
+        var eggName = GameDisplayNames.Object(baseEgg, _i18n.GetPlayerText("gameplay.fallback.egg", "Egg"));
+        return _i18n.GetPlayerText("egg.fertilized.name", "{{eggName}} (Fertilized)", new { eggName });
+    }
+
 
     private void InitializeAssetPipeline()
     {

@@ -81,6 +81,20 @@ class HostedGameTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Incomplete"):
                 hosted.summarize_build(root, "head", "tree")
 
+    def test_package_failure_evidence_is_preserved_and_never_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            failure = {"phase": "package", "code": "EMBEDDED_TEXTURES",
+                       "exception_type": "QualificationFailure", "details": {"changed": ["LMH.Integration/example.png"]}}
+            data = {"head": "head", "tree": "tree", "status": "PENDING_OR_FAILED",
+                    "builds": {}, "game_linked_tests": {}, "failures": {"Debug-LetMeHatch": failure},
+                    "error": "arbitrary private raw exception"}
+            (root/"build-receipt.json").write_text(json.dumps(data))
+            report = hosted.summarize_build(root, "head", "tree")
+            self.assertEqual("BUILD_NOT_PASSED", report["status"])
+            self.assertEqual(failure, report["failures"]["Debug-LetMeHatch"])
+            self.assertNotIn("arbitrary", json.dumps(report))
+
     def test_workflow_secret_scope_and_exact_upload(self):
         text = (ROOT/".github/workflows/b32-hosted-game-qualification.yml").read_text()
         trigger = text.split("permissions:", 1)[0].split("on:", 1)[1]
