@@ -8,6 +8,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import xml.etree.ElementTree as ET
 
 from qualify_game_build import CONFIGS, MODS, GAME_REFS, ROOT, git, preflight, sha
 from verify_dotnet_trx import inspect_trx
@@ -70,6 +71,77 @@ def verify_reference(root, platform):
                   "unsupplied": [name for name in UNSUPPLIED if not (game / name).is_file()]}
 
 
+# Only extract structured identifiers, counters and known failure classes.
+# Test output can include private paths, arguments, assertion values and logs.
+EXCEPTION = re.compile(r"\b(?:System|Xunit\.Sdk|Microsoft\.TestPlatform)(?:\.[A-Za-z_][A-Za-z0-9_]*)*Exception\b")
+MISSING_ASSEMBLY = re.compile(r"Could not load file or assembly ['\"]([A-Za-z0-9_. -]{1,120})(?=[,'\"])", re.I)
+MANIFEST_ASSEMBLY = re.compile(r"^\s*path:\s*['\"]([A-Za-z0-9_. -]{1,120}\.dll)['\"]\s*$", re.I)
+TEST_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.+]{0,179}")
+ASSERTION = re.compile(r"\bAssert\.[A-Za-z]{1,30}\(\)")
+RUNTIME_MARKERS = {
+    "dependency_manifest_missing": "an assembly specified in the application dependencies manifest",
+    "testhost_exited": "testhost process",
+    "test_run_aborted": "test run aborted",
+    "no_tests_discovered": "no test is available",
+    "framework_missing": "you must install or update .net",
+}
+
+
+def runtime_details(message):
+    lower = message.lower()
+    return {
+        "exceptions": set(EXCEPTION.findall(message)),
+        "missing_assemblies": set(MISSING_ASSEMBLY.findall(message)) | set(MANIFEST_ASSEMBLY.findall(message)),
+        "assertions": set(ASSERTION.findall(message)),
+        "markers": {key for key, phrase in RUNTIME_MARKERS.items() if phrase in lower},
+    }
+
+
+def merge_details(target, message):
+    for key, values in runtime_details(message).items():
+        target.setdefault(key, set()).update(values)
+
+
+def failure_trx(path):
+    if not path.is_file() or path.is_symlink():
+        return {"state": "missing"}
+    if path.stat().st_size > 32 * 1024 * 1024:
+        return {"state": "oversized"}
+    try:
+        root = ET.parse(path).getroot()
+    except (ET.ParseError, OSError):
+        return {"state": "invalid"}
+    if root.tag.rsplit("}", 1)[-1] != "TestRun":
+        return {"state": "invalid"}
+    summary = root.find(".//{*}ResultSummary")
+    counters = summary.find("{*}Counters") if summary is not None else None
+    counts = {}
+    if counters is not None:
+        for key in ("total", "executed", "passed", "failed", "error", "timeout", "aborted", "notExecuted"):
+            value = counters.get(key, "")
+            if re.fullmatch(r"[0-9]{1,9}", value):
+                counts[key] = int(value)
+    failures = []
+    failure_count = 0
+    for row in root.iterfind(".//{*}UnitTestResult"):
+        if row.get("outcome") == "Passed":
+            continue
+        failure_count += 1
+        if len(failures) >= 80:
+            continue
+        display = row.get("testName", "").split("(", 1)[0].strip()
+        detail = {}
+        message = row.find(".//{*}ErrorInfo/{*}Message")
+        if message is not None:
+            merge_details(detail, (message.text or "")[:16384])
+        failures.append({"test": display if TEST_NAME.fullmatch(display) else "[redacted]",
+                         "outcome": row.get("outcome") if row.get("outcome") in
+                         ("Failed", "Error", "Timeout", "Aborted", "NotExecuted", "Inconclusive") else "other",
+                         **{key: sorted(values)[:30] for key, values in detail.items() if values}})
+    return {"state": "parsed", "counts": counts, "failure_count": failure_count, "failures": failures}
+
+
+
 def diagnostics(folder):
     result = {}
     for path in sorted(folder.glob("*.log")):
@@ -80,8 +152,10 @@ def diagnostics(folder):
         codes = {}
         assemblies = set()
         compiler_errors = set()
+        runtime = {}
         with path.open(encoding="utf-8", errors="replace") as stream:
             for line in stream:
+                merge_details(runtime, line[:8192])
                 match = DIAGNOSTIC.search(line[:8192])
                 if not match:
                     continue
@@ -97,9 +171,10 @@ def diagnostics(folder):
                     short = re.sub(r"(?i)(?:[A-Z]:[\\/]|/)[^\s'\"<>]+", "[path]", short)
                     if len(compiler_errors) < 40:
                         compiler_errors.add(code + ": " + short[:350])
-        if codes:
+        runtime = {key: sorted(values)[:50] for key, values in runtime.items() if values}
+        if codes or runtime:
             result[path.name] = {"codes": codes, "assembly_names": sorted(assemblies)[:50],
-                                 "compiler_errors": sorted(compiler_errors)}
+                                 "compiler_errors": sorted(compiler_errors), "runtime": runtime}
     return result
 
 
@@ -135,6 +210,8 @@ def summarize_build(folder, head, tree):
                                         "linked-test-evidence", "setup-or-finalize"}
                 and re.fullmatch(r"[A-Z_]+", failure.get("code", "")),
                 "Invalid failure record")
+        if failure["phase"] in {"linked-test", "linked-test-evidence"}:
+            failure["test_evidence"] = failure_trx(folder / (target + ".trx"))
         require(target not in records and target not in tests, "Target has conflicting evidence")
     status = data.get("status")
     if status == "BUILD_PACKAGE_AND_LINKED_TESTS_PASS":

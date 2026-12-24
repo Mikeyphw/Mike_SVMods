@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,6 +72,58 @@ class HostedGameTests(unittest.TestCase):
             self.assertIn("Steamworks.NET.dll", serialized)
             self.assertIn("CS0012", serialized)
             self.assertIn("GalaxyCSharp.dll", serialized)
+
+    def test_linked_tests_own_copy_local_references(self):
+        names = {"EggsInWild.Phase7.Tests", "EggsInWild.Tests", "LetMeHatch.Core.Tests",
+                 "LetMeHatch.Tests", "RoosterControl.Descriptors.Tests", "RoosterControl.Tests"}
+        actual = set()
+        for project in (ROOT / "Tests").glob("*/*.csproj"):
+            tree = ET.parse(project)
+            if tree.findtext(".//MikeGameLinkedTest") == "true":
+                actual.add(project.stem)
+                self.assertEqual("true", tree.findtext(".//IsTestProject"))
+                self.assertFalse(tree.findall(".//Reference"))
+        self.assertEqual(names, actual)
+        tree = ET.parse(ROOT / "Directory.Build.targets")
+        group = next(g for g in tree.findall("ItemGroup") if "MikeGameLinkedTest" in g.get("Condition", ""))
+        references = {r.get("Include"): r for r in group.findall("Reference") if r.get("Include")}
+        for name in ("Stardew Valley", "StardewValley.GameData", "MonoGame.Framework", "xTile",
+                     "StardewModdingAPI", "Lidgren.Network", "BmFont", "SMAPI.Toolkit",
+                     "SMAPI.Toolkit.CoreInterfaces"):
+            self.assertEqual("true", references[name].get("Private"))
+            self.assertTrue(references[name].get("HintPath").endswith(name + ".dll"))
+        self.assertNotIn("CopyGameRuntimeAssembliesForTests", (ROOT / "Directory.Build.targets").read_text())
+
+    def test_failed_trx_and_aborted_host_diagnostics_disclose_no_raw_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = "EggsInWild.Tests"
+            (root / (target + ".trx")).write_text(
+                '<TestRun xmlns="urn:test"><ResultSummary outcome="Failed">'
+                '<Counters executed="3" passed="2" failed="1"/></ResultSummary>'
+                '<Results><UnitTestResult testName="EggsInWild.Tests.Example(arg: SECRET)" outcome="Failed">'
+                '<Output><ErrorInfo><Message>System.IO.FileNotFoundException: Could not load file or assembly '
+                "'Stardew Valley, Version=1.0.0.0'. /private/SECRET"
+                '</Message></ErrorInfo></Output></UnitTestResult></Results></TestRun>')
+            (root / (target + ".log")).write_text(
+                "Testhost process exited with error: SECRET\nTest run aborted.\n"
+                "System.IO.FileNotFoundException: Could not load file or assembly 'Lidgren.Network, Version=1.0.0.0'\n")
+            (root / "build-receipt.json").write_text(json.dumps({
+                "head": "head", "tree": "tree", "status": "PENDING_OR_FAILED",
+                "builds": {}, "game_linked_tests": {},
+                "failures": {target: {"phase": "linked-test", "code": "COMMAND_FAILED"}}}))
+            report = hosted.summarize_build(root, "head", "tree")
+            detail = report["failures"][target]["test_evidence"]
+            self.assertEqual(1, detail["failure_count"])
+            self.assertEqual(1, detail["counts"]["failed"])
+            self.assertEqual(["Stardew Valley"], detail["failures"][0]["missing_assemblies"])
+            self.assertEqual("EggsInWild.Tests.Example", detail["failures"][0]["test"])
+            runtime = hosted.diagnostics(root)[target + ".log"]["runtime"]
+            self.assertIn("test_run_aborted", runtime["markers"])
+            self.assertEqual(["Lidgren.Network"], runtime["missing_assemblies"])
+            self.assertNotIn("SECRET", json.dumps([report, runtime]))
+            self.assertNotIn("/private/", json.dumps([report, runtime]))
+            self.assertEqual({"state": "missing"}, hosted.failure_trx(root / "missing.trx"))
 
     def test_passing_receipt_requires_all_builds_and_linked_test(self):
         with tempfile.TemporaryDirectory() as tmp:

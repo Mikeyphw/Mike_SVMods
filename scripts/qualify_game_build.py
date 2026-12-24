@@ -267,6 +267,7 @@ def build(game, folder):
                     phase = "linked-test"
                     try:
                         run_logged([dotnet, "test", str(project), "-c", "Release", *flags,
+                                    "--logger", "console;verbosity=normal",
                                     "--logger", f"trx;LogFileName={result.name}", "--results-directory", str(folder)], work, log)
                         phase = "linked-test-evidence"
                         receipt["game_linked_tests"][name] = {

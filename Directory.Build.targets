@@ -49,28 +49,24 @@
     </ItemGroup>
   </Target>
 
-  <!-- Test projects need game/SMAPI runtime DLLs available for reflection/type loading. -->
-  <Target Name="CopyGameRuntimeAssembliesForTests"
-          AfterTargets="Build"
-          Condition="'$(IsTestProject)'=='true' and '$(GamePath)'!=''">
-    <ItemGroup>
-      <_MikeGameRuntimeDll Include="$(GamePath)/StardewModdingAPI.dll" />
-      <_MikeGameRuntimeDll Include="$(GamePath)/StardewValley.GameData.dll" />
-      <_MikeGameRuntimeDll Include="$(GamePath)/MonoGame.Framework.dll" />
-      <_MikeGameRuntimeDll Include="$(GamePath)/xTile.dll" />
-      <_MikeGameRuntimeDll Include="$(GamePath)/Stardew Valley.dll" />
-      <_MikeGameRuntimeDll Include="$(GamePath)/smapi-internal/SMAPI.Toolkit.dll" />
-      <_MikeGameRuntimeDll Include="$(GamePath)/smapi-internal/SMAPI.Toolkit.CoreInterfaces.dll" />
-    </ItemGroup>
+  <!-- Resolve the real managed references before GenerateDepsFile, not by
+       copying DLLs after Build. Only game-linked test projects opt in. -->
+  <ItemGroup Condition="'$(MikeGameLinkedTest)'=='true' and '$(GamePath)'!=''">
+    <Reference Remove="StardewValley;Stardew Valley;StardewValley.GameData;MonoGame.Framework;xTile;Lidgren.Network;BmFont;StardewModdingAPI;SMAPI.Toolkit;SMAPI.Toolkit.CoreInterfaces" />
+    <Reference Include="Stardew Valley" HintPath="$(GamePath)/Stardew Valley.dll" Private="true" />
+    <Reference Include="StardewValley.GameData" HintPath="$(GamePath)/StardewValley.GameData.dll" Private="true" />
+    <Reference Include="MonoGame.Framework" HintPath="$(GamePath)/MonoGame.Framework.dll" Private="true" />
+    <Reference Include="xTile" HintPath="$(GamePath)/xTile.dll" Private="true" />
+    <Reference Include="StardewModdingAPI" HintPath="$(GamePath)/StardewModdingAPI.dll" Private="true" />
+    <Reference Include="SMAPI.Toolkit" HintPath="$(GamePath)/smapi-internal/SMAPI.Toolkit.dll" Private="true" />
+    <Reference Include="SMAPI.Toolkit.CoreInterfaces" HintPath="$(GamePath)/smapi-internal/SMAPI.Toolkit.CoreInterfaces.dll" Private="true" />
+    <Reference Include="Lidgren.Network" HintPath="$(GamePath)/Lidgren.Network.dll" Private="true" Condition="Exists('$(GamePath)/Lidgren.Network.dll')" />
+    <Reference Include="BmFont" HintPath="$(GamePath)/BmFont.dll" Private="true" Condition="Exists('$(GamePath)/BmFont.dll')" />
+    <!-- EggsInWild owns Harmony via NuGet. Other tests can resolve the
+         supplied SMAPI assembly without overwriting NuGet's copy. -->
+    <Reference Remove="0Harmony" Condition="'$(MSBuildProjectName)'!='EggsInWild.Tests' and '$(MSBuildProjectName)'!='EggsInWild.Phase7.Tests'" />
+    <Reference Include="0Harmony" HintPath="$(GamePath)/smapi-internal/0Harmony.dll" Private="true"
+               Condition="'$(MSBuildProjectName)'!='EggsInWild.Tests' and '$(MSBuildProjectName)'!='EggsInWild.Phase7.Tests' and Exists('$(GamePath)/smapi-internal/0Harmony.dll')" />
 
-    <Copy SourceFiles="@(_MikeGameRuntimeDll)"
-          DestinationFolder="$(OutDir)"
-          SkipUnchangedFiles="true"
-          Condition="Exists('%(Identity)')" />
-
-    <Copy SourceFiles="$(GamePath)/Stardew Valley.dll"
-          DestinationFiles="$(OutDir)StardewValley.dll"
-          SkipUnchangedFiles="true"
-          Condition="Exists('$(GamePath)/Stardew Valley.dll')" />
-  </Target>
+  </ItemGroup>
 </Project>

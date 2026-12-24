@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
+    <MikeGameLinkedTest>true</MikeGameLinkedTest>
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
     <EnableModDeploy>false</EnableModDeploy>
@@ -28,11 +29,5 @@
     <Compile Remove="FarmAnimalsClonePlanBuildRequestFactoryTests.cs" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(GamePath)'!='' and Exists('$(GamePath)/StardewModdingAPI.dll')">
-    <Reference Include="StardewModdingAPI" HintPath="$(GamePath)/StardewModdingAPI.dll" Private="true" />
-    <Reference Include="StardewValley" HintPath="$(GamePath)/Stardew Valley.dll" Private="true" />
-    <Reference Include="StardewValley.GameData" HintPath="$(GamePath)/StardewValley.GameData.dll" Private="true" />
-    <Reference Include="MonoGame.Framework" HintPath="$(GamePath)/MonoGame.Framework.dll" Private="true" />
-  </ItemGroup>
 
 </Project>
