@@ -66,7 +66,7 @@ def validate_markup(markup, locales):
 
 class UiRegressionTests(unittest.TestCase):
     def test_named_source_linked_roster(self):
-        self.assertEqual(79, len(source_cases(ROOT, "LetMeHatch.Portable.Tests")))
+        self.assertEqual(80, len(source_cases(ROOT, "LetMeHatch.Portable.Tests")))
         self.assertEqual(14, len(source_cases(ROOT, "RoosterControl.Compat.Portable.Tests")))
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("verify_ui_regression.py --project", workflow)

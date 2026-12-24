@@ -127,7 +127,7 @@ namespace StardewModdingAPI
     public enum SButton { None }
     public enum LogLevel { Trace, Debug, Info, Warn, Error }
     public interface IMonitor { void Log(string message, LogLevel level); }
-    public interface IModRegistry { T? GetApi<T>(string modId) where T : class; }
+    public interface IModRegistry { object? GetApi(string modId); T? GetApi<T>(string modId) where T : class; }
     public interface IModHelper
     {
         Events.FakeEvents Events { get; }

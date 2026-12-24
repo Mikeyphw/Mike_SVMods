@@ -5,8 +5,8 @@ mandatory. B33 extends the existing **B32 private game-linked qualification**
 workflow rather than building an independent untested copy of the mods. A
 candidate upload is permitted only after that host passes all 12 targets, all
 six linked test projects, the pinned reference inventory recheck, and the B33
-admission step. The temporary B32 feature branch is removed from the secret-bearing
-branch allowlist; the B33 feature branch and main are trusted push/dispatch refs.
+admission step. Only main and the explicitly named current qualification feature branch are
+trusted push/dispatch refs; B34-HF01 replaces the previous B33 feature ref.
 No fork/PR-triggered secret-bearing job, workflow cache or release publication is
 introduced.
 

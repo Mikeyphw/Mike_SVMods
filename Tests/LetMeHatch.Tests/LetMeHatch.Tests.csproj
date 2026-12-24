@@ -24,6 +24,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="../../LetMeHatch/data/Integrations/Roosters Hatching and Control Addon/content.json" Link="Fixtures/roosters-content.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../LetMeHatch/data/Integrations/Vanilla Game/content.json" Link="Fixtures/vanilla-content.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="FarmAnimalsAssetEditsServiceTests.cs" />
     <Compile Remove="MachinesAssetEditsServiceTests.cs" />
     <Compile Remove="FarmAnimalsClonePlanBuildRequestFactoryTests.cs" />
