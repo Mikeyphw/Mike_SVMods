@@ -158,7 +158,9 @@ class HostedGameTests(unittest.TestCase):
         self.assertIn("ssh-strict: true", text)
         self.assertEqual(2, text.count("persist-credentials: false"))
         self.assertIn("path: ${{ runner.temp }}/b32-hosted-receipt.json", text)
-        self.assertEqual(1, text.count("uses: actions/upload-artifact"))
+        self.assertEqual(2, text.count("uses: actions/upload-artifact"))
+        self.assertIn("path: ${{ runner.temp }}/b33-candidates/", text)
+        self.assertIn("feature/b33-hosted-distribution-20261224", trigger)
         self.assertNotIn("uses: actions/cache", text)
         self.assertIn("matrix.platform", text)
 

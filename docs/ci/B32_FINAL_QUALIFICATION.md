@@ -59,13 +59,14 @@ The source and reference checkouts are siblings; credentials are not persisted.
 The hosted runner uses SDK 10 and net6 runtime. A missing DLL, compilation error,
 package error or linked-test failure fails the corresponding host job.
 
-Only the synthesized `b32-hosted-receipt.json` is uploaded. This contains
+At B32 only the synthesized `b32-hosted-receipt.json` was uploaded. This contains
 source/reference identity, package/test digests and bounded diagnostic summaries.
 No reference files, private candidate ZIPs, raw logs, raw test results or cache
 are uploaded. The runner removes the private output and reference checkout.
 A successful hosted result is compile-and-linked-test evidence, not a live-game
-or release qualification. Candidate ZIPs for manual acceptance must still be
-built privately with the existing local runner.
+or release qualification. At B32, candidate ZIPs for manual acceptance had to be built privately.
+B33 now adds the separately admitted hosted mod-only artifacts; see
+[B33 hosted distribution](B33_HOSTED_DISTRIBUTION.md).
 
 ## B32-HF02: hosted run 51505474639
 

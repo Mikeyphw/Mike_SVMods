@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - feature/b01-m02-hosted-native-dag-20261222
+      - feature/b33-hosted-distribution-20261224
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   game-build:
-    if: github.repository == 'Mikeyphw/Mike_SVMods' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/b01-m02-hosted-native-dag-20261222')
+    if: github.repository == 'Mikeyphw/Mike_SVMods' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/b33-hosted-distribution-20261224')
     name: Private game build / ${{ matrix.host }}
     runs-on: ${{ matrix.host }}
     timeout-minutes: 60
@@ -80,8 +80,8 @@ jobs:
         run: |
           python scripts/qualify_hosted_game_build.py --references (Join-Path $env:GITHUB_WORKSPACE 'references') --platform $env:B32_REFERENCE_PLATFORM --private-output (Join-Path $env:RUNNER_TEMP 'b32-private-build') --receipt (Join-Path $env:RUNNER_TEMP 'b32-hosted-receipt.json')
           if ($LASTEXITCODE -ne 0) { throw 'Private game-linked qualification failed; inspect evidence JSON' }
-      # Upload exactly one synthesized JSON report. Never upload game references,
-      # candidate archives, bin/obj, raw compiler logs, or raw test results.
+      # Only sanitized evidence and independently admitted mod ZIPs may leave
+      # the runner. Never upload the private checkout, bin/obj, logs or TRX.
       - name: Upload sanitized qualification evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -90,9 +90,23 @@ jobs:
           path: ${{ runner.temp }}/b32-hosted-receipt.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Admit installable mod-only candidates (B33)
+        if: success()
+        working-directory: source
+        run: |
+          python scripts/stage_hosted_candidates.py --references (Join-Path $env:GITHUB_WORKSPACE 'references') --platform $env:B32_REFERENCE_PLATFORM --private-output (Join-Path $env:RUNNER_TEMP 'b32-private-build') --receipt (Join-Path $env:RUNNER_TEMP 'b32-hosted-receipt.json') --destination (Join-Path $env:RUNNER_TEMP 'b33-candidates')
+          if ($LASTEXITCODE -ne 0) { throw 'B33 candidate admission failed' }
+      - name: Upload admitted mod-only candidates (B33)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b33-mods-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/b33-candidates/
+          if-no-files-found: error
+          retention-days: 14
       - name: Remove private reference checkout and build output
         if: always()
         run: |
-          foreach ($directory in @((Join-Path $env:GITHUB_WORKSPACE 'references'), (Join-Path $env:RUNNER_TEMP 'b32-private-build'))) {
+          foreach ($directory in @((Join-Path $env:GITHUB_WORKSPACE 'references'), (Join-Path $env:RUNNER_TEMP 'b32-private-build'), (Join-Path $env:RUNNER_TEMP 'b33-candidates'))) {
             if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force -ErrorAction Stop }
           }
