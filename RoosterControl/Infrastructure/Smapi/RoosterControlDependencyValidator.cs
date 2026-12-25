@@ -18,7 +18,6 @@ internal static class RoosterControlDependencyValidator
     internal static void ValidateOrThrow(IModHelper helper, IMonitor monitor)
     {
         var errors = new List<string>();
-        var warnings = new List<string>();
 
         // Check required NestCore dependency
         var nestCore = helper.ModRegistry.Get(NestCoreModId);
@@ -34,11 +33,7 @@ internal static class RoosterControlDependencyValidator
 
         // Check optional Roosters integration
         if (!helper.ModRegistry.IsLoaded(RoostersModId))
-            warnings.Add($"Optional integration not installed: {RoostersModId}. Rooster providers from that mod will be unavailable.");
-
-        // Log warnings
-        foreach (var w in warnings)
-            monitor.Log(w, LogLevel.Warn);
+            monitor.Log($"Optional integration not installed: {RoostersModId}. Rooster providers from that mod will be unavailable.", LogLevel.Debug);
 
         // Throw if there are errors
         if (errors.Count == 0)
