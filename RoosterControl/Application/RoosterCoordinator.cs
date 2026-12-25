@@ -237,7 +237,7 @@ private NextTickScheduler _nextTick;
         if (_compatSelection.RoosterCatalog.Sources.Count == 0)
             LogScopedHelper.Log(_log, ModRoosterControlCategory.Assets,
                 $"Compat rooster sources catalog is empty (asset: Mods/{ModManifest.UniqueID}/compat/rooster_sources). Coop rooster scan overrides will be cleared and provider-based roles disabled until a pack provides sources.",
-                LogLevel.Warn);
+                _compatSelection.HasAvailableRoosterProviderDeclarations ? LogLevel.Warn : LogLevel.Debug);
 
         if (!changed)
             return;

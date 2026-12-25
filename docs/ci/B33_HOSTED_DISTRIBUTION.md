@@ -6,7 +6,7 @@ workflow rather than building an independent untested copy of the mods. A
 candidate upload is permitted only after that host passes all 12 targets, all
 six linked test projects, the pinned reference inventory recheck, and the B33
 admission step. Only main and the explicitly named current qualification feature branch are
-trusted push/dispatch refs; B34-HF01 replaces the previous B33 feature ref.
+trusted push/dispatch refs; B34-HF03 replaces the previous B34-HF01 feature ref.
 No fork/PR-triggered secret-bearing job, workflow cache or release publication is
 introduced.
 
