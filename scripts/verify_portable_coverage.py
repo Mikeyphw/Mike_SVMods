@@ -20,7 +20,7 @@ SUITES = {
     "RoosterControl.PureTests": (21, "RoosterControl/Application/Produces/RandomGroupProduceResolver.cs"),
     "EggsInWild.AnimalNotes.Tests": (8, "EggsInWild/Application/AnimalNotes/AnimalNoteIds.cs"),
     "LetMeHatch.Portable.Tests": (210, "LetMeHatch/Core/Cloning/CloneIdService.cs"),
-    "RoosterControl.Compat.Portable.Tests": (31, "RoosterControl/Application/Compat/CompatCatalogPolicy.cs"),
+    "RoosterControl.Compat.Portable.Tests": (36, "RoosterControl/Application/Compat/CompatCatalogPolicy.cs"),
     "EggsInWild.Portable.Tests": (6, "EggsInWild/Application/Spawning/Diagnostics/TileSearchHistogram.cs"),
 }
 COLLECTOR = "17.10.0"

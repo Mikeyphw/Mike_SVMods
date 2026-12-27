@@ -170,37 +170,50 @@ namespace LetMeHatch.Breeding
             )!;
 
             // Filter out breeding data with invalid females
-            FilterFemales(breedingDataDic, contentPack.Manifest.UniqueID);
+            var allExpectedAbsent = FilterFemales(breedingDataDic, contentPack.Manifest.UniqueID);
+            if (breedingDataDic.Count == 0 && allExpectedAbsent)
+            {
+                LoggerHelper.VerboseLog($"No active breeding entries for optional integration '{contentPack.Manifest.UniqueID}'.", LogLevel.Debug);
+                return;
+            }
             _loadedFemaleBreedingData[contentPack.Manifest.UniqueID] = breedingDataDic;
         }
 
-        private void FilterFemales(
+        private bool FilterFemales(
             Dictionary<string, BreedingDataFemale> femalesData,
             string contentPackID
         )
         {
             var femalesToRemove = new List<string>();
+            var expectedRemovals = 0;
+            var originalCount = femalesData.Count;
 
             foreach (var femaleData in femalesData)
             {
                 if (Game1.farmAnimalData.ContainsKey(femaleData.Key))
                 {
-                    FilterMales(femaleData.Value.Males, femaleData.Key, contentPackID);
+                    var emptyGeneratedRow = femaleData.Value.Males.Count == 0
+                        && BreedingProviderAvailability.IsExpectedEmptyGeneratedFemale(contentPackID, femaleData.Key, IsProviderInstalled);
+                    var allMalesExpectedAbsent = FilterMales(femaleData.Value.Males, femaleData.Key, contentPackID);
                     if (femaleData.Value.Males.Count <= 0)
                     {
                         femalesToRemove.Add(femaleData.Key);
+                        var expected = emptyGeneratedRow || allMalesExpectedAbsent;
+                        if (expected) expectedRemovals++;
                         LoggerHelper.VerboseLog(
                             $"Removing female '{femaleData.Key}' because it has no valid males.",
-                            LogLevel.Warn
+                            expected ? LogLevel.Debug : LogLevel.Warn
                         );
                     }
                 }
                 else
                 {
                     femalesToRemove.Add(femaleData.Key);
+                    var expected = BreedingProviderAvailability.IsExpectedMissingAnimal(contentPackID, femaleData.Key, IsProviderInstalled);
+                    if (expected) expectedRemovals++;
                     LoggerHelper.VerboseLog(
                         $"Removing female '{femaleData.Key}' because it's not found in the game data.",
-                        LogLevel.Warn
+                        expected ? LogLevel.Debug : LogLevel.Warn
                     );
                 }
             }
@@ -208,15 +221,20 @@ namespace LetMeHatch.Breeding
             {
                 femalesData.Remove(key);
             }
+            return originalCount > 0 && expectedRemovals == originalCount;
         }
 
-        private void FilterMales(
+        private static bool IsProviderInstalled(string id) => HelperInstance.ModRegistry.IsLoaded(id);
+
+        private bool FilterMales(
             Dictionary<string, BreedingDataMale> males,
             string femaleKey,
             string contentPackID = ""
         )
         {
             var malesToRemove = new List<string>();
+            var originalCount = males.Count;
+            var expectedRemovals = 0;
             var malesToAdd = new List<KeyValuePair<string, BreedingDataMale>>();
             foreach (var male in males)
             {
@@ -249,9 +267,11 @@ namespace LetMeHatch.Breeding
                 else
                 {
                     malesToRemove.Add(male.Key);
+                    var expected = BreedingProviderAvailability.IsExpectedMissingAnimal(contentPackID, male.Key, IsProviderInstalled);
+                    if (expected) expectedRemovals++;
                     LoggerHelper.VerboseLog(
                         $"Removing male '{male.Key}' from female '{femaleKey}' because it's not found in the game data.",
-                        LogLevel.Warn
+                        expected ? LogLevel.Debug : LogLevel.Warn
                     );
                 }
             }
@@ -265,6 +285,7 @@ namespace LetMeHatch.Breeding
                 // LoggerHelper.VerboseLog($"Adding {key}...");
                 males.Add(key, value);
             }
+            return originalCount > 0 && expectedRemovals == originalCount;
         }
 
         private void FilterOutDuplicateClones()
@@ -452,7 +473,7 @@ namespace LetMeHatch.Breeding
             {
                 loadedBreedingData.Remove(key);
                 LoggerHelper.VerboseLog(
-                        $"Removing female '{key}' because it has no males.",
+                        $"Removing breeding content pack '{key}' because it has no valid male entries.",
                         LogLevel.Warn
                     );
             }

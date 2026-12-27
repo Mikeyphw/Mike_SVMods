@@ -124,59 +124,45 @@ if (verbLower == "validate")
     var totalRefs = 0;
     var totalInvalid = 0;
     var selectedErrors = 0;
+    var unavailableKinds = 0;
+    var unavailableSources = 0;
     var warnings = 0;
 
     foreach (var kind in kindsToCheck)
     {
         sb.AppendLine();
         sb.AppendLine($"EggKind: {kind}");
-
-        if (_compatSelection.TryResolveSelectedEggItemId(_saveState.Compat, kind, animalData, out var selectedItemId, out var selectedError))
+        var health = _compatSelection.InspectEggKind(_saveState.Compat, kind, animalData);
+        if (health.Unavailable)
         {
-            _saveState.Compat.SelectedEggSources.TryGetValue(kind, out var selectedId);
-            sb.AppendLine($"  Selected: {selectedId} -> {selectedItemId}");
+            unavailableKinds++;
+            sb.AppendLine("  Selected: UNAVAILABLE (optional egg role has no active source)");
         }
+        else if (health.Error is null)
+            sb.AppendLine($"  Selected: {health.SelectedId} -> {health.ItemId}");
         else
         {
             selectedErrors++;
-            sb.AppendLine($"  Selected: ERROR -> {selectedError}");
-            if (!string.IsNullOrWhiteSpace(selectedError) && selectedError.Contains("not found in Data/FarmAnimals", StringComparison.OrdinalIgnoreCase))
-                warnings++;
-
-            sb.AppendLine($"    Fix (GMCM): Compat → Egg sources → {kind}");
-            sb.AppendLine($"    Fix (console): ra compat cycle-egg {kind}");
-            sb.AppendLine($"    Fix (reset): ra compat reset-eggs {kind}");
-            sb.AppendLine($"    Fix (save data): Compat.SelectedEggSources[{kind}] = \"<SourceId>\"");
+            sb.AppendLine($"  Selected: ERROR -> {health.Error}");
+            sb.AppendLine($"    Fix: choose a valid source in GMCM or run ra compat reset-eggs {kind}");
         }
 
-        var sources = _compatSelection.EggCatalog.Sources
-            .Where(s => s.EggKind == kind)
-            .ToList();
-
-        var directCount = sources.Count(s => !string.IsNullOrWhiteSpace(s.ItemId));
-        var refSources = sources.Where(s => s.FarmAnimalRef is not null).ToList();
-
-        var invalidThisKind = 0;
-        foreach (var src in refSources)
+        foreach (var source in health.Sources)
         {
-            totalRefs++;
-            if (_compatSelection.TryResolveEggSourceItemId(src, animalData, out var resolved, out var err))
-                continue;
-
-            invalidThisKind++;
-            totalInvalid++;
-            var fa = src.FarmAnimalRef!;
-            sb.AppendLine($"  INVALID: {src.SourceId} ({src.DisplayName}) -> {fa.FarmAnimalKey}.{fa.List}[{fa.Index}] :: {err}");
-            if (!string.IsNullOrWhiteSpace(err) && err.Contains("not found in Data/FarmAnimals", StringComparison.OrdinalIgnoreCase))
+            if (source.Source.FarmAnimalRef is not null)
+                totalRefs++;
+            if (source.Unavailable)
             {
-                warnings++;
-                sb.AppendLine("    WARN: FarmAnimal key is missing. Likely a missing/disabled optional mod or content pack.");
+                unavailableSources++;
+                sb.AppendLine($"  UNAVAILABLE: {source.Source.SourceId} (optional vanilla egg slot is absent)");
             }
-
-            sb.AppendLine($"    Fix: pick a different egg source for {kind} (GMCM Compat page), or install/enable the content that provides {fa.FarmAnimalKey}.");
+            else if (source.Error is not null)
+            {
+                totalInvalid++;
+                sb.AppendLine($"  INVALID: {source.Source.SourceId} ({source.Source.DisplayName}) :: {source.Error}");
+            }
         }
-
-        sb.AppendLine($"  Catalog: total={sources.Count}, directItemId={directCount}, farmAnimalRef={refSources.Count}, invalidRefs={invalidThisKind}");
+        sb.AppendLine($"  Catalog: total={health.Sources.Count}");
     }
     var enabledProviders = _saveState.Compat.EnabledRoosterSources?
         .Where(id => !string.IsNullOrWhiteSpace(id))
@@ -231,7 +217,7 @@ if (verbLower == "validate")
     sb.AppendLine();
     sb.AppendLine($"Warnings: {warnings}");
     sb.AppendLine();
-    sb.AppendLine($"Summary: refsChecked={totalRefs}, invalidRefs={totalInvalid}, selectedErrors={selectedErrors}, warnings={warnings}");
+    sb.AppendLine($"Summary: refsChecked={totalRefs}, invalidSources={totalInvalid}, selectedErrors={selectedErrors}, unavailableKinds={unavailableKinds}, unavailableSources={unavailableSources}, warnings={warnings}");
 
     var level = totalInvalid > 0 || selectedErrors > 0 || warnings > 0 ? LogLevel.Warn : LogLevel.Info;
     LogScopedHelper.Log(_log, ModRoosterControlCategory.Commands, sb.ToString(), level);
@@ -526,12 +512,14 @@ if (verbLower == "validate")
     private sealed record CompatValidationCounts(
         int Warnings,
         int Errors,
-        int InvalidRefErrors,
+        int InvalidSourceErrors,
+        int UnavailableKinds,
+        int UnavailableSources,
         int SelectedEggErrors,
         int UnknownProviderWarnings,
         int MissingRoosterKeyWarnings,
         IReadOnlyList<string> SelectedEggErrorSamples,
-        IReadOnlyList<string> InvalidRefErrorSamples,
+        IReadOnlyList<string> InvalidSourceErrorSamples,
         IReadOnlyList<string> MissingRoosterKeySamples
     );
 
@@ -564,52 +552,35 @@ if (verbLower == "validate")
         var errors = 0;
 
         var selectedEggErrors = 0;
+        var invalidSourceErrors = 0;
+        var unavailableKinds = 0;
+        var unavailableSources = 0;
         var selectedEggErrorSamples = new List<string>();
+        var invalidSourceErrorSamples = new List<string>();
         foreach (var kind in CompatSelectionService.ManagedEggKinds)
         {
-            if (_compatSelection.TryResolveSelectedEggItemId(_saveState.Compat, kind, farmAnimals, out _, out var err))
-                continue;
-
-            selectedEggErrors++;
-            if (selectedEggErrorSamples.Count < 6)
+            var health = _compatSelection.InspectEggKind(_saveState.Compat, kind, farmAnimals);
+            if (health.Unavailable)
+                unavailableKinds++;
+            else if (health.Error is not null)
             {
-                var sample = string.IsNullOrWhiteSpace(err)
-                    ? kind.ToString()
-                    : $"{kind} ({err})";
-                selectedEggErrorSamples.Add(sample);
+                selectedEggErrors++;
+                errors++;
+                if (selectedEggErrorSamples.Count < 6)
+                    selectedEggErrorSamples.Add($"{kind} ({health.Error})");
             }
 
-            if (IsMissingFarmAnimalKey(err))
-                warnings++;
-            else
-                errors++;
-        }
-
-        var invalidRefErrors = 0;
-        var invalidRefErrorSamples = new List<string>();
-        foreach (var kind in CompatSelectionService.ManagedEggKinds)
-        {
-            foreach (var src in _compatSelection.EggCatalog.Sources.Where(s => s.EggKind == kind && s.FarmAnimalRef is not null))
+            foreach (var source in health.Sources)
             {
-                if (_compatSelection.TryResolveEggSourceItemId(src, farmAnimals, out _, out var err))
-                    continue;
-
-                invalidRefErrors++;
-                if (invalidRefErrorSamples.Count < 6)
+                if (source.Unavailable)
+                    unavailableSources++;
+                else if (source.Error is not null)
                 {
-                    var refText = src.FarmAnimalRef is null
-                        ? "INVALID(ref)"
-                        : $"{src.FarmAnimalRef.FarmAnimalKey}/{src.FarmAnimalRef.List}[{src.FarmAnimalRef.Index}]";
-                    var sample = string.IsNullOrWhiteSpace(err)
-                        ? $"{src.SourceId} -> {refText}"
-                        : $"{src.SourceId} -> {refText} ({err})";
-                    invalidRefErrorSamples.Add(sample);
-                }
-
-                if (IsMissingFarmAnimalKey(err))
-                    warnings++;
-                else
+                    invalidSourceErrors++;
                     errors++;
+                    if (invalidSourceErrorSamples.Count < 6)
+                        invalidSourceErrorSamples.Add($"{source.Source.SourceId} ({source.Error})");
+                }
             }
         }
 
@@ -637,20 +608,16 @@ if (verbLower == "validate")
         return new CompatValidationCounts(
             Warnings: warnings,
             Errors: errors,
-            InvalidRefErrors: invalidRefErrors,
+            InvalidSourceErrors: invalidSourceErrors,
+            UnavailableKinds: unavailableKinds,
+            UnavailableSources: unavailableSources,
             SelectedEggErrors: selectedEggErrors,
             UnknownProviderWarnings: unknownProviderWarnings,
             MissingRoosterKeyWarnings: missingRoosterKeyWarnings,
             SelectedEggErrorSamples: selectedEggErrorSamples,
-            InvalidRefErrorSamples: invalidRefErrorSamples,
+            InvalidSourceErrorSamples: invalidSourceErrorSamples,
             MissingRoosterKeySamples: missingRoosterKeySamples
         );
-    }
-
-    private static bool IsMissingFarmAnimalKey(string? error)
-    {
-        return !string.IsNullOrWhiteSpace(error)
-            && error.Contains("not found in Data/FarmAnimals", StringComparison.OrdinalIgnoreCase);
     }
 
     private void UpdateCompatValidationState(string reason, CompatValidationCounts counts)
@@ -663,7 +630,7 @@ if (verbLower == "validate")
         var at = _compatValidationLastRunAt.Value.ToString("yyyy-MM-dd HH:mm:ss zzz");
         if (counts.Warnings == 0 && counts.Errors == 0)
         {
-            _compatValidationSummary = $"✅ Validation OK ({at})\nNo issues found.\nRun: ra verify compat (details)";
+            _compatValidationSummary = $"✅ Validation OK ({at})\nNo issues found.\nOptional egg roles unavailable: {counts.UnavailableKinds}; source slots unavailable: {counts.UnavailableSources}.\nRun: ra verify compat (details)";
             return;
         }
 
@@ -671,22 +638,23 @@ if (verbLower == "validate")
         sb.AppendLine($"⚠️ Validation warnings/errors ({at})");
         sb.AppendLine($"Reason: {reason}");
         sb.AppendLine($"WARN={counts.Warnings}, ERR={counts.Errors}");
+        sb.AppendLine($"Optional egg roles unavailable: {counts.UnavailableKinds}; source slots unavailable: {counts.UnavailableSources}.");
         if (counts.UnknownProviderWarnings > 0)
             sb.AppendLine($"- Unknown rooster provider ids: {counts.UnknownProviderWarnings}");
         if (counts.MissingRoosterKeyWarnings > 0)
             sb.AppendLine($"- Missing rooster FarmAnimal keys (optional mods/packs?): {counts.MissingRoosterKeyWarnings}");
         if (counts.SelectedEggErrors > 0)
             sb.AppendLine($"- EggKinds with invalid selection: {counts.SelectedEggErrors}");
-        if (counts.InvalidRefErrors > 0)
-            sb.AppendLine($"- Egg sources with invalid FarmAnimalRef: {counts.InvalidRefErrors}");
+        if (counts.InvalidSourceErrors > 0)
+            sb.AppendLine($"- Invalid egg sources: {counts.InvalidSourceErrors}");
         if (counts.SelectedEggErrorSamples.Count > 0)
             sb.AppendLine($"  Examples: {string.Join("; ", counts.SelectedEggErrorSamples)}");
-        if (counts.InvalidRefErrorSamples.Count > 0)
-            sb.AppendLine($"  Bad refs: {string.Join("; ", counts.InvalidRefErrorSamples)}");
+        if (counts.InvalidSourceErrorSamples.Count > 0)
+            sb.AppendLine($"  Bad sources: {string.Join("; ", counts.InvalidSourceErrorSamples)}");
         if (counts.MissingRoosterKeySamples.Count > 0)
             sb.AppendLine($"  Missing rooster keys: {string.Join(", ", counts.MissingRoosterKeySamples)}");
         sb.AppendLine("Run: ra verify compat  (prints actionable fixes)");
-        sb.AppendLine("Note: missing optional mods/packs are treated as WARN.");
+        sb.AppendLine("Note: Expected absent optional egg roles are informational; invalid active sources remain errors.");
 
         _compatValidationSummary = sb.ToString().TrimEnd();
     }
@@ -694,7 +662,7 @@ if (verbLower == "validate")
     private static string BuildCompatValidationLogSummary(string reason, CompatValidationCounts counts)
     {
         if (counts.Warnings == 0 && counts.Errors == 0)
-            return $"Compat validation OK ({reason}).";
+            return $"Compat validation OK ({reason}). Optional egg roles unavailable={counts.UnavailableKinds}, source slots unavailable={counts.UnavailableSources}.";
 
         var details = new List<string>();
         if (counts.UnknownProviderWarnings > 0)
@@ -703,12 +671,12 @@ if (verbLower == "validate")
             details.Add($"missing-rooster-key={counts.MissingRoosterKeyWarnings}");
         if (counts.SelectedEggErrors > 0)
             details.Add($"invalid-selected-egg={counts.SelectedEggErrors}");
-        if (counts.InvalidRefErrors > 0)
-            details.Add($"invalid-farmanimal-ref={counts.InvalidRefErrors}");
+        if (counts.InvalidSourceErrors > 0)
+            details.Add($"invalid-egg-source={counts.InvalidSourceErrors}");
         if (counts.SelectedEggErrorSamples.Count > 0)
             details.Add($"sample-eggs=[{string.Join("; ", counts.SelectedEggErrorSamples)}]");
-        if (counts.InvalidRefErrorSamples.Count > 0)
-            details.Add($"sample-refs=[{string.Join("; ", counts.InvalidRefErrorSamples)}]");
+        if (counts.InvalidSourceErrorSamples.Count > 0)
+            details.Add($"sample-sources=[{string.Join("; ", counts.InvalidSourceErrorSamples)}]");
         if (counts.MissingRoosterKeySamples.Count > 0)
             details.Add($"missing-rooster-keys=[{string.Join(", ", counts.MissingRoosterKeySamples)}]");
 
@@ -717,7 +685,7 @@ if (verbLower == "validate")
             : string.Empty;
 
         return
-            $"Compat validation found issues ({reason}): WARN={counts.Warnings}, ERR={counts.Errors}.{detailText} " +
+            $"Compat validation found issues ({reason}): WARN={counts.Warnings}, ERR={counts.Errors}, unavailable-kinds={counts.UnavailableKinds}, unavailable-sources={counts.UnavailableSources}.{detailText} " +
             "Run: ra verify compat";
     }
 

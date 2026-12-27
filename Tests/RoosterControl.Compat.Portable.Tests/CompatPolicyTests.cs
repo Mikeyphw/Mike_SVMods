@@ -14,6 +14,34 @@ public sealed class CompatPolicyTests
     private static RoosterSourceDef Provider(string id, string? mod = null) =>
         new() { SourceId = id, ModId = mod, FarmAnimalKeys = new() { new() { Key = "Hen" } } };
 
+    [Theory]
+    [InlineData(EggKind.BlueEgg, "farmanimal:blue-chicken:egg0", "Blue Chicken", 0)]
+    [InlineData(EggKind.LargeBlueEgg, "farmanimal:blue-chicken:egg1", "Blue Chicken", 1)]
+    [InlineData(EggKind.LargeVoidEgg, "farmanimal:void-chicken:egg1", "Void Chicken", 1)]
+    [InlineData(EggKind.LargeGoldEgg, "farmanimal:golden-chicken:egg1", "Golden Chicken", 1)]
+    public void OptionalVanillaFallbackOnlyAllowsAbsentExpectedSlot(EggKind kind, string id, string animal, int index)
+    {
+        var source = new EggSourceDef { EggKind = kind, SourceId = id, FarmAnimalRef = new(animal, EggSourceRefList.EggItemIds, index) };
+        Assert.True(CompatCatalogPolicy.IsExpectedUnavailableFallback(source, true, true));
+        Assert.False(CompatCatalogPolicy.IsExpectedUnavailableFallback(source, false, true));
+        Assert.False(CompatCatalogPolicy.IsExpectedUnavailableFallback(source, true, false));
+        Assert.False(CompatCatalogPolicy.IsExpectedUnavailableFallback(source with { SourceId = "custom" }, true, true));
+        Assert.False(CompatCatalogPolicy.IsExpectedUnavailableFallback(source with { ModId = "Installed.Mod" }, true, true));
+        Assert.False(CompatCatalogPolicy.IsExpectedUnavailableFallback(source with { FarmAnimalRef = new(animal, EggSourceRefList.EggItemIds, index + 1) }, true, true));
+    }
+
+    [Fact]
+    public void OptionalSelectionRequiresNoSelectedIdAndNoActiveBrokenOrUsableSources()
+    {
+        var defaults = new EggSourceDef { EggKind = EggKind.BlueEgg, SourceId = "fallback" };
+        var provider = new EggSourceDef { EggKind = EggKind.BlueEgg, SourceId = "provider", ModId = "installed" };
+        Assert.True(CompatCatalogPolicy.IsUnavailableOptionalSelection(EggKind.BlueEgg, null, new[] { defaults }, _ => true));
+        Assert.True(CompatCatalogPolicy.IsUnavailableOptionalSelection(EggKind.RoosterEgg, null, Array.Empty<EggSourceDef>(), _ => false));
+        Assert.False(CompatCatalogPolicy.IsUnavailableOptionalSelection(EggKind.WhiteEgg, null, Array.Empty<EggSourceDef>(), _ => true));
+        Assert.False(CompatCatalogPolicy.IsUnavailableOptionalSelection(EggKind.BlueEgg, "stale", new[] { defaults }, _ => true));
+        Assert.False(CompatCatalogPolicy.IsUnavailableOptionalSelection(EggKind.BlueEgg, null, new[] { defaults, provider }, source => source == defaults));
+    }
+
     [Fact]
     public void ShippedCatalogs_DeserializeAndGateRealModIds()
     {

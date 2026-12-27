@@ -27,6 +27,8 @@ internal sealed class CompatSelectionService
     private EggSourcesCatalog? _eggCatalog;
     private RoosterSourcesCatalog? _roosterCatalog;
 
+    public bool HasAvailableRoosterProviderDeclarations { get; private set; }
+
     public bool IsInitialized => _eggCatalog is not null && _roosterCatalog is not null;
 
     public EggSourcesCatalog EggCatalog => _eggCatalog ?? throw new InvalidOperationException("CompatSelectionService not initialized yet.");
@@ -44,7 +46,11 @@ internal sealed class CompatSelectionService
     public bool InitializeOrRepair(CompatSelectionState state, out string? repairSummary)
     {
         _eggCatalog = CompatCatalogPolicy.NormalizeEggCatalog(LoadCatalog<EggSourcesCatalog>(GetEggCatalogAssetName()), BuildDefaultEggSources(), IsModInstalled);
-        _roosterCatalog = CompatCatalogPolicy.NormalizeRoosterCatalog(LoadCatalog<RoosterSourcesCatalog>(GetRoosterCatalogAssetName()), BuildDefaultRoosterSources(), IsModInstalled);
+        var rawRoosters = LoadCatalog<RoosterSourcesCatalog>(GetRoosterCatalogAssetName());
+        var defaults = BuildDefaultRoosterSources().ToList();
+        HasAvailableRoosterProviderDeclarations = defaults.Concat(rawRoosters.Sources ?? new List<RoosterSourceDef>())
+            .Any(source => source is not null && IsModInstalled(source.ModId));
+        _roosterCatalog = CompatCatalogPolicy.NormalizeRoosterCatalog(rawRoosters, defaults, IsModInstalled);
 
         var notes = new List<string>();
         var changed = NormalizeState(state);
@@ -569,6 +575,69 @@ internal sealed class CompatSelectionService
     }
 
 
+
+    internal sealed record EggSourceHealth(EggSourceDef Source, string? ItemId, string? Error, bool Unavailable);
+    internal sealed record EggKindHealth(string? SelectedId, string? ItemId, string? Error, bool Unavailable,
+        IReadOnlyList<EggSourceHealth> Sources);
+
+    // Both startup/GMCM and the explicit console diagnostic use this same
+    // assessment. Resolution alone does not establish that an object exists.
+    internal EggKindHealth InspectEggKind(CompatSelectionState state, EggKind kind,
+        IDictionary<string, FarmAnimalData> animalData)
+    {
+        var sources = EggCatalog.Sources.Where(source => source.EggKind == kind)
+            .Select(source => InspectEggSource(source, animalData)).ToList();
+        state.SelectedEggSources.TryGetValue(kind, out var selectedId);
+        var selected = sources.FirstOrDefault(source =>
+            source.Source.SourceId.Equals(selectedId, StringComparison.OrdinalIgnoreCase));
+
+        if (selected is not null)
+        {
+            // An explicit selection of an unavailable source is still invalid.
+            return new(selectedId, selected.ItemId, selected.Error, false, sources);
+        }
+
+        var unavailable = CompatCatalogPolicy.IsUnavailableOptionalSelection(kind, selectedId,
+            sources.Select(source => source.Source),
+            source => sources.Any(health => health.Source == source && health.Unavailable));
+        var error = unavailable ? null : string.IsNullOrWhiteSpace(selectedId)
+            ? $"No egg source is selected for EggKind '{kind}'."
+            : $"Selected egg source '{selectedId}' for EggKind '{kind}' does not exist in the catalog.";
+        return new(selectedId, null, error, unavailable, sources);
+    }
+
+    private EggSourceHealth InspectEggSource(EggSourceDef source, IDictionary<string, FarmAnimalData> animalData)
+    {
+        if (!TryResolveEggSourceItemId(source, animalData, out var itemId, out var error))
+        {
+            var reference = source.FarmAnimalRef;
+            var animalExists = reference is not null
+                && animalData.TryGetValue(reference.FarmAnimalKey, out var animal) && animal is not null;
+            var slotAbsent = reference is not null && animalData.TryGetValue(reference.FarmAnimalKey, out var entry)
+                && entry is not null && (entry.EggItemIds is null || reference.Index >= entry.EggItemIds.Count);
+            return new(source, null, error, CompatCatalogPolicy.IsExpectedUnavailableFallback(source, animalExists, slotAbsent));
+        }
+
+        // Direct object IDs from declared, installed providers must actually exist.
+        if (!string.IsNullOrWhiteSpace(source.ItemId))
+        {
+            try
+            {
+                var objects = _helper.GameContent.Load<Dictionary<string, ObjectData>>("Data/Objects");
+                var id = itemId!;
+                if (id.StartsWith("(O)", StringComparison.Ordinal))
+                    id = id.Substring(3);
+                if (!objects.ContainsKey(id))
+                    return new(source, null, $"Egg object '{id}' not found in Data/Objects.", false);
+            }
+            catch (Exception ex)
+            {
+                return new(source, null, $"Could not validate Data/Objects: {ex.Message}", false);
+            }
+        }
+
+        return new(source, itemId, null, false);
+    }
 
     public bool TryResolveSelectedEggItemId(
         CompatSelectionState state,

@@ -23,6 +23,32 @@ internal static class CompatCatalogPolicy
         EggKind.RoosterEgg,
     };
 
+    // These four vanilla reference slots are optional extensions, not mandatory
+    // game data. Match the exact built-in identity, never an arbitrary custom ref.
+    public static bool IsExpectedUnavailableFallback(EggSourceDef source, bool animalExists, bool slotAbsent)
+    {
+        if (!animalExists || !slotAbsent || !string.IsNullOrWhiteSpace(source.ModId)
+            || !string.IsNullOrWhiteSpace(source.ItemId)
+            || source.FarmAnimalRef is not { List: EggSourceRefList.EggItemIds } reference)
+            return false;
+
+        return (source.EggKind, source.SourceId, reference.FarmAnimalKey, reference.Index) switch
+        {
+            (EggKind.BlueEgg, "farmanimal:blue-chicken:egg0", "Blue Chicken", 0) => true,
+            (EggKind.LargeBlueEgg, "farmanimal:blue-chicken:egg1", "Blue Chicken", 1) => true,
+            (EggKind.LargeVoidEgg, "farmanimal:void-chicken:egg1", "Void Chicken", 1) => true,
+            (EggKind.LargeGoldEgg, "farmanimal:golden-chicken:egg1", "Golden Chicken", 1) => true,
+            _ => false
+        };
+    }
+
+    public static bool IsUnavailableOptionalSelection(EggKind kind, string? selectedId,
+        IEnumerable<EggSourceDef> activeSources, Func<EggSourceDef, bool> expectedUnavailable)
+        => string.IsNullOrWhiteSpace(selectedId)
+            && kind is (EggKind.BlueEgg or EggKind.LargeBlueEgg or EggKind.LargeVoidEgg
+                or EggKind.LargeGoldEgg or EggKind.RoosterEgg)
+            && activeSources.All(expectedUnavailable);
+
     public static bool NormalizeState(CompatSelectionState state)
     {
         var changed = false;
