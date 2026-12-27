@@ -679,7 +679,7 @@ namespace LetMeHatch.Breeding
         )
         {
             var eggsList = animalData.EggItemIds;
-            var produceItemIds = animalData.ProduceItemIds.Union(animalData.DeluxeProduceItemIds);
+            var produceItemIds = FarmAnimalProduceReader.All(animalData).Distinct();
             var allEggIds = GetEggIdsFromGameData(eggsList, produceItemIds);
             var largeEggs = allEggIds.Where(e => IsLargeEgg(e)).ToList();
             var normalEggs = allEggIds.Except(largeEggs).ToList();
@@ -703,8 +703,10 @@ namespace LetMeHatch.Breeding
 
         private bool IsEgg(string itemId)
         {
-            return Game1.objectData[itemId].Category == Object.EggCategory
-                || Regex.IsMatch(itemId, @"\b(egg)\b", RegexOptions.IgnoreCase);
+            return !string.IsNullOrWhiteSpace(itemId)
+                && Game1.objectData.TryGetValue(itemId, out var item)
+                && (item.Category == Object.EggCategory
+                    || Regex.IsMatch(itemId, @"\b(egg)\b", RegexOptions.IgnoreCase));
         }
 
         private bool IsLargeEgg(string eggId)

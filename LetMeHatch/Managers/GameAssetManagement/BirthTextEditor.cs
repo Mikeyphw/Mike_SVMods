@@ -259,16 +259,15 @@ namespace LetMeHatch.GameAssetManagement
             {
                 return animal.Value.BirthText == null
                     && CheckIfProduceEgg(
-                        animal
-                            .Value.ProduceItemIds.Concat(animal.Value.DeluxeProduceItemIds)
-                            .ToList()
+                        FarmAnimalProduceReader.All(animal.Value).ToList()
                     );
             }
         }
 
         public bool CheckIfProduceEgg(List<FarmAnimalProduce> animalProduces)
         {
-            if (animalProduces != null)
+            animalProduces = FarmAnimalProduceReader.Valid(animalProduces).ToList();
+            if (animalProduces.Count > 0)
             {
                 if (
                     animalProduces.Exists(x =>

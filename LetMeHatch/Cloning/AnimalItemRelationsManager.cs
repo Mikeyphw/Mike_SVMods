@@ -1,4 +1,5 @@
 using LetMeHatch.Config;
+using LetMeHatch.Helpers;
 using LetMeHatch.Framework;
 using Mikew.NestCore.Helpers;
 using StardewModdingAPI;
@@ -295,7 +296,7 @@ namespace LetMeHatch.Cloning
             CloneItemType itemType
         )
         {
-            var produce = data.ProduceItemIds.Union(data.DeluxeProduceItemIds);
+            var produce = FarmAnimalProduceReader.All(data).Distinct();
             var itemsToClone = produce
                 .Where(p => !string.IsNullOrWhiteSpace(p?.ItemId) && animalProducts.Contains(p.ItemId))
                 .Select(p => p.ItemId)
@@ -383,20 +384,18 @@ namespace LetMeHatch.Cloning
             CloneItemType itemType
         )
         {
-            data.ProduceItemIds ??= new();
-            data.DeluxeProduceItemIds ??= new();
             var filterFunc =
                 itemType == CloneItemType.Misc
                     ? GetMiscItemFilterFunc()
                     : GetVanillaItemFilterFunc();
-            var produceItems = data
-                .ProduceItemIds.Where(p => filterFunc(category, animalProducts, p))
+            var produceItems = FarmAnimalProduceReader.Valid(data.ProduceItemIds)
+                .Where(p => filterFunc(category, animalProducts, p))
                 .Select(p => p.ItemId)
                 .Where(i => !string.IsNullOrWhiteSpace(i))
                 .ToList();
 
-            var deluxeProduceItems = data
-                .DeluxeProduceItemIds.Where(p => filterFunc(category, animalProducts, p))
+            var deluxeProduceItems = FarmAnimalProduceReader.Valid(data.DeluxeProduceItemIds)
+                .Where(p => filterFunc(category, animalProducts, p))
                 .Select(p => p.ItemId)
                 .Where(i => !string.IsNullOrWhiteSpace(i))
                 .ToList();
@@ -421,13 +420,9 @@ namespace LetMeHatch.Cloning
 
         private bool CheckIfProduceVanillaItem(FarmAnimalData animalData, string[] animalProducts)
         {
-            animalData.ProduceItemIds ??= new();
-            animalData.DeluxeProduceItemIds ??= new();
-            if (animalData.ProduceItemIds.Any() || animalData.DeluxeProduceItemIds.Any())
+            var bothProducesList = FarmAnimalProduceReader.All(animalData).Distinct().ToList();
+            if (bothProducesList.Count > 0)
             {
-                var bothProducesList = animalData
-                    .ProduceItemIds.Union(animalData.DeluxeProduceItemIds)
-                    .ToList();
                 return bothProducesList
                     .Select(x => x.ItemId)
                     .Where(i => !string.IsNullOrWhiteSpace(i))
@@ -445,13 +440,9 @@ namespace LetMeHatch.Cloning
             int category
         )
         {
-            animalData.ProduceItemIds ??= new();
-            animalData.DeluxeProduceItemIds ??= new();
-            if (animalData.ProduceItemIds.Any() || animalData.DeluxeProduceItemIds.Any())
+            var bothProducesList = FarmAnimalProduceReader.All(animalData).Distinct().ToList();
+            if (bothProducesList.Count > 0)
             {
-                var bothProducesList = animalData
-                    .ProduceItemIds.Union(animalData.DeluxeProduceItemIds)
-                    .ToList();
                 return bothProducesList
                     .Select(x => x.ItemId)
                     .Where(i => !string.IsNullOrWhiteSpace(i))
@@ -518,8 +509,7 @@ namespace LetMeHatch.Cloning
                 var animalKey = animalDataKeyValuePair.Key;
                 var animalData = animalDataKeyValuePair.Value;
 
-                var allItemIds = animalData
-                    .ProduceItemIds.Concat(animalData.DeluxeProduceItemIds ?? new())
+                var allItemIds = FarmAnimalProduceReader.All(animalData)
                     .Where(p => filterFunc(category, animalProducts, p))
                     .Select(p => p.ItemId)
                     .Where(i => !string.IsNullOrWhiteSpace(i))
