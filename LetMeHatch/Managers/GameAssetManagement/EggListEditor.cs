@@ -31,7 +31,7 @@ public sealed class EggListEditor
 
         foreach (var (key, animal) in data)
         {
-            var eggsItems = SearchProduces(animal.ProduceItemIds.Concat(animal.DeluxeProduceItemIds).ToList());
+            var eggsItems = SearchProduces(FarmAnimalProduceReader.All(animal).ToList());
 
             if (animal.EggItemIds != null)
             {
@@ -55,7 +55,7 @@ public sealed class EggListEditor
         }
 
         var pattern = @".*egg.*";
-        var foundEggs = animalProduces
+        var foundEggs = FarmAnimalProduceReader.Valid(animalProduces)
             .Select(p => p.ItemId)
             .Where(pid => !string.IsNullOrEmpty(pid) && CheckIfIsAValidEgg(pid, pattern, Game1.objectData));
 

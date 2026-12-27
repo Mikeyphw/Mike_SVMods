@@ -890,8 +890,7 @@ namespace LetMeHatch.Cloning
                 .farmAnimalData.ToList()
                 .Find(x =>
                     x.Value.PurchasePrice != -1
-                    && x.Value.ProduceItemIds != null
-                    && x.Value.ProduceItemIds.Concat(x.Value.DeluxeProduceItemIds ?? new())
+                    && FarmAnimalProduceReader.All(x.Value)
                         .Any(p => p.ItemId != null && p.ItemId == id)
                 );
         }

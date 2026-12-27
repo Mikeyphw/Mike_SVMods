@@ -262,7 +262,7 @@ namespace LetMeHatch.Cloning
                         animal.EggItemIds.Add(itemID);
                     }
                     foreach (
-                        var produceItemId in animal.ProduceItemIds.Where(p =>
+                        var produceItemId in FarmAnimalProduceReader.Valid(animal.ProduceItemIds).Where(p =>
                             p.ItemId != null
                             && (
                                 p.ItemId.ToLower() == originalKey.ToLower()
@@ -274,7 +274,7 @@ namespace LetMeHatch.Cloning
                         produceItemId.ItemId = itemID;
                     }
                     foreach (
-                        var deluxeProduceItemId in animal.DeluxeProduceItemIds.Where(p =>
+                        var deluxeProduceItemId in FarmAnimalProduceReader.Valid(animal.DeluxeProduceItemIds).Where(p =>
                             p.ItemId != null
                             && (
                                 p.ItemId.ToLower() == originalKey.ToLower()
@@ -361,8 +361,10 @@ namespace LetMeHatch.Cloning
         {
             animalData.EggItemIds ??= new List<string>();
             animalData.EggItemIds.Clear();
+            animalData.ProduceItemIds ??= new();
             animalData.ProduceItemIds.Clear();
             animalData.ProduceItemIds.Add(new FarmAnimalProduce() { Id = "176", ItemId = "176" });
+            animalData.DeluxeProduceItemIds ??= new();
             animalData.DeluxeProduceItemIds.Clear();
             animalData.DeluxeProduceItemIds.Add(
                 new FarmAnimalProduce() { Id = "174", ItemId = "174" }
